@@ -70,7 +70,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun RayXScreen() {
     val context = LocalContext.current
+    val peerPrefs = remember { context.getSharedPreferences("rayx_peer", android.content.Context.MODE_PRIVATE) }
     var ip by remember { mutableStateOf("") }
+    var connectedName by remember { mutableStateOf("") }
+    var connectingIp by remember { mutableStateOf("") }
     var discoveredDevices by remember { mutableStateOf(emptyList<DiscoveredDevice>()) }
     var scanStatus by remember { mutableStateOf("Looking for Ray-X devices…") }
     var status by remember { mutableStateOf("Connect both phones to the same ZeroTier network.") }
@@ -158,9 +161,22 @@ private fun RayXScreen() {
                         Text(scanStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     } else {
                         discoveredDevices.forEach { device ->
-                            Row(Modifier.fillMaxWidth().clickable {
-                                ip = device.ip
-                                status = "Selected ${device.name} at ${device.ip}. Choose files to send."
+                            Row(Modifier.fillMaxWidth().clickable(enabled = connectingIp.isBlank()) {
+                                scope.launch {
+                                    connectingIp = device.ip
+                                    status = "Connecting to " + device.name + "…"
+                                    val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(device.ip) }
+                                    if (result.first) {
+                                        ip = device.ip
+                                        connectedName = device.name
+                                        peerPrefs.edit().putString("ip", device.ip).putString("name", device.name).apply()
+                                        status = "Connected to " + device.name + " at " + device.ip + ". Choose files to send."
+                                    } else {
+                                        connectedName = ""
+                                        status = "Connection failed: " + result.second
+                                    }
+                                    connectingIp = ""
+                                }
                             }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Rounded.Router, null, tint = Accent)
                                 Spacer(Modifier.width(10.dp))
@@ -168,14 +184,26 @@ private fun RayXScreen() {
                                     Text(device.name, fontWeight = FontWeight.SemiBold)
                                     Text("${device.ip} • Ray-X ${device.version}", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                                 }
-                                Text("SELECT", color = Accent, style = MaterialTheme.typography.labelMedium)
+                                Text(if (connectingIp == device.ip) "CONNECTING…" else if (ip == device.ip && connectedName.isNotBlank()) "CONNECTED" else "CONNECT", color = Accent, style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
                 }
             }
             Text("SEND TO DEVICE", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            OutlinedTextField(value = ip, onValueChange = { ip = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Recipient ZeroTier IP") }, placeholder = { Text("e.g. 10.147.20.8") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            if (connectedName.isNotBlank()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("CONNECTED • " + connectedName + " • " + ip, color = Accent, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        peerPrefs.edit().clear().apply()
+                        ip = ""; connectedName = ""
+                        status = "Disconnected."
+                    }) { Text("DISCONNECT") }
+                }
+            } else {
+                Text("Tap a discovered device to connect automatically. Manual IP is a fallback.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(value = ip, onValueChange = { ip = it; connectedName = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("Manual IP fallback") }, placeholder = { Text("e.g. 10.147.20.8") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            }
             Button(onClick = { picker.launch(arrayOf("image/*", "video/*", "audio/*", "application/pdf", "application/*", "text/*")) }, enabled = !busy && ip.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp)) {
                 Icon(Icons.Rounded.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text(if (busy) "TRANSFERRING…" else "CHOOSE FILE & SEND")
             }
