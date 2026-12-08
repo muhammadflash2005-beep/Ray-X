@@ -1,5 +1,5 @@
 {
-  "version": "0.5.4",
-  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.5.4/app-release.apk",
-  "notes": "Update checks no longer depend on the GitHub REST API rate limit."
+  "version": "0.5.5",
+  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.5.5/app-release.apk",
+  "notes": "Adds receiver approval for incoming connections and enables approved two-way transfers."
 }
