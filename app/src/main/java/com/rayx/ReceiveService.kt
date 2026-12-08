@@ -89,6 +89,12 @@ class ReceiveService : Service() {
                     response.writeUTF("Unsupported transfer version. Update both Ray-X apps.")
                     response.flush(); return
                 }
+                val approvedPeerIp = getSharedPreferences(PEER_PREFS, MODE_PRIVATE).getString("ip", null)?.substringBefore("%")
+                val actualSenderIp = s.inetAddress.hostAddress?.substringBefore("%")
+                if (approvedPeerIp.isNullOrBlank() || actualSenderIp != approvedPeerIp) {
+                    response.writeUTF("Connection not approved. Ask this device to connect and approve first.")
+                    response.flush(); return
+                }
                 val name = input.readUTF().replace(Regex("[^A-Za-z0-9._ -]"), "_").take(120).ifBlank { "received_file" }
                 val size = input.readLong()
                 if (size < 0 || size > MAX_FILE_BYTES) { response.writeUTF("File size is invalid or exceeds the 10 GB limit."); response.flush(); return }
