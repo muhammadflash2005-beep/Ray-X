@@ -69,6 +69,7 @@ private fun buildRayXPalette(rgb: Int): RayXPalette {
 }
 
 private data class RayXUpdate(val version: String, val apkUrl: String)
+private data class MediaItemInfo(val name: String, val uri: Uri, val size: Long, val mime: String, val modified: Long)
 private data class InstalledAppItem(val label: String, val packageName: String, val version: String, val versionCode: Long, val apkPath: String, val apkSize: Long, val hasSplits: Boolean, val isSystem: Boolean, val permissions: List<String>, val icon: android.graphics.Bitmap)
 
 class MainActivity : ComponentActivity() {
@@ -128,12 +129,20 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     var installedApps by remember { mutableStateOf(emptyList<InstalledAppItem>()) }
     var appsLoading by remember { mutableStateOf(false) }
     var selectedAppInfo by remember { mutableStateOf<InstalledAppItem?>(null) }
+    var mediaCategory by remember { mutableStateOf("Images") }
+    var mediaItems by remember { mutableStateOf(emptyList<MediaItemInfo>()) }
+    var mediaAccessGranted by remember { mutableStateOf(false) }
+    var mediaStatus by remember { mutableStateOf("Grant media access to scan your library.") }
     var updateStatus by remember { mutableStateOf("Checking for updates keeps Ray-X current.") }
     var latestUpdate by remember { mutableStateOf<RayXUpdate?>(null) }
     val scope = rememberCoroutineScope()
     var page by remember { mutableStateOf("home") }
     LaunchedEffect(Unit) { sentHistory = readSentHistory(context) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val mediaPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        mediaAccessGranted = results.values.any { it }
+        mediaStatus = if (mediaAccessGranted) "Media access granted. Scanning your library…" else "Media permission was not granted."
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             busy = true
