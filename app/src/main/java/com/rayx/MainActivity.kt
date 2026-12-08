@@ -815,6 +815,8 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             ) { Icon(Icons.Rounded.SwapVert, contentDescription = "Show transfer actions") }
         }
     }
+    }
+}
 
 @Composable
 private fun RadarDisplay(devices: List<DiscoveredDevice>, scanStatus: String) {
