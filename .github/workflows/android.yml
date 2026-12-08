@@ -77,7 +77,7 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK#Ray-X-v0.5.0.apk" --clobber
           else
-            gh release create "$TAG" "$APK#Ray-X-v0.4.1.apk" --title "Ray-X v0.5.0" --notes "Ray-X v0.5.0: automatic nearby Ray-X device discovery over private network interfaces, animated radar, tap-to-select IP, and existing file transfer support."
+            gh release create "$TAG" "$APK#Ray-X-v0.5.0.apk" --title "Ray-X v0.5.0" --notes "Ray-X v0.5.0: automatic nearby Ray-X device discovery over private network interfaces, animated radar, tap-to-select IP, and existing file transfer support."
           fi
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
