@@ -573,6 +573,52 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                     }
                 }
             }
+            if (page == "folders") {
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("SHARED FOLDERS", color = Accent, style = MaterialTheme.typography.labelLarge)
+                        Text("Select your Downloads, Documents and Bluetooth folders once. Ray-X refreshes their visible contents while this screen is open.", style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("Downloads", "Documents", "Bluetooth").forEach { category ->
+                                OutlinedButton(onClick = {
+                                    folderCategory = category
+                                    selectedFolderUri = folderPrefs.getString("folder_" + category, null)?.let { Uri.parse(it) }
+                                }, modifier = Modifier.weight(1f)) { Text(category.uppercase()) }
+                            }
+                        }
+                        Button(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (selectedFolderUri == null) "SELECT " + folderCategory.uppercase() + " FOLDER" else "CHANGE " + folderCategory.uppercase() + " FOLDER")
+                        }
+                        Text(folderStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        folderItems.forEach { item ->
+                            Row(Modifier.fillMaxWidth().clickable(enabled = ip.isNotBlank() && !busy) {
+                                scope.launch {
+                                    busy = true
+                                    val result = withContext(Dispatchers.IO) {
+                                        sendFile(context, ip.trim(), item.uri, connectionMode) { done, total ->
+                                            sendProgress = if (total > 0) done.toFloat() / total else 0f
+                                            sendProgressText = "Sending " + formatBytes(done) + " / " + formatBytes(total)
+                                        }
+                                    }
+                                    status = result
+                                    sentHistory = recordSentHistory(context, "Sent from " + folderCategory + ": " + item.name + " • " + result)
+                                    sendProgressText = result
+                                    busy = false
+                                }
+                            }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.FolderOpen, null, tint = Accent)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.name, maxLines = 1)
+                                    Text(formatBytes(item.size) + " • " + item.mime, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                }
+                                Text("SEND", color = Accent, style = MaterialTheme.typography.labelSmall)
+                            }
+                            HorizontalDivider(color = Accent.copy(alpha = 0.12f))
+                        }
+                    }
+                }
+            }
             if (page == "history") {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
