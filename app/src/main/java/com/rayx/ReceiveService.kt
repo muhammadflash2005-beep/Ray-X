@@ -5,6 +5,8 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -54,7 +56,8 @@ class ReceiveService : Service() {
             val response = DataOutputStream(s.getOutputStream())
             try {
                 s.soTimeout = 70_000
-                val input = DataInputStream(s.getInputStream())
+                s.receiveBufferSize = 1024 * 1024
+                val input = DataInputStream(BufferedInputStream(s.getInputStream(), 256 * 1024))
                 val token = input.readUTF()
                 if (token == "RAYX_DISCOVER_V1") {
                     val deviceName = (Build.MODEL ?: "Android device").replace("|", " ").take(40)
@@ -109,18 +112,39 @@ class ReceiveService : Service() {
                 val tempFile = File(dir, outputFile.name + ".part")
                 publishState(0f, "Receiving " + name + " • 0%")
                 updateNotification("Receiving " + name, 0, size)
-                FileOutputStream(tempFile).use { out ->
-                    val buffer = ByteArray(64 * 1024); var remaining = size; var received = 0L
-                    while (remaining > 0) {
-                        val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
-                        if (count < 0) throw java.io.EOFException("Sender disconnected before completion")
-                        out.write(buffer, 0, count); remaining -= count; received += count
-                        val progress = if (size == 0L) 1f else received.toFloat() / size.toFloat()
-                        val percent = (progress * 100).toInt()
-                        publishState(progress, "Receiving " + name + " • " + percent + "%")
-                        updateNotification("Receiving " + name + " • " + percent + "%", received, size)
+                FileOutputStream(tempFile).use { fileOut ->
+                    BufferedOutputStream(fileOut, 256 * 1024).use { out ->
+                        val buffer = ByteArray(256 * 1024)
+                        var remaining = size
+                        var received = 0L
+                        var lastUiBytes = 0L
+                        var lastNotificationBytes = 0L
+                        var lastUiNanos = System.nanoTime()
+                        var lastNotificationNanos = lastUiNanos
+                        while (remaining > 0) {
+                            val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                            if (count < 0) throw java.io.EOFException("Sender disconnected before completion")
+                            out.write(buffer, 0, count)
+                            remaining -= count
+                            received += count
+                            val now = System.nanoTime()
+                            if (received - lastUiBytes >= 512L * 1024L || now - lastUiNanos >= 250_000_000L || remaining == 0L) {
+                                val progress = if (size == 0L) 1f else received.toFloat() / size.toFloat()
+                                val percent = (progress * 100).toInt()
+                                publishState(progress, "Receiving " + name + " • " + percent + "%")
+                                lastUiBytes = received
+                                lastUiNanos = now
+                            }
+                            if (received - lastNotificationBytes >= 1024L * 1024L || now - lastNotificationNanos >= 500_000_000L || remaining == 0L) {
+                                val percent = if (size > 0L) ((received * 100L) / size).toInt() else 100
+                                updateNotification("Receiving " + name + " • " + percent + "%", received, size)
+                                lastNotificationBytes = received
+                                lastNotificationNanos = now
+                            }
+                        }
+                        out.flush()
+                        fileOut.fd.sync()
                     }
-                    out.fd.sync()
                 }
                 if (!tempFile.renameTo(outputFile)) { outputFile = uniqueFile(dir, name); if (!tempFile.renameTo(outputFile)) throw java.io.IOException("Could not finalize received file") }
                 response.writeUTF("OK"); response.flush()
