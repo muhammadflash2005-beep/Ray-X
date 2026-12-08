@@ -30,10 +30,15 @@ import kotlinx.coroutines.withContext
 import java.io.DataOutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONObject
 
 private val Ink = Color(0xFF080B12)
 private val Panel = Color(0xFF151B27)
 private val Accent = Color(0xFF58D6C8)
+
+private data class RayXUpdate(val version: String, val apkUrl: String)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,6 +57,9 @@ private fun RayXScreen() {
     var ip by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Connect both phones to the same ZeroTier network.") }
     var busy by remember { mutableStateOf(false) }
+    var updateBusy by remember { mutableStateOf(false) }
+    var updateStatus by remember { mutableStateOf("Checking for updates keeps Ray-X current.") }
+    var latestUpdate by remember { mutableStateOf<RayXUpdate?>(null) }
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
@@ -64,6 +72,11 @@ private fun RayXScreen() {
     }
     LaunchedEffect(Unit) {
         context.startForegroundService(Intent(context, ReceiveService::class.java))
+        updateBusy = true
+        val result = withContext(Dispatchers.IO) { checkForRayXUpdate() }
+        latestUpdate = result.first
+        updateStatus = result.second
+        updateBusy = false
     }
     Surface(Modifier.fillMaxSize(), color = Ink) {
         Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -87,6 +100,34 @@ private fun RayXScreen() {
                 Icon(Icons.Rounded.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text(if (busy) "TRANSFERRING…" else "CHOOSE FILE & SEND")
             }
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("APP UPDATES", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        Text("v${BuildConfig.VERSION_NAME}", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Text(updateStatus)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                updateBusy = true
+                                updateStatus = "Checking GitHub for updates…"
+                                val result = withContext(Dispatchers.IO) { checkForRayXUpdate() }
+                                latestUpdate = result.first
+                                updateStatus = result.second
+                                updateBusy = false
+                            }
+                        }, enabled = !updateBusy, modifier = Modifier.weight(1f)) {
+                            Text(if (updateBusy) "CHECKING…" else "CHECK UPDATES")
+                        }
+                        Button(onClick = {
+                            latestUpdate?.let { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.apkUrl))) }
+                        }, enabled = latestUpdate != null && !updateBusy, modifier = Modifier.weight(1f)) {
+                            Text("DOWNLOAD APK")
+                        }
+                    }
+                }
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text("TRANSFER STATUS", color = Accent, style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(6.dp))
@@ -98,6 +139,54 @@ private fun RayXScreen() {
             Text("Received files are stored in Ray-X's app folder: Android/data/com.rayx/files/Received", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+private fun checkForRayXUpdate(): Pair<RayXUpdate?, String> {
+    return try {
+        val connection = (URL("https://api.github.com/repos/muhammadflash2005-beep/Ray-X/releases/latest").openConnection() as HttpURLConnection)
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 10000
+        connection.readTimeout = 10000
+        connection.setRequestProperty("Accept", "application/vnd.github+json")
+        connection.setRequestProperty("User-Agent", "Ray-X-Android")
+        try {
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                return null to if (connection.responseCode == 404) "No public release is available yet." else "Could not check for updates. Try again later."
+            }
+            val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            val tag = release.optString("tag_name").removePrefix("v")
+            val assets = release.optJSONArray("assets")
+            var apkUrl: String? = null
+            if (assets != null) {
+                for (i in 0 until assets.length()) {
+                    val asset = assets.getJSONObject(i)
+                    if (asset.optString("name").endsWith(".apk", ignoreCase = true)) {
+                        apkUrl = asset.optString("browser_download_url")
+                        break
+                    }
+                }
+            }
+            if (tag.isBlank() || apkUrl.isNullOrBlank()) return null to "A release exists, but its APK is not attached yet."
+            if (isNewerVersion(tag, BuildConfig.VERSION_NAME)) {
+                RayXUpdate(tag, apkUrl) to "Version $tag is available. Download the APK to update Ray-X."
+            } else {
+                null to "Ray-X is up to date (v${BuildConfig.VERSION_NAME})."
+            }
+        } finally { connection.disconnect() }
+    } catch (_: Exception) {
+        null to "Update check failed. Check your internet connection and try again."
+    }
+}
+
+private fun isNewerVersion(latest: String, current: String): Boolean {
+    val a = latest.split(".").map { it.toIntOrNull() ?: 0 }
+    val b = current.split(".").map { it.toIntOrNull() ?: 0 }
+    for (i in 0 until maxOf(a.size, b.size)) {
+        val left = a.getOrElse(i) { 0 }
+        val right = b.getOrElse(i) { 0 }
+        if (left != right) return left > right
+    }
+    return false
 }
 
 private fun sendFile(context: android.content.Context, host: String, uri: Uri): String {
