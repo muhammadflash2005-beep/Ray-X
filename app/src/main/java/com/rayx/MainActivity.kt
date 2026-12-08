@@ -452,36 +452,29 @@ private fun RadarDisplay(devices: List<DiscoveredDevice>, scanStatus: String) {
 }
 
 private fun checkForRayXUpdate(): Pair<RayXUpdate?, String> {
+    // Read a tiny public manifest from GitHub's raw-content CDN, not the
+    // GitHub REST API. This avoids the unauthenticated API's 60-requests/hour
+    // per-IP quota that was causing HTTP 403 update-check failures.
     return try {
-        val connection = (URL("https://api.github.com/repos/muhammadflash2005-beep/Ray-X/releases/latest").openConnection() as HttpURLConnection)
+        val manifestUrl = "https://raw.githubusercontent.com/muhammadflash2005-beep/Ray-X/main/update.json"
+        val connection = (URL(manifestUrl).openConnection() as HttpURLConnection)
         connection.requestMethod = "GET"
         connection.connectTimeout = 10000
         connection.readTimeout = 10000
-        connection.setRequestProperty("Accept", "application/vnd.github+json")
+        connection.instanceFollowRedirects = true
         connection.setRequestProperty("User-Agent", "Ray-X-Android")
+        connection.setRequestProperty("Cache-Control", "no-cache")
         try {
             val responseCode = connection.responseCode
             if (responseCode != HttpURLConnection.HTTP_OK) {
-                return null to when (responseCode) {
-                    404 -> "No public Ray-X release is published yet."
-                    403 -> "GitHub temporarily limited update checks. Try again in a few minutes."
-                    else -> "GitHub update check returned HTTP $responseCode. Try again later."
-                }
+                return null to "Update information is temporarily unavailable (HTTP $responseCode). Try again later."
             }
-            val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-            val tag = release.optString("tag_name").removePrefix("v")
-            val assets = release.optJSONArray("assets")
-            var apkUrl: String? = null
-            if (assets != null) {
-                for (i in 0 until assets.length()) {
-                    val asset = assets.getJSONObject(i)
-                    if (asset.optString("name").endsWith(".apk", ignoreCase = true)) {
-                        apkUrl = asset.optString("browser_download_url")
-                        break
-                    }
-                }
+            val manifest = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            val tag = manifest.optString("version").removePrefix("v")
+            val apkUrl = manifest.optString("apk_url")
+            if (tag.isBlank() || apkUrl.isBlank() || !apkUrl.startsWith("https://github.com/")) {
+                return null to "The update information is incomplete. Please try again later."
             }
-            if (tag.isBlank() || apkUrl.isNullOrBlank()) return null to "A release exists, but its APK is not attached yet."
             if (isNewerVersion(tag, BuildConfig.VERSION_NAME)) {
                 RayXUpdate(tag, apkUrl) to "Version $tag is available. Download the APK to update Ray-X."
             } else {
