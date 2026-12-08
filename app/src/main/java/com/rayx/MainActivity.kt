@@ -254,30 +254,40 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                 "Audio" -> android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
                 else -> android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
             }
-            val observer = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            val observerHandler = android.os.Handler(android.os.Looper.getMainLooper())
+            val refreshTask = Runnable {
+                scope.launch {
+                    try {
+                        val refreshed = withContext(Dispatchers.IO) { queryMediaLibrary(context, mediaCategory) }
+                        mediaItems = refreshed
+                        val prefs = context.getSharedPreferences("rayx_media_library", android.content.Context.MODE_PRIVATE)
+                        val generation = if (android.os.Build.VERSION.SDK_INT >= 30) android.provider.MediaStore.getGeneration(context, android.provider.MediaStore.VOLUME_EXTERNAL) else -1L
+                        saveCachedMediaItems(prefs, "items_" + mediaCategory.lowercase(), "generation_" + mediaCategory.lowercase(), refreshed, generation)
+                        mediaStatus = "${refreshed.size} ${mediaCategory.lowercase()} found. Library updated after a device media change."
+                    } catch (_: Exception) { mediaStatus = "Media library refresh failed. Reopen this section to retry." }
+                }
+            }
+            val observer = object : android.database.ContentObserver(observerHandler) {
                 override fun onChange(selfChange: Boolean, uri: Uri?) {
-                    scope.launch {
-                        try {
-                            val refreshed = withContext(Dispatchers.IO) { queryMediaLibrary(context, mediaCategory) }
-                            mediaItems = refreshed
-                            val prefs = context.getSharedPreferences("rayx_media_library", android.content.Context.MODE_PRIVATE)
-                            val generation = if (android.os.Build.VERSION.SDK_INT >= 30) android.provider.MediaStore.getGeneration(context, android.provider.MediaStore.VOLUME_EXTERNAL) else -1L
-                            saveCachedMediaItems(prefs, "items_" + mediaCategory.lowercase(), "generation_" + mediaCategory.lowercase(), refreshed, generation)
-                            mediaStatus = "${refreshed.size} ${mediaCategory.lowercase()} found. Library updated after a device media change."
-                        } catch (_: Exception) { mediaStatus = "Media library refresh failed. Reopen this section to retry." }
-                    }
+                    observerHandler.removeCallbacks(refreshTask)
+                    observerHandler.postDelayed(refreshTask, 500L)
                 }
             }
             context.contentResolver.registerContentObserver(collection, true, observer)
-            onDispose { context.contentResolver.unregisterContentObserver(observer) }
+            onDispose {
+                observerHandler.removeCallbacks(refreshTask)
+                context.contentResolver.unregisterContentObserver(observer)
+            }
         } else onDispose { }
     }
-    LaunchedEffect(connectionMode) {
-        while (true) {
-            val found = withContext(Dispatchers.IO) { if (connectionMode == ConnectionMode.LOCAL) DeviceDiscovery.scanLocal() else DeviceDiscovery.scanZeroTier() }
-            discoveredDevices = found
-            scanStatus = if (found.isEmpty()) if (connectionMode == ConnectionMode.LOCAL) "No local Ray-X devices found. Connect both phones to the same Wi-Fi or hotspot." else "No ZeroTier peers found. Confirm both phones are on the same ZeroTier network, or enter the peer IP manually." else "${found.size} Ray-X device(s) detected"
-            delay(5000)
+    LaunchedEffect(connectionMode, page) {
+        if (page == "home") {
+            while (true) {
+                val found = withContext(Dispatchers.IO) { if (connectionMode == ConnectionMode.LOCAL) DeviceDiscovery.scanLocal() else DeviceDiscovery.scanZeroTier() }
+                discoveredDevices = found
+                scanStatus = if (found.isEmpty()) if (connectionMode == ConnectionMode.LOCAL) "No local Ray-X devices found. Connect both phones to the same Wi-Fi or hotspot." else "No ZeroTier peers found. Confirm both phones are on the same ZeroTier network, or enter the peer IP manually." else "${found.size} Ray-X device(s) detected"
+                delay(8000)
+            }
         }
     }
     LaunchedEffect(connectionMode) {
@@ -286,8 +296,10 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         connectedName = if (peerPrefs.getBoolean("session_active", false)) peerPrefs.getString("name", "") ?: "" else ""
         while (true) {
             val prefs = context.getSharedPreferences(ReceiveService.PREFS, android.content.Context.MODE_PRIVATE)
-            receiveProgress = prefs.getFloat("progress", 0f)
-            receiveProgressText = prefs.getString("message", "Waiting for incoming files") ?: "Waiting for incoming files"
+            val nextProgress = prefs.getFloat("progress", 0f)
+            val nextMessage = prefs.getString("message", "Waiting for incoming files") ?: "Waiting for incoming files"
+            if (nextProgress != receiveProgress) receiveProgress = nextProgress
+            if (nextMessage != receiveProgressText) receiveProgressText = nextMessage
             val sessionActive = peerPrefs.getBoolean("session_active", false)
             val approvedPeerIp = if (sessionActive) peerPrefs.getString("ip", null) else null
             val approvedPeerName = peerPrefs.getString("name", "Ray-X device") ?: "Ray-X device"
@@ -296,12 +308,17 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                 connectedName = approvedPeerName
                 status = "Connected to " + approvedPeerName + ". Both devices can now send and receive files."
             }
-            receivedFiles = withContext(Dispatchers.IO) {
-                (context.getExternalFilesDir("Received") ?: File(context.filesDir, "Received")).listFiles()
-                    ?.filter { it.isFile && !it.name.endsWith(".part") }
-                    ?.sortedByDescending { it.lastModified() } ?: emptyList()
+            if (page == "history") {
+                val nextFiles = withContext(Dispatchers.IO) {
+                    (context.getExternalFilesDir("Received") ?: File(context.filesDir, "Received")).listFiles()
+                        ?.filter { it.isFile && !it.name.endsWith(".part") }
+                        ?.sortedByDescending { it.lastModified() } ?: emptyList()
+                }
+                val oldSignature = receivedFiles.joinToString("|") { "${it.absolutePath}:${it.length()}:${it.lastModified()}" }
+                val newSignature = nextFiles.joinToString("|") { "${it.absolutePath}:${it.length()}:${it.lastModified()}" }
+                if (oldSignature != newSignature) receivedFiles = nextFiles
             }
-            delay(500)
+            delay(1200)
         }
     }
     Row(Modifier.fillMaxSize()) {
@@ -1233,11 +1250,13 @@ private fun sendFile(context: android.content.Context, host: String, uri: Uri, m
 
 
 private fun appInstallFingerprint(context: android.content.Context, apps: List<android.content.pm.ApplicationInfo>): String {
-    return apps.mapNotNull { info ->
-        try {
-            val pkg = context.packageManager.getPackageInfo(info.packageName, 0)
-            "${info.packageName}:${pkg.versionCode}:${pkg.lastUpdateTime}"
-        } catch (_: Exception) { null }
+    // Avoid a PackageInfo binder call for every installed app during the cache check.
+    // APK file metadata changes when an installed app is updated or replaced.
+    return apps.map { info ->
+        val source = info.sourceDir?.let { File(it) }
+        val updated = source?.lastModified() ?: 0L
+        val size = source?.length() ?: 0L
+        "${info.packageName}:${updated}:${size}:${info.splitSourceDirs?.size ?: 0}"
     }.sorted().joinToString("|")
 }
 
@@ -1262,7 +1281,7 @@ private fun loadInstalledAppsCached(context: android.content.Context, forceResca
                 pm.getApplicationLabel(info).toString(), info.packageName, pkg.versionName ?: "Unknown",
                 pkg.versionCode.toLong(), apk.absolutePath, apk.length(), !info.splitSourceDirs.isNullOrEmpty(),
                 (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0,
-                pkg.requestedPermissions?.toList() ?: emptyList(), info.loadIcon(pm).toBitmap(96, 96)
+                pkg.requestedPermissions?.toList() ?: emptyList(), info.loadIcon(pm).toBitmap(64, 64)
             )
         } catch (_: Exception) { null }
     }.sortedBy { it.label.lowercase() }
