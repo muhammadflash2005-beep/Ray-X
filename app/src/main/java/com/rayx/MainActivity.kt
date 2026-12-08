@@ -911,7 +911,7 @@ private fun sendFile(context: android.content.Context, host: String, uri: Uri, m
             socket.connect(InetSocketAddress(targetHost, ReceiveService.PORT), 12_000)
             socket.soTimeout = 30_000
             val output = DataOutputStream(socket.getOutputStream())
-            output.writeUTF(if (mode == ConnectionMode.LOCAL) "RAYX2_LOCAL" else "RAYX2_ZT"); output.writeUTF(name); output.writeLong(size)
+            output.writeUTF(if (mode == ConnectionMode.LOCAL) "RAYX2" else "RAYX2_ZT"); output.writeUTF(name); output.writeLong(size)
             var sent = 0L
             onProgress(0L, size)
             resolver.openInputStream(uri)?.use { input ->
