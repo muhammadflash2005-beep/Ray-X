@@ -9,11 +9,19 @@ import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-data class DiscoveredDevice(val name: String, val ip: String, val version: String)
+enum class ConnectionMode(val id: String, val title: String) {
+    LOCAL("local", "Local connection"),
+    ZEROTIER("zerotier", "ZeroTier connection")
+}
+
+data class DiscoveredDevice(val name: String, val ip: String, val version: String, val mode: ConnectionMode = ConnectionMode.LOCAL)
 data class ConnectionResult(val accepted: Boolean, val name: String, val peerIp: String, val message: String)
 
 object DeviceDiscovery {
-    fun connect(host: String): ConnectionResult {
+    private fun requestToken(mode: ConnectionMode) =
+        if (mode == ConnectionMode.LOCAL) "RAYX_REQUEST_LOCAL_V1" else "RAYX_REQUEST_ZT_V1"
+
+    fun connect(host: String, mode: ConnectionMode = ConnectionMode.LOCAL): ConnectionResult {
         val targetHost = host.trim().substringBefore('/').trim()
         if (targetHost.isBlank()) return ConnectionResult(false, "", "", "Enter a valid receiver IP address.")
         return try {
@@ -21,7 +29,7 @@ object DeviceDiscovery {
                 socket.connect(InetSocketAddress(targetHost, ReceiveService.PORT), 8000)
                 socket.soTimeout = 65000
                 val output = java.io.DataOutputStream(socket.getOutputStream())
-                output.writeUTF("RAYX_REQUEST_V2")
+                output.writeUTF(requestToken(mode))
                 output.writeUTF((Build.MODEL ?: "Android device").replace("|", " ").take(40))
                 output.flush()
                 val reply = java.io.DataInputStream(socket.getInputStream()).readUTF()
@@ -36,25 +44,36 @@ object DeviceDiscovery {
         } catch (e: Exception) { ConnectionResult(false, "", "", e.message ?: "Could not reach that Ray-X device.") }
     }
 
-    fun scan(): List<DiscoveredDevice> {
+    fun scanLocal(): List<DiscoveredDevice> = scan(ConnectionMode.LOCAL)
+    fun scanZeroTier(): List<DiscoveredDevice> = scan(ConnectionMode.ZEROTIER)
+
+    private fun scan(mode: ConnectionMode): List<DiscoveredDevice> {
         val targets = linkedSetOf<String>()
         try {
             val interfaces = NetworkInterface.getNetworkInterfaces() ?: return emptyList()
             while (interfaces.hasMoreElements()) {
                 val network = interfaces.nextElement()
                 if (!network.isUp || network.isLoopback || network.isVirtual) continue
+                val label = (network.name + " " + network.displayName).lowercase()
+                val isVirtualTunnel = label.contains("zt") || label.contains("zerotier") || label.contains("tun") || label.contains("vpn")
+                if (mode == ConnectionMode.LOCAL && isVirtualTunnel) continue
+                if (mode == ConnectionMode.ZEROTIER && !isVirtualTunnel) continue
                 for (entry in network.interfaceAddresses) {
                     val address = entry.address
                     if (address !is Inet4Address || address.isLoopbackAddress || address.isLinkLocalAddress) continue
                     val bytes = address.address
-                    val first = bytes[0].toInt() and 255; val second = bytes[1].toInt() and 255
+                    val first = bytes[0].toInt() and 255
+                    val second = bytes[1].toInt() and 255
                     val privateIp = first == 10 || (first == 172 && second in 16..31) || (first == 192 && second == 168)
                     if (!privateIp) continue
                     val prefix = entry.networkPrefixLength.toInt()
                     if (prefix !in 16..30) continue
                     val own = ((bytes[0].toInt() and 255) shl 24) or ((bytes[1].toInt() and 255) shl 16) or ((bytes[2].toInt() and 255) shl 8) or (bytes[3].toInt() and 255)
-                    val scanPrefix = maxOf(prefix, 24); val mask = -1 shl (32 - scanPrefix)
-                    val networkAddress = own and mask; val broadcast = networkAddress or mask.inv(); val count = 1 shl (32 - scanPrefix)
+                    val scanPrefix = if (mode == ConnectionMode.LOCAL) maxOf(prefix, 24) else maxOf(prefix, 24)
+                    val mask = -1 shl (32 - scanPrefix)
+                    val networkAddress = own and mask
+                    val broadcast = networkAddress or mask.inv()
+                    val count = 1 shl (32 - scanPrefix)
                     for (offset in 1 until count - 1) {
                         val candidate = networkAddress + offset
                         if (candidate == own || candidate == broadcast) continue
@@ -70,10 +89,13 @@ object DeviceDiscovery {
                 Callable {
                     try {
                         Socket().use { socket ->
-                            socket.connect(InetSocketAddress(host, ReceiveService.PORT), 350); socket.soTimeout = 700
-                            val output = java.io.DataOutputStream(socket.getOutputStream()); output.writeUTF("RAYX_DISCOVER_V1"); output.flush()
+                            socket.connect(InetSocketAddress(host, ReceiveService.PORT), 350)
+                            socket.soTimeout = 700
+                            val output = java.io.DataOutputStream(socket.getOutputStream())
+                            output.writeUTF("RAYX_DISCOVER_V1")
+                            output.flush()
                             val parts = java.io.DataInputStream(socket.getInputStream()).readUTF().split("|")
-                            if (parts.size >= 3 && parts[0] == "RAYX_HERE") DiscoveredDevice(parts[1].take(40), host, parts[2]) else null
+                            if (parts.size >= 3 && parts[0] == "RAYX_HERE") DiscoveredDevice(parts[1].take(40), host, parts[2], mode) else null
                         }
                     } catch (_: Exception) { null }
                 }
