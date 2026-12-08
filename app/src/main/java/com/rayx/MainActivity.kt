@@ -227,19 +227,50 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     }
     LaunchedEffect(page, mediaCategory, mediaAccessGranted) {
         if (page == "media" && mediaAccessGranted) {
-            while (true) {
-                try {
+            val prefs = context.getSharedPreferences("rayx_media_library", android.content.Context.MODE_PRIVATE)
+            val cacheKey = "items_" + mediaCategory.lowercase()
+            val generationKey = "generation_" + mediaCategory.lowercase()
+            mediaItems = loadCachedMediaItems(prefs, cacheKey)
+            try {
+                val generation = if (android.os.Build.VERSION.SDK_INT >= 30) android.provider.MediaStore.getGeneration(context, android.provider.MediaStore.VOLUME_EXTERNAL) else -1L
+                val previous = prefs.getLong(generationKey, Long.MIN_VALUE)
+                if (mediaItems.isEmpty() || generation < 0L || generation != previous) {
                     mediaItems = withContext(Dispatchers.IO) { queryMediaLibrary(context, mediaCategory) }
-                    mediaStatus = "${mediaItems.size} ${mediaCategory.lowercase()} found. Library refreshes automatically while this screen is open."
-                } catch (_: SecurityException) {
-                    mediaStatus = "Android limited media access. Grant access to this media category in app settings."
-                    mediaItems = emptyList()
-                } catch (e: Exception) {
-                    mediaStatus = "Could not scan media: " + (e.message ?: "unknown error")
+                    saveCachedMediaItems(prefs, cacheKey, generationKey, mediaItems, generation)
                 }
-                delay(5000)
+                mediaStatus = "${mediaItems.size} ${mediaCategory.lowercase()} found. Saved library is reused until Android reports a media change."
+            } catch (_: SecurityException) {
+                mediaStatus = "Android limited media access. Grant access to this media category in app settings."
+                mediaItems = emptyList()
+            } catch (e: Exception) {
+                mediaStatus = "Could not load media: " + (e.message ?: "unknown error")
             }
         }
+    }
+    DisposableEffect(page, mediaCategory, mediaAccessGranted) {
+        if (page == "media" && mediaAccessGranted) {
+            val collection = when (mediaCategory) {
+                "Videos" -> android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                "Audio" -> android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                else -> android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            }
+            val observer = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean, uri: Uri?) {
+                    scope.launch {
+                        try {
+                            val refreshed = withContext(Dispatchers.IO) { queryMediaLibrary(context, mediaCategory) }
+                            mediaItems = refreshed
+                            val prefs = context.getSharedPreferences("rayx_media_library", android.content.Context.MODE_PRIVATE)
+                            val generation = if (android.os.Build.VERSION.SDK_INT >= 30) android.provider.MediaStore.getGeneration(context, android.provider.MediaStore.VOLUME_EXTERNAL) else -1L
+                            saveCachedMediaItems(prefs, "items_" + mediaCategory.lowercase(), "generation_" + mediaCategory.lowercase(), refreshed, generation)
+                            mediaStatus = "${refreshed.size} ${mediaCategory.lowercase()} found. Library updated after a device media change."
+                        } catch (_: Exception) { mediaStatus = "Media library refresh failed. Reopen this section to retry." }
+                    }
+                }
+            }
+            context.contentResolver.registerContentObserver(collection, true, observer)
+            onDispose { context.contentResolver.unregisterContentObserver(observer) }
+        } else onDispose { }
     }
     LaunchedEffect(connectionMode) {
         while (true) {
@@ -1252,6 +1283,25 @@ private fun loadInstalledAppsCached(context: android.content.Context, forceResca
         prefs.edit().putString("snapshot", org.json.JSONObject().put("fingerprint", fingerprint).put("apps", array).toString()).apply()
     }
     return result
+}
+
+
+private fun loadCachedMediaItems(prefs: android.content.SharedPreferences, key: String): List<MediaItemInfo> {
+    val array = try { org.json.JSONArray(prefs.getString(key, "[]") ?: "[]") } catch (_: Exception) { org.json.JSONArray() }
+    return (0 until array.length()).mapNotNull { index ->
+        try {
+            val item = array.getJSONObject(index)
+            MediaItemInfo(item.optString("name"), Uri.parse(item.optString("uri")), item.optLong("size"), item.optString("mime"), item.optLong("modified"), item.optLong("duration"))
+        } catch (_: Exception) { null }
+    }
+}
+
+private fun saveCachedMediaItems(prefs: android.content.SharedPreferences, key: String, generationKey: String, items: List<MediaItemInfo>, generation: Long) {
+    val array = org.json.JSONArray()
+    items.forEach { item ->
+        array.put(org.json.JSONObject().put("name", item.name).put("uri", item.uri.toString()).put("size", item.size).put("mime", item.mime).put("modified", item.modified).put("duration", item.durationMs))
+    }
+    prefs.edit().putString(key, array.toString()).putLong(generationKey, generation).apply()
 }
 
 private fun formatBytes(bytes: Long): String = when {
