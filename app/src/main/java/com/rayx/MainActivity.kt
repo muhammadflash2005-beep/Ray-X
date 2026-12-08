@@ -136,8 +136,10 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         }
     }
     LaunchedEffect(Unit) {
-        peerPrefs.edit().putBoolean("session_active", false).apply()\n        context.startForegroundService(Intent(context, ReceiveService::class.java))
-        // Saved peer addresses are remembered only; each new session requires fresh approval.\n        updateBusy = true
+        peerPrefs.edit().putBoolean("session_active", false).apply()
+        context.startForegroundService(Intent(context, ReceiveService::class.java))
+        // Saved peer addresses are remembered only; each new session requires fresh approval.
+        updateBusy = true
         val result = withContext(Dispatchers.IO) { checkForRayXUpdate() }
         latestUpdate = result.first
         updateStatus = result.second
@@ -156,7 +158,8 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             val prefs = context.getSharedPreferences(ReceiveService.PREFS, android.content.Context.MODE_PRIVATE)
             receiveProgress = prefs.getFloat("progress", 0f)
             receiveProgressText = prefs.getString("message", "Waiting for incoming files") ?: "Waiting for incoming files"
-            val sessionActive = peerPrefs.getBoolean("session_active", false)\n            val approvedPeerIp = if (sessionActive) peerPrefs.getString("ip", null) else null
+            val sessionActive = peerPrefs.getBoolean("session_active", false)
+            val approvedPeerIp = if (sessionActive) peerPrefs.getString("ip", null) else null
             val approvedPeerName = peerPrefs.getString("name", "Ray-X device") ?: "Ray-X device"
             if (!approvedPeerIp.isNullOrBlank() && connectedName.isBlank()) {
                 ip = approvedPeerIp
