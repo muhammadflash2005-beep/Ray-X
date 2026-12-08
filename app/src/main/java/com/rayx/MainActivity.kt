@@ -767,6 +767,34 @@ private fun RadarDisplay(devices: List<DiscoveredDevice>, scanStatus: String) {
     }
 }
 
+private fun querySharedFolder(context: android.content.Context, treeUri: Uri): List<MediaItemInfo> {
+    val documentId = android.provider.DocumentsContract.getTreeDocumentId(treeUri)
+    val childrenUri = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, documentId)
+    val projection = arrayOf(
+        android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+        android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+        android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE,
+        android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+        android.provider.DocumentsContract.Document.COLUMN_SIZE
+    )
+    val results = mutableListOf<MediaItemInfo>()
+    context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+        val idCol = cursor.getColumnIndexOrThrow(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+        val nameCol = cursor.getColumnIndexOrThrow(android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+        val mimeCol = cursor.getColumnIndexOrThrow(android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE)
+        val dateCol = cursor.getColumnIndexOrThrow(android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+        val sizeCol = cursor.getColumnIndexOrThrow(android.provider.DocumentsContract.Document.COLUMN_SIZE)
+        while (cursor.moveToNext()) {
+            val id = cursor.getString(idCol)
+            val mime = cursor.getString(mimeCol) ?: "*/*"
+            if (mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) continue
+            val uri = android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
+            results.add(MediaItemInfo(cursor.getString(nameCol) ?: "file", uri, cursor.getLong(sizeCol), mime, cursor.getLong(dateCol)))
+        }
+    }
+    return results
+}
+
 private fun hasMediaPermission(context: android.content.Context, category: String): Boolean {
     val permission = if (android.os.Build.VERSION.SDK_INT >= 33) {
         when (category) {
