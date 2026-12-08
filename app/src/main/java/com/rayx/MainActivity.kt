@@ -384,14 +384,14 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                         .mapNotNull { info ->
                                             try {
                                                 val pkg = context.packageManager.getPackageInfo(info.packageName, 0)
-                                                val source = info.sourceDir ?: return@mapNotNull null
+                                                val cachedApk = cacheBaseApk(context, info.packageName) ?: return@mapNotNull null
                                                 InstalledAppItem(
                                                     context.packageManager.getApplicationLabel(info).toString(),
                                                     info.packageName,
                                                     pkg.versionName ?: "Unknown",
                                                     pkg.versionCode.toLong(),
-                                                    source,
-                                                    File(source).length(),
+                                                    cachedApk.absolutePath,
+                                                    cachedApk.length(),
                                                     !info.splitSourceDirs.isNullOrEmpty(),
                                                     (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0,
                                                     pkg.requestedPermissions?.toList() ?: emptyList(),
@@ -411,11 +411,8 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                     status = "Preparing ${app.label} APK…"
                                     val result = withContext(Dispatchers.IO) {
                                         try {
-                                            val dir = File(context.cacheDir, "app_exports")
-                                            if (!dir.exists()) dir.mkdirs()
-                                            val safe = app.packageName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-                                            val out = File(dir, "$safe.apk")
-                                            File(app.apkPath).inputStream().use { input -> out.outputStream().use { output -> input.copyTo(output) } }
+                                            val out = File(app.apkPath)
+                                            if (!out.exists()) throw IllegalStateException("Cached base APK is missing. Scan apps again.")
                                             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out)
                                             val sent = sendFile(context, ip.trim(), uri, connectionMode) { done, total ->
                                                 sendProgress = if (total > 0) done.toFloat() / total else 0f
