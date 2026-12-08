@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,6 +19,10 @@ import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material3.*
+import androidx.core.content.FileProvider
+import android.webkit.MimeTypeMap
+import java.io.File
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +65,11 @@ private fun RayXScreen() {
     var status by remember { mutableStateOf("Connect both phones to the same ZeroTier network.") }
     var busy by remember { mutableStateOf(false) }
     var updateBusy by remember { mutableStateOf(false) }
+    var sendProgress by remember { mutableFloatStateOf(0f) }
+    var sendProgressText by remember { mutableStateOf("") }
+    var receiveProgress by remember { mutableFloatStateOf(0f) }
+    var receiveProgressText by remember { mutableStateOf("") }
+    var receivedFiles by remember { mutableStateOf(listOf<File>()) }
     var updateStatus by remember { mutableStateOf("Checking for updates keeps Ray-X current.") }
     var latestUpdate by remember { mutableStateOf<RayXUpdate?>(null) }
     val scope = rememberCoroutineScope()
@@ -67,8 +77,14 @@ private fun RayXScreen() {
         if (uri != null) scope.launch {
             busy = true
             status = "Sending file…"
-            val result = withContext(Dispatchers.IO) { sendFile(context, ip.trim(), uri) }
+            sendProgress = 0f
+            sendProgressText = "Preparing file…"
+            val result = withContext(Dispatchers.IO) { sendFile(context, ip.trim(), uri) { sent, total ->
+                sendProgress = if (total > 0) sent.toFloat() / total else 0f
+                sendProgressText = "Sending ${formatBytes(sent)} of ${formatBytes(total)}"
+            } }
             status = result
+            sendProgressText = if (result.startsWith("Sent ")) "Transfer complete" else result
             busy = false
         }
     }
@@ -79,6 +95,19 @@ private fun RayXScreen() {
         latestUpdate = result.first
         updateStatus = result.second
         updateBusy = false
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val prefs = context.getSharedPreferences(ReceiveService.PREFS, android.content.Context.MODE_PRIVATE)
+            receiveProgress = prefs.getFloat("progress", 0f)
+            receiveProgressText = prefs.getString("message", "Waiting for incoming files") ?: "Waiting for incoming files"
+            receivedFiles = withContext(Dispatchers.IO) {
+                (context.getExternalFilesDir("Received") ?: File(context.filesDir, "Received")).listFiles()
+                    ?.filter { it.isFile && !it.name.endsWith(".part") }
+                    ?.sortedByDescending { it.lastModified() } ?: emptyList()
+            }
+            delay(500)
+        }
     }
     Surface(Modifier.fillMaxSize(), color = Ink) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -98,8 +127,49 @@ private fun RayXScreen() {
             }
             Text("SEND TO DEVICE", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             OutlinedTextField(value = ip, onValueChange = { ip = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Recipient ZeroTier IP") }, placeholder = { Text("e.g. 10.147.20.8") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-            Button(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy && ip.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp)) {
+            Button(onClick = { picker.launch(arrayOf("image/*", "video/*", "audio/*", "application/pdf", "application/*", "text/*")) }, enabled = !busy && ip.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp)) {
                 Icon(Icons.Rounded.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text(if (busy) "TRANSFERRING…" else "CHOOSE FILE & SEND")
+            }
+            if (busy || sendProgressText.isNotBlank()) {
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("SENDING", color = Accent, style = MaterialTheme.typography.labelLarge)
+                        LinearProgressIndicator(progress = { sendProgress }, modifier = Modifier.fillMaxWidth())
+                        Text(sendProgressText)
+                    }
+                }
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("RECEIVING", color = Accent, style = MaterialTheme.typography.labelLarge)
+                    LinearProgressIndicator(progress = { receiveProgress }, modifier = Modifier.fillMaxWidth())
+                    Text(receiveProgressText)
+                }
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("RECEIVED FILES (${receivedFiles.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
+                    if (receivedFiles.isEmpty()) Text("Your received files will appear here.", color = Color.LightGray)
+                    receivedFiles.forEach { file ->
+                        Row(Modifier.fillMaxWidth().clickable {
+                            try {
+                                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                val ext = file.extension.lowercase()
+                                val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+                                val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                context.startActivity(Intent.createChooser(view, "Open ${file.name}"))
+                            } catch (_: Exception) { status = "No app found to open ${file.name}" }
+                        }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.FolderOpen, null, tint = Accent)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(file.name, maxLines = 1)
+                                Text(formatBytes(file.length()), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                            }
+                            Text("OPEN", color = Accent, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
             }
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -196,7 +266,7 @@ private fun isNewerVersion(latest: String, current: String): Boolean {
     return false
 }
 
-private fun sendFile(context: android.content.Context, host: String, uri: Uri): String {
+private fun sendFile(context: android.content.Context, host: String, uri: Uri, onProgress: (Long, Long) -> Unit): String {
     return try {
         val resolver = context.contentResolver
         val name = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
@@ -212,17 +282,30 @@ private fun sendFile(context: android.content.Context, host: String, uri: Uri): 
             socket.connect(InetSocketAddress(targetHost, ReceiveService.PORT), 12_000)
             socket.soTimeout = 30_000
             val output = DataOutputStream(socket.getOutputStream())
-            output.writeUTF("RAYX1"); output.writeUTF(name); output.writeLong(size)
+            output.writeUTF("RAYX2"); output.writeUTF(name); output.writeLong(size)
+            var sent = 0L
+            onProgress(0L, size)
             resolver.openInputStream(uri)?.use { input ->
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
                     val count = input.read(buffer)
                     if (count < 0) break
                     output.write(buffer, 0, count)
+                    sent += count
+                    onProgress(sent, size)
                 }
             } ?: return "Could not open the selected file."
             output.flush()
+            val ack = java.io.DataInputStream(socket.getInputStream()).readUTF()
+            if (ack != "OK") return "Receiver could not save the file: $ack"
         }
-        "Sent $name successfully."
+        "Sent $name successfully. Receiver confirmed it was saved."
     } catch (e: Exception) { "Transfer failed: ${e.message ?: "check IP and ZeroTier connection"}" }
+}
+
+private fun formatBytes(bytes: Long): String = when {
+    bytes < 1024 -> "$bytes B"
+    bytes < 1024 * 1024 -> "%.1f KB".format(bytes / 1024.0)
+    bytes < 1024L * 1024 * 1024 -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
+    else -> "%.2f GB".format(bytes / (1024.0 * 1024.0 * 1024.0))
 }
