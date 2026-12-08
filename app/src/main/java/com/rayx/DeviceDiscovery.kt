@@ -75,8 +75,8 @@ object DeviceDiscovery {
                     } catch (_: Exception) { null }
                 }
             }
-            tasks.mapNotNull { task ->
-                try { task.get(1200, TimeUnit.MILLISECONDS) } catch (_: Exception) { null }
+            tasks.map { task -> pool.submit(task) }.mapNotNull { future ->
+                try { future.get(1200, TimeUnit.MILLISECONDS) } catch (_: Exception) { null }
             }.distinctBy { it.ip }.sortedBy { it.name }
         } finally {
             pool.shutdownNow()
