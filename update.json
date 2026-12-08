@@ -1,5 +1,5 @@
 {
-  "version": "0.5.5",
-  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.5.5/app-release.apk",
-  "notes": "Adds receiver approval for incoming connections and enables approved two-way transfers."
+  "version": "0.5.6",
+  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.5.6/app-release.apk",
+  "notes": "Separates Local and ZeroTier connection modes, adds independent saved peers, an installed Apps library with cached base APKs, live-refreshing media categories, shared Downloads/Documents/Bluetooth folder access, and sent-transfer history."
 }
