@@ -30,6 +30,10 @@ android {
                 keyAlias = keyAliasValue
                 keyPassword = keystorePassword
             }
+            // Include legacy JAR signing as well as APK Signature Scheme v2.
+            // This improves compatibility with OEM package installers.
+            enableV1Signing = true
+            enableV2Signing = true
         }
     }
 
