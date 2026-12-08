@@ -170,6 +170,22 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         updateStatus = result.second
         updateBusy = false
     }
+    LaunchedEffect(page, mediaCategory, mediaAccessGranted) {
+        if (page == "media" && mediaAccessGranted) {
+            while (true) {
+                try {
+                    mediaItems = withContext(Dispatchers.IO) { queryMediaLibrary(context, mediaCategory) }
+                    mediaStatus = "${mediaItems.size} ${mediaCategory.lowercase()} found. Library refreshes automatically while this screen is open."
+                } catch (_: SecurityException) {
+                    mediaStatus = "Android limited media access. Grant access to this media category in app settings."
+                    mediaItems = emptyList()
+                } catch (e: Exception) {
+                    mediaStatus = "Could not scan media: " + (e.message ?: "unknown error")
+                }
+                delay(5000)
+            }
+        }
+    }
     LaunchedEffect(connectionMode) {
         while (true) {
             val found = withContext(Dispatchers.IO) { if (connectionMode == ConnectionMode.LOCAL) DeviceDiscovery.scanLocal() else DeviceDiscovery.scanZeroTier() }
