@@ -114,7 +114,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     var discoveredDevices by remember { mutableStateOf(emptyList<DiscoveredDevice>()) }
     var savedPeers by remember { mutableStateOf(emptyList<DiscoveredDevice>()) }
     var scanStatus by remember { mutableStateOf("Looking for Ray-X devices…") }
-    var status by remember { mutableStateOf("Connect both phones to the same ZeroTier network.") }
+    var status by remember { mutableStateOf("Choose Local or ZeroTier connection mode to begin.") }
     var busy by remember { mutableStateOf(false) }
     var updateBusy by remember { mutableStateOf(false) }
     var updateProgress by remember { mutableFloatStateOf(0f) }
