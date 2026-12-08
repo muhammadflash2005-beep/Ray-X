@@ -1,5 +1,5 @@
 {
-  "version": "0.6.1",
-  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.6.1/app-release.apk",
-  "notes": "Ray-X 0.6.1 includes multi-select app management, app information via long press, Android uninstall confirmation, refreshed app visuals, swipe navigation across media, and a scan indicator shown only during active device discovery. Existing local Wi-Fi and ZeroTier transfer flows are retained."
+  "version": "0.6.2",
+  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.6.2/app-release.apk",
+  "notes": "Ray-X 0.6.2 improves transfer throughput with larger buffered I/O, tuned socket buffers, and less frequent progress and notification updates. Existing local Wi-Fi, ZeroTier, connection approval, and transfer protocol flows are retained."
 }
