@@ -19,7 +19,7 @@ data class ConnectionResult(val accepted: Boolean, val name: String, val peerIp:
 
 object DeviceDiscovery {
     private fun requestToken(mode: ConnectionMode) =
-        if (mode == ConnectionMode.LOCAL) "RAYX_REQUEST_LOCAL_V1" else "RAYX_REQUEST_ZT_V1"
+        if (mode == ConnectionMode.LOCAL) "RAYX_REQUEST_V2" else "RAYX_REQUEST_ZT_V1"
 
     fun connect(host: String, mode: ConnectionMode = ConnectionMode.LOCAL): ConnectionResult {
         val targetHost = host.trim().substringBefore('/').trim()
