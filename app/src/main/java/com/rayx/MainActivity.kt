@@ -99,7 +99,10 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     val Panel = palette.panel
     val Accent = palette.accent
     val context = LocalContext.current
-    val peerPrefs = remember { context.getSharedPreferences("rayx_peer", android.content.Context.MODE_PRIVATE) }
+    val localPeerPrefs = remember { context.getSharedPreferences("rayx_local_peer", android.content.Context.MODE_PRIVATE) }
+    val zeroTierPeerPrefs = remember { context.getSharedPreferences("rayx_zerotier_peer", android.content.Context.MODE_PRIVATE) }
+    var connectionMode by remember { mutableStateOf(ConnectionMode.LOCAL) }
+    val peerPrefs = if (connectionMode == ConnectionMode.LOCAL) localPeerPrefs else zeroTierPeerPrefs
     var ip by remember { mutableStateOf("") }
     var connectedName by remember { mutableStateOf("") }
     var connectingIp by remember { mutableStateOf("") }
@@ -127,7 +130,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             status = "Sending file…"
             sendProgress = 0f
             sendProgressText = "Preparing file…"
-            val result = withContext(Dispatchers.IO) { sendFile(context, ip.trim(), uri) { sent, total ->
+            val result = withContext(Dispatchers.IO) { sendFile(context, ip.trim(), uri, connectionMode) { sent, total ->
                 sendProgress = if (total > 0) sent.toFloat() / total else 0f
                 sendProgressText = "Sending ${formatBytes(sent)} of ${formatBytes(total)}"
             } }
@@ -137,7 +140,8 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         }
     }
     LaunchedEffect(Unit) {
-        peerPrefs.edit().putBoolean("session_active", false).apply()
+        localPeerPrefs.edit().putBoolean("session_active", false).apply()
+        zeroTierPeerPrefs.edit().putBoolean("session_active", false).apply()
         context.startForegroundService(Intent(context, ReceiveService::class.java))
         // Saved peer addresses are remembered only; each new session requires fresh approval.
         updateBusy = true
@@ -146,15 +150,17 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         updateStatus = result.second
         updateBusy = false
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(connectionMode) {
         while (true) {
-            val found = withContext(Dispatchers.IO) { DeviceDiscovery.scan() }
+            val found = withContext(Dispatchers.IO) { if (connectionMode == ConnectionMode.LOCAL) DeviceDiscovery.scanLocal() else DeviceDiscovery.scanZeroTier() }
             discoveredDevices = found
-            scanStatus = if (found.isEmpty()) "No Ray-X devices found yet. Make sure both phones have Ray-X open and ZeroTier connected." else "${found.size} Ray-X device(s) detected"
+            scanStatus = if (found.isEmpty()) if (connectionMode == ConnectionMode.LOCAL) "No local Ray-X devices found. Connect both phones to the same Wi-Fi or hotspot." else "No ZeroTier peers found. Confirm both phones are on the same ZeroTier network, or enter the peer IP manually." else "${found.size} Ray-X device(s) detected"
             delay(5000)
         }
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(connectionMode) {
+        ip = peerPrefs.getString("ip", "") ?: ""
+        connectedName = if (peerPrefs.getBoolean("session_active", false)) peerPrefs.getString("name", "") ?: "" else ""
         while (true) {
             val prefs = context.getSharedPreferences(ReceiveService.PREFS, android.content.Context.MODE_PRIVATE)
             receiveProgress = prefs.getFloat("progress", 0f)
@@ -225,16 +231,26 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             }
             }
             if (page == "home") {
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("CONNECTION TYPE", color = Accent, style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = { connectionMode = ConnectionMode.LOCAL }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (connectionMode == ConnectionMode.LOCAL) Accent else Panel, contentColor = if (connectionMode == ConnectionMode.LOCAL) Color.Black else MaterialTheme.colorScheme.onSurface)) { Text("LOCAL") }
+                        Button(onClick = { connectionMode = ConnectionMode.ZEROTIER }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (connectionMode == ConnectionMode.ZEROTIER) Accent else Panel, contentColor = if (connectionMode == ConnectionMode.ZEROTIER) Color.Black else MaterialTheme.colorScheme.onSurface)) { Text("ZEROTIER") }
+                    }
+                    Text(if (connectionMode == ConnectionMode.LOCAL) "Same Wi-Fi or mobile hotspot. This mode does not use ZeroTier." else "Uses the ZeroTier network already connected on this phone. Built-in ZeroTier is not included yet.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                }
+            }
             Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("NETWORK CHECK", color = Accent, style = MaterialTheme.typography.labelLarge)
-                    Text("1. Open ZeroTier One on both Android phones.\n2. Join and authorize both devices on the same network.\n3. Keep ZeroTier connected while transferring.")
+                    Text(if (connectionMode == ConnectionMode.LOCAL) "LOCAL NETWORK CHECK" else "ZEROTIER NETWORK CHECK", color = Accent, style = MaterialTheme.typography.labelLarge)
+                    Text(if (connectionMode == ConnectionMode.LOCAL) "1. Connect both phones to the same Wi-Fi or hotspot.\n2. Keep Ray-X open on both phones.\n3. Select a discovered device or enter its local IP." else "1. Connect both phones to the same ZeroTier network.\n2. Confirm both devices are authorized.\n3. Select a discovered peer or enter its ZeroTier IP.")
                 }
             }
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("NEARBY DEVICES", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        Text(if (connectionMode == ConnectionMode.LOCAL) "LOCAL DEVICES" else "ZEROTIER PEERS", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                         Text("AUTO SCAN", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                     }
                     RadarDisplay(devices = discoveredDevices, scanStatus = scanStatus)
@@ -246,7 +262,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                 scope.launch {
                                     connectingIp = device.ip
                                     status = "Connecting to " + device.name + "…"
-                                    val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(device.ip) }
+                                    val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(device.ip, connectionMode) }
                                     if (result.accepted) {
                                         ip = result.peerIp
                                         connectedName = result.name.ifBlank { device.name }
@@ -283,12 +299,12 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                 }
             } else {
                 Text("Choose a detected device or enter its IP. The receiver must approve every connection request.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(value = ip, onValueChange = { ip = it; connectedName = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("Receiver IP address") }, placeholder = { Text("e.g. 10.147.20.8") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                OutlinedTextField(value = ip, onValueChange = { ip = it; connectedName = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("Receiver IP address") }, placeholder = { Text(if (connectionMode == ConnectionMode.LOCAL) "e.g. 192.168.1.20" else "e.g. 10.147.20.8") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 Button(onClick = {
                     val target = ip.trim()
                     scope.launch {
                         connectingIp = target; status = "Requesting permission from " + target + "…"
-                        val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(target) }
+                        val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(target, connectionMode) }
                         if (result.accepted) {
                             ip = result.peerIp; connectedName = result.name
                             peerPrefs.edit().putString("ip", result.peerIp).putString("name", result.name).putBoolean("session_active", true).apply()
@@ -587,7 +603,7 @@ private fun isNewerVersion(latest: String, current: String): Boolean {
     return false
 }
 
-private fun sendFile(context: android.content.Context, host: String, uri: Uri, onProgress: (Long, Long) -> Unit): String {
+private fun sendFile(context: android.content.Context, host: String, uri: Uri, mode: ConnectionMode, onProgress: (Long, Long) -> Unit): String {
     return try {
         val resolver = context.contentResolver
         val name = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
@@ -598,12 +614,12 @@ private fun sendFile(context: android.content.Context, host: String, uri: Uri, o
         // Accept a plain ZeroTier IP or CIDR notation copied from ZeroTier.
         // The subnet suffix (for example /24) is not part of the destination host.
         val targetHost = host.trim().substringBefore('/').trim()
-        if (targetHost.isBlank()) return "Enter the recipient's ZeroTier IP address."
+        if (targetHost.isBlank()) return if (mode == ConnectionMode.LOCAL) "Enter the recipient's local IP address." else "Enter the recipient's ZeroTier IP address."
         Socket().use { socket ->
             socket.connect(InetSocketAddress(targetHost, ReceiveService.PORT), 12_000)
             socket.soTimeout = 30_000
             val output = DataOutputStream(socket.getOutputStream())
-            output.writeUTF("RAYX2"); output.writeUTF(name); output.writeLong(size)
+            output.writeUTF(if (mode == ConnectionMode.LOCAL) "RAYX2_LOCAL" else "RAYX2_ZT"); output.writeUTF(name); output.writeLong(size)
             var sent = 0L
             onProgress(0L, size)
             resolver.openInputStream(uri)?.use { input ->
