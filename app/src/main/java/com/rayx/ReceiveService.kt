@@ -61,7 +61,8 @@ class ReceiveService : Service() {
                     response.writeUTF("RAYX_HERE|" + deviceName + "|" + BuildConfig.VERSION_NAME)
                     response.flush(); return
                 }
-                if (token == "RAYX_REQUEST_V2") {
+                if (token == "RAYX_REQUEST_V2" || token == "RAYX_REQUEST_LOCAL_V1" || token == "RAYX_REQUEST_ZT_V1") {
+                    val connectionMode = if (token == "RAYX_REQUEST_ZT_V1") ConnectionMode.ZEROTIER else ConnectionMode.LOCAL
                     val senderName = input.readUTF().replace("|", " ").take(40).ifBlank { "Ray-X device" }
                     val senderIp = s.inetAddress.hostAddress ?: "Unknown"
                     val requestId = java.util.UUID.randomUUID().toString()
@@ -77,7 +78,7 @@ class ReceiveService : Service() {
                     }
                     val receiverIp = s.localAddress.hostAddress ?: ""
                     val receiverName = (Build.MODEL ?: "Android device").replace("|", " ").take(40)
-                    getSharedPreferences(PEER_PREFS, MODE_PRIVATE).edit().putString("ip", senderIp).putString("name", senderName).putBoolean("session_active", true).apply()
+                    getSharedPreferences(peerPrefsName(connectionMode), MODE_PRIVATE).edit().putString("ip", senderIp).putString("name", senderName).putBoolean("session_active", true).apply()
                     response.writeUTF("RAYX_ACCEPT|" + receiverName + "|" + receiverIp + "|" + BuildConfig.VERSION_NAME)
                     response.flush(); return
                 }
@@ -85,11 +86,15 @@ class ReceiveService : Service() {
                     response.writeUTF("Unsupported transfer version. Reconnect using the latest Ray-X.")
                     response.flush(); return
                 }
-                if (token != "RAYX2") {
-                    response.writeUTF("Unsupported transfer version. Update both Ray-X apps.")
-                    response.flush(); return
+                val transferMode = when (token) {
+                    "RAYX2", "RAYX2_LOCAL" -> ConnectionMode.LOCAL
+                    "RAYX2_ZT" -> ConnectionMode.ZEROTIER
+                    else -> {
+                        response.writeUTF("Unsupported transfer version. Update both Ray-X apps.")
+                        response.flush(); return
+                    }
                 }
-                val approvedPeerIp = getSharedPreferences(PEER_PREFS, MODE_PRIVATE).getString("ip", null)?.substringBefore("%")
+                val approvedPeerIp = getSharedPreferences(peerPrefsName(transferMode), MODE_PRIVATE).getString("ip", null)?.substringBefore("%")
                 val actualSenderIp = s.inetAddress.hostAddress?.substringBefore("%")
                 if (approvedPeerIp.isNullOrBlank() || actualSenderIp != approvedPeerIp) {
                     response.writeUTF("Connection not approved. Ask this device to connect and approve first.")
@@ -182,6 +187,8 @@ class ReceiveService : Service() {
         const val MAX_FILE_BYTES = 10L * 1024 * 1024 * 1024
         const val PREFS = "rayx_receive_state"
         const val PEER_PREFS = "rayx_peer"
+        fun peerPrefsName(mode: ConnectionMode) =
+            if (mode == ConnectionMode.LOCAL) "rayx_local_peer" else "rayx_zerotier_peer"
         const val ACTION_ALLOW = "com.rayx.action.ALLOW_CONNECTION"
         const val ACTION_DECLINE = "com.rayx.action.DECLINE_CONNECTION"
         const val EXTRA_REQUEST_ID = "request_id"
