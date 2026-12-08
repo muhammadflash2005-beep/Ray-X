@@ -222,6 +222,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         ModalDrawerSheet {
             Text("RAY-X", modifier = Modifier.padding(20.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = Accent)
             NavigationDrawerItem(label = { Text("Home") }, selected = page == "home", onClick = { page = "home"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.Router, null) })
+            NavigationDrawerItem(label = { Text("Media") }, selected = page == "media", onClick = { page = "media"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.FolderOpen, null) })
             NavigationDrawerItem(label = { Text("Apps") }, selected = page == "apps", onClick = { page = "apps"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.FolderOpen, null) })
             NavigationDrawerItem(label = { Text("Transfer History") }, selected = page == "history", onClick = { page = "history"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.FolderOpen, null) })
             NavigationDrawerItem(label = { Text("Settings") }, selected = page == "settings", onClick = { page = "settings"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.Settings, null) })
@@ -485,6 +486,57 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                         },
                         confirmButton = { TextButton(onClick = { selectedAppInfo = null }) { Text("CLOSE") } }
                     )
+                }
+            }
+            if (page == "media") {
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("MEDIA LIBRARY", color = Accent, style = MaterialTheme.typography.labelLarge)
+                        Text("Ray-X refreshes the shared media library while this screen is open. Deleted media disappears after the next scan.", style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("Images", "Videos", "Audio").forEach { category ->
+                                OutlinedButton(onClick = { mediaCategory = category }, modifier = Modifier.weight(1f)) { Text(category.uppercase()) }
+                            }
+                        }
+                        if (!mediaAccessGranted) {
+                            Button(onClick = {
+                                val permissions = if (android.os.Build.VERSION.SDK_INT >= 34) {
+                                    arrayOf(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO, android.Manifest.permission.READ_MEDIA_AUDIO, android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+                                } else if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                    arrayOf(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO, android.Manifest.permission.READ_MEDIA_AUDIO)
+                                } else arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+                                mediaPermissionLauncher.launch(permissions)
+                            }, modifier = Modifier.fillMaxWidth()) { Text("GRANT MEDIA ACCESS") }
+                        }
+                        Text(mediaStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        mediaItems.forEach { item ->
+                            Row(Modifier.fillMaxWidth().clickable(enabled = ip.isNotBlank() && !busy) {
+                                scope.launch {
+                                    busy = true
+                                    status = "Sending " + item.name + "…"
+                                    val result = withContext(Dispatchers.IO) {
+                                        sendFile(context, ip.trim(), item.uri, connectionMode) { done, total ->
+                                            sendProgress = if (total > 0) done.toFloat() / total else 0f
+                                            sendProgressText = "Sending " + formatBytes(done) + " / " + formatBytes(total)
+                                        }
+                                    }
+                                    status = result
+                                    sentHistory = recordSentHistory(context, "Sent: " + item.name + " • " + result)
+                                    sendProgressText = result
+                                    busy = false
+                                }
+                            }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.FolderOpen, null, tint = Accent)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.name, maxLines = 1)
+                                    Text(formatBytes(item.size) + " • " + item.mime, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                }
+                                Text("SEND", color = Accent, style = MaterialTheme.typography.labelSmall)
+                            }
+                            HorizontalDivider(color = Accent.copy(alpha = 0.12f))
+                        }
+                    }
                 }
             }
             if (page == "history") {
