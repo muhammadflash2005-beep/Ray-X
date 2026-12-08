@@ -603,7 +603,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                             listOf("Images", "Videos", "Audio").forEach { category ->
                                 val chosen = mediaCategory == category
                                 Surface(Modifier.weight(1f).height(34.dp).clip(MaterialTheme.shapes.large).clickable { mediaCategory = category }, color = if (chosen) Accent.copy(alpha = 0.22f) else Color.Transparent, shape = MaterialTheme.shapes.large, border = androidx.compose.foundation.BorderStroke(1.dp, if (chosen) Accent else Accent.copy(alpha = 0.25f))) {
-                                    Box(contentAlignment = Alignment.Center) { Text(category, maxLines = 1, style = MaterialTheme.typography.labelSmall, fontSize = androidx.compose.ui.unit.sp(11), fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium) }
+                                    Box(contentAlignment = Alignment.Center) { Text(category, maxLines = 1, style = MaterialTheme.typography.labelSmall, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium) }
                                 }
                             }
                         }
