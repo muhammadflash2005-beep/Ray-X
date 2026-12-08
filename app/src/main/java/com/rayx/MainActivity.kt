@@ -36,11 +36,6 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.CallReceived
 import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material3.*
@@ -802,14 +797,10 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             }
         }
         Box(Modifier.fillMaxSize()) {
-            AnimatedVisibility(
-                visible = transferActionsVisible,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
-                enter = fadeIn() + slideInVertically { it },
-                exit = fadeOut() + slideOutVertically { it }
-            ) {
+            if (transferActionsVisible) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp).clip(MaterialTheme.shapes.extraLarge)
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)
+                        .padding(horizontal = 12.dp).clip(MaterialTheme.shapes.extraLarge)
                         .background(Panel).padding(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
