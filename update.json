@@ -1,5 +1,5 @@
 {
-  "version": "0.5.6",
-  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.5.6/app-release.apk",
-  "notes": "Separates Local and ZeroTier connection modes, adds independent saved peers, an installed Apps library with cached base APKs, live-refreshing media categories, shared Downloads/Documents/Bluetooth folder access, and sent-transfer history."
+  "version": "0.5.8",
+  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.5.8/app-release.apk",
+  "notes": "Adds a slimmer navigation rail, compact media tabs, persistent app and media libraries, Android internal-storage browsing, image previews, and audio/video playback through compatible device players."
 }
