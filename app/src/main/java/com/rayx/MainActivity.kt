@@ -28,6 +28,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.CallReceived
+import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material3.*
@@ -141,9 +152,14 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     var updateStatus by remember { mutableStateOf("Checking for updates keeps Ray-X current.") }
     var latestUpdate by remember { mutableStateOf<RayXUpdate?>(null) }
     val scope = rememberCoroutineScope()
-    var page by remember { mutableStateOf("home") }
+    var page by remember { mutableStateOf("apps") }
+    var transferActionsVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(page, connectionMode) {
+        transferActionsVisible = true
+        delay(5000)
+        transferActionsVisible = false
+    }
     LaunchedEffect(Unit) { sentHistory = readSentHistory(context) }
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
@@ -251,21 +267,18 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             delay(500)
         }
     }
-    ModalNavigationDrawer(drawerState = drawerState, drawerContent = {
-        ModalDrawerSheet {
-            Text("RAY-X", modifier = Modifier.padding(20.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = Accent)
-            NavigationDrawerItem(label = { Text("Home") }, selected = page == "home", onClick = { page = "home"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.Router, null) })
-            NavigationDrawerItem(label = { Text("Folders") }, selected = page == "folders", onClick = { page = "folders"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.FolderOpen, null) })
-            NavigationDrawerItem(label = { Text("Media") }, selected = page == "media", onClick = { page = "media"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.FolderOpen, null) })
-            NavigationDrawerItem(label = { Text("Apps") }, selected = page == "apps", onClick = { page = "apps"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.FolderOpen, null) })
-            NavigationDrawerItem(label = { Text("Transfer History") }, selected = page == "history", onClick = { page = "history"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.FolderOpen, null) })
-            NavigationDrawerItem(label = { Text("Settings") }, selected = page == "settings", onClick = { page = "settings"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.Settings, null) })
+    Row(Modifier.fillMaxSize()) {
+        NavigationRail(containerColor = Panel, contentColor = Accent) {
+            NavigationRailItem(selected = page == "apps", onClick = { page = "apps" }, icon = { Icon(Icons.Rounded.Apps, "Apps") }, label = null)
+            NavigationRailItem(selected = page == "media", onClick = { page = "media"; mediaCategory = "Images" }, icon = { Icon(Icons.Rounded.Image, "Media") }, label = null)
+            NavigationRailItem(selected = page == "folders", onClick = { page = "folders" }, icon = { Icon(Icons.Rounded.FolderOpen, "Files") }, label = null)
+            NavigationRailItem(selected = page == "history", onClick = { page = "history" }, icon = { Icon(Icons.Rounded.History, "History") }, label = null)
+            NavigationRailItem(selected = page == "home", onClick = { page = "home" }, icon = { Icon(Icons.Rounded.Router, "Connections") }, label = null)
+            NavigationRailItem(selected = page == "settings", onClick = { page = "settings" }, icon = { Icon(Icons.Rounded.Settings, "Settings") }, label = null)
         }
-    }) {
-    Surface(Modifier.fillMaxSize(), color = Ink) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { scope.launch { drawerState.open() } }) { Icon(Icons.Rounded.Menu, contentDescription = "Open navigation", tint = Accent) }
+        Surface(Modifier.weight(1f).fillMaxHeight(), color = Ink) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 14.dp, top = 18.dp, end = 14.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            if (page != "apps") Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Router, null, tint = Accent, modifier = Modifier.size(34.dp))
                 Spacer(Modifier.width(10.dp))
                 Column {
@@ -434,8 +447,8 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             if (page == "apps") {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("APP LIBRARY", color = Accent, style = MaterialTheme.typography.labelLarge)
-                        Text("Scan installed apps and send their base APK. Split APK apps may need additional files to install.", style = MaterialTheme.typography.bodySmall)
+                        Text("APPS", color = Accent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("Installed apps and system apps", style = MaterialTheme.typography.bodySmall)
                         Button(onClick = {
                             appsLoading = true
                             scope.launch {
@@ -464,7 +477,8 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                             }
                         }, enabled = !appsLoading) { Text(if (appsLoading) "SCANNING…" else "SCAN APPS") }
                         Text("${installedApps.size} apps found", color = Accent, style = MaterialTheme.typography.labelSmall)
-                        installedApps.forEach { app ->
+                        Text("INSTALLED APPS", color = Accent, style = MaterialTheme.typography.labelLarge)
+                        installedApps.filter { !it.isSystem }.forEach { app ->
                             Row(Modifier.fillMaxWidth().clickable(enabled = ip.isNotBlank() && !busy) {
                                 scope.launch {
                                     busy = true
@@ -497,6 +511,34 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                 }
                                 TextButton(onClick = { selectedAppInfo = app }) { Text("INFO") }
                                 Text("SEND", color = Accent, style = MaterialTheme.typography.labelSmall)
+                            }
+                            HorizontalDivider(color = Accent.copy(alpha = 0.12f))
+                        }
+                        Text("SYSTEM APPS", color = Accent, style = MaterialTheme.typography.labelLarge)
+                        installedApps.filter { it.isSystem }.forEach { app ->
+                            Row(Modifier.fillMaxWidth().clickable(enabled = ip.isNotBlank() && !busy) {
+                                scope.launch {
+                                    busy = true
+                                    val result = withContext(Dispatchers.IO) {
+                                        val out = File(app.apkPath)
+                                        if (!out.exists()) "Cached APK missing. Scan apps again." else sendFile(context, ip.trim(), FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out), connectionMode) { done, total ->
+                                            sendProgress = if (total > 0) done.toFloat() / total else 0f
+                                            sendProgressText = "Sending ${app.label}: ${formatBytes(done)} / ${formatBytes(total)}"
+                                        }
+                                    }
+                                    status = result
+                                    sentHistory = recordSentHistory(context, "Sent app: ${app.label}.apk • $result")
+                                    sendProgressText = result
+                                    busy = false
+                                }
+                            }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(40.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(app.label, fontWeight = FontWeight.SemiBold)
+                                    Text(app.version + " • " + formatBytes(app.apkSize) + " • System", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                }
+                                TextButton(onClick = { selectedAppInfo = app }) { Text("INFO") }
                             }
                             HorizontalDivider(color = Accent.copy(alpha = 0.12f))
                         }
@@ -729,9 +771,48 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             Text("RECEIVING IS ON  •  TCP PORT ${ReceiveService.PORT}", color = Accent, style = MaterialTheme.typography.labelSmall)
             }
         }
+        Box(Modifier.fillMaxSize()) {
+            AnimatedVisibility(
+                visible = transferActionsVisible,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
+                enter = fadeIn() + slideInVertically { it },
+                exit = fadeOut() + slideOutVertically { it }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp).clip(MaterialTheme.shapes.extraLarge)
+                        .background(Panel).padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(onClick = {
+                        if (ip.isBlank()) {
+                            page = "home"
+                            status = "Choose or connect to a recipient before sending."
+                        } else picker.launch(arrayOf("*/*"))
+                    }, enabled = !busy) {
+                        Icon(Icons.Rounded.Send, null)
+                        Spacer(Modifier.width(5.dp))
+                        Text("SEND")
+                    }
+                    if (connectionMode == ConnectionMode.LOCAL) {
+                        OutlinedButton(onClick = {
+                            page = "home"
+                            status = "Local receiving is active. Keep Ray-X open; approve incoming connection requests."
+                        }) {
+                            Icon(Icons.Rounded.CallReceived, null)
+                            Spacer(Modifier.width(5.dp))
+                            Text("RECEIVE")
+                        }
+                    }
+                }
+            }
+            FilledIconButton(
+                onClick = { transferActionsVisible = !transferActionsVisible },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp).size(48.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Accent, contentColor = Color.Black)
+            ) { Icon(Icons.Rounded.SwapVert, contentDescription = "Show transfer actions") }
+        }
     }
-    }
-}
 
 @Composable
 private fun RadarDisplay(devices: List<DiscoveredDevice>, scanStatus: String) {
