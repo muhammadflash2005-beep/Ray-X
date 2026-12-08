@@ -72,12 +72,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TAG="v0.4.1"
+          TAG="v0.5.0"
           APK="app/build/outputs/apk/release/app-release.apk"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK#Ray-X-v0.4.1.apk" --clobber
+            gh release upload "$TAG" "$APK#Ray-X-v0.5.0.apk" --clobber
           else
-            gh release create "$TAG" "$APK#Ray-X-v0.4.1.apk" --title "Ray-X v0.4.1" --notes "Ray-X v0.4.1: in-app APK download with progress, direct Android installer handoff, and update APK FileProvider support."
+            gh release create "$TAG" "$APK#Ray-X-v0.4.1.apk" --title "Ray-X v0.5.0" --notes "Ray-X v0.5.0: automatic nearby Ray-X device discovery over private network interfaces, animated radar, tap-to-select IP, and existing file transfer support."
           fi
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
