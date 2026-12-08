@@ -77,7 +77,7 @@ class ReceiveService : Service() {
                     }
                     val receiverIp = s.localAddress.hostAddress ?: ""
                     val receiverName = (Build.MODEL ?: "Android device").replace("|", " ").take(40)
-                    getSharedPreferences(PEER_PREFS, MODE_PRIVATE).edit().putString("ip", senderIp).putString("name", senderName).apply()
+                    getSharedPreferences(PEER_PREFS, MODE_PRIVATE).edit().putString("ip", senderIp).putString("name", senderName).putBoolean("session_active", true).apply()
                     response.writeUTF("RAYX_ACCEPT|" + receiverName + "|" + receiverIp + "|" + BuildConfig.VERSION_NAME)
                     response.flush(); return
                 }
