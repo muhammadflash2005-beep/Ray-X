@@ -17,6 +17,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +32,8 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material3.*
 import androidx.core.content.FileProvider
+import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import android.webkit.MimeTypeMap
 import java.io.File
 import kotlinx.coroutines.delay
@@ -66,7 +69,7 @@ private fun buildRayXPalette(rgb: Int): RayXPalette {
 }
 
 private data class RayXUpdate(val version: String, val apkUrl: String)
-private data class InstalledAppItem(val label: String, val packageName: String, val version: String, val apkPath: String, val apkSize: Long, val hasSplits: Boolean, val isSystem: Boolean)
+private data class InstalledAppItem(val label: String, val packageName: String, val version: String, val apkPath: String, val apkSize: Long, val hasSplits: Boolean, val isSystem: Boolean, val icon: android.graphics.Bitmap)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -363,7 +366,8 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                                     source,
                                                     File(source).length(),
                                                     !info.splitSourceDirs.isNullOrEmpty(),
-                                                    (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+                                                    (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0,
+                                                    info.loadIcon(context.packageManager).toBitmap(96, 96)
                                                 )
                                             } catch (_: Exception) { null }
                                         }.sortedBy { it.label.lowercase() }
@@ -397,9 +401,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                     busy = false
                                 }
                             }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Surface(Modifier.size(40.dp), color = Accent.copy(alpha = 0.16f), shape = MaterialTheme.shapes.medium) {
-                                    Box(contentAlignment = Alignment.Center) { Text(app.label.take(1).uppercase(), color = Accent, fontWeight = FontWeight.Bold) }
-                                }
+                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(40.dp))
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(app.label, fontWeight = FontWeight.SemiBold)
