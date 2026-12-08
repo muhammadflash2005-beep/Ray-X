@@ -88,7 +88,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit) {
-    val palette = LocalRayXPalette.current\n    val Ink = palette.background\n    val Panel = palette.panel\n    val Accent = palette.accent
+    val palette = LocalRayXPalette.current
+    val Ink = palette.background
+    val Panel = palette.panel
+    val Accent = palette.accent
     val context = LocalContext.current
     val peerPrefs = remember { context.getSharedPreferences("rayx_peer", android.content.Context.MODE_PRIVATE) }
     var ip by remember { mutableStateOf("") }
