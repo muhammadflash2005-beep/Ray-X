@@ -64,6 +64,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.DataOutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -1440,28 +1442,41 @@ private fun sendFile(context: android.content.Context, host: String, uri: Uri, m
         } ?: "shared_file"
         val size = resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
         if (size < 0) return "Could not determine file size for this item."
-        // Accept a plain ZeroTier IP or CIDR notation copied from ZeroTier.
-        // The subnet suffix (for example /24) is not part of the destination host.
+        // Keep the existing local/ZeroTier protocol tokens and approval handshake unchanged.
         val targetHost = host.trim().substringBefore('/').trim()
         if (targetHost.isBlank()) return if (mode == ConnectionMode.LOCAL) "Enter the recipient's local IP address." else "Enter the recipient's ZeroTier IP address."
+        val bufferSize = 256 * 1024
         Socket().use { socket ->
+            socket.sendBufferSize = 1024 * 1024
+            socket.receiveBufferSize = 1024 * 1024
             socket.connect(InetSocketAddress(targetHost, ReceiveService.PORT), 12_000)
             socket.soTimeout = 30_000
-            val output = DataOutputStream(socket.getOutputStream())
-            output.writeUTF(if (mode == ConnectionMode.LOCAL) "RAYX2" else "RAYX2_ZT"); output.writeUTF(name); output.writeLong(size)
+            val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream(), bufferSize))
+            output.writeUTF(if (mode == ConnectionMode.LOCAL) "RAYX2" else "RAYX2_ZT")
+            output.writeUTF(name)
+            output.writeLong(size)
+            output.flush()
             var sent = 0L
+            var lastReportedBytes = 0L
+            var lastReportNanos = System.nanoTime()
             onProgress(0L, size)
-            resolver.openInputStream(uri)?.use { input ->
-                val buffer = ByteArray(64 * 1024)
+            resolver.openInputStream(uri)?.buffered(bufferSize)?.use { input ->
+                val buffer = ByteArray(bufferSize)
                 while (true) {
                     val count = input.read(buffer)
                     if (count < 0) break
                     output.write(buffer, 0, count)
                     sent += count
-                    onProgress(sent, size)
+                    val now = System.nanoTime()
+                    if (sent - lastReportedBytes >= 512L * 1024L || now - lastReportNanos >= 250_000_000L) {
+                        onProgress(sent, size)
+                        lastReportedBytes = sent
+                        lastReportNanos = now
+                    }
                 }
             } ?: return "Could not open the selected file."
             output.flush()
+            onProgress(sent, size)
             val ack = java.io.DataInputStream(socket.getInputStream()).readUTF()
             if (ack != "OK") return "Receiver could not save the file: $ack"
         }
