@@ -187,7 +187,9 @@ private fun RayXScreen() {
                                         status = "Connected to " + device.name + " at " + device.ip + ". Choose files to send."
                                     } else {
                                         connectedName = ""
-                                        status = "Connection failed: " + result.second
+                                        ip = ""
+                                        peerPrefs.edit().clear().apply()
+                                        status = "Connection failed: " + result.second + ". Choose another detected device or use the manual IP fallback."
                                     }
                                     connectingIp = ""
                                 }
