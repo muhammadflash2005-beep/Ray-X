@@ -4,7 +4,7 @@ on:
     branches: [ main ]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -66,6 +66,19 @@ jobs:
             exit 1
           fi
           "$APKSIGNER" verify --verbose --print-certs "$APK"
+      - name: Publish signed APK as GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="v0.4.1"
+          APK="app/build/outputs/apk/release/app-release.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK#Ray-X-v0.4.1.apk" --clobber
+          else
+            gh release create "$TAG" "$APK#Ray-X-v0.4.1.apk" --title "Ray-X v0.4.1" --notes "Ray-X v0.4.1: in-app APK download with progress, direct Android installer handoff, and update APK FileProvider support."
+          fi
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
