@@ -22,8 +22,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+      - name: Build debug APK (retry transient repository errors)
+        shell: bash
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "Gradle build attempt $attempt of 4"
+            if gradle --no-daemon --max-workers=2 assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 30))
+              echo "Build failed; waiting ${delay}s before retrying."
+              sleep "$delay"
+            fi
+          done
+          echo "Gradle build failed after 4 attempts."
+          exit 1
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
