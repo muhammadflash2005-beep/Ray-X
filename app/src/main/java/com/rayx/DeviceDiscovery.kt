@@ -47,7 +47,7 @@ object DeviceDiscovery {
                         (first == 192 && second == 168)
                     if (!isPrivate) continue
                     val prefix = entry.networkPrefixLength.toInt()
-                    if (prefix !in 16..24) continue
+                    if (prefix !in 16..30) continue
                     val own = ((bytes[0].toInt() and 255) shl 24) or
                         ((bytes[1].toInt() and 255) shl 16) or
                         ((bytes[2].toInt() and 255) shl 8) or (bytes[3].toInt() and 255)
