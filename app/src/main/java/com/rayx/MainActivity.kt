@@ -87,7 +87,8 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit) {\n    val palette = LocalRayXPalette.current\n    val Ink = palette.background\n    val Panel = palette.panel\n    val Accent = palette.accent
+private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit) {
+    val palette = LocalRayXPalette.current\n    val Ink = palette.background\n    val Panel = palette.panel\n    val Accent = palette.accent
     val context = LocalContext.current
     val peerPrefs = remember { context.getSharedPreferences("rayx_peer", android.content.Context.MODE_PRIVATE) }
     var ip by remember { mutableStateOf("") }
@@ -391,7 +392,8 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
 }
 
 @Composable
-private fun RadarDisplay(devices: List<DiscoveredDevice>, scanStatus: String) {\n    val Accent = LocalRayXPalette.current.accent
+private fun RadarDisplay(devices: List<DiscoveredDevice>, scanStatus: String) {
+    val Accent = LocalRayXPalette.current.accent
     val transition = rememberInfiniteTransition(label = "rayxRadar")
     val sweep = transition.animateFloat(
         initialValue = 0f, targetValue = 360f,
