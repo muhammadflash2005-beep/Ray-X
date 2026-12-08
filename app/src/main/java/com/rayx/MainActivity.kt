@@ -178,21 +178,21 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         if (busy) return
         scope.launch {
             busy = true
-            status = "Preparing §{app.label} APK…"
+            status = "Preparing ${app.label} APK…"
             val result = withContext(Dispatchers.IO) {
                 try {
                     val apk = File(app.apkPath)
                     if (!apk.exists()) "Cached APK missing. Scan apps again."
-                    else sendFile(context, ip.trim(), FileProvider.getUriForFile(context, "§{context.packageName}.fileprovider", apk), connectionMode) { done, total ->
+                    else sendFile(context, ip.trim(), FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), connectionMode) { done, total ->
                         scope.launch {
                             sendProgress = if (total > 0) done.toFloat() / total else 0f
-                            sendProgressText = "Sending §{app.label}: §{formatBytes(done)} / §{formatBytes(total)}"
+                            sendProgressText = "Sending ${app.label}: ${formatBytes(done)} / ${formatBytes(total)}"
                         }
                     }
-                } catch (e: Exception) { "APK send failed: §{e.message ?: "unknown error"}" }
+                } catch (e: Exception) { "APK send failed: ${e.message ?: "unknown error"}" }
             }
-            status = if (app.hasSplits) "§{result} Split APK detected: the base APK may not install by itself." else result
-            sentHistory = recordSentHistory(context, "Sent app: §{app.label}.apk • §{result}")
+            status = if (app.hasSplits) "${result} Split APK detected: the base APK may not install by itself." else result
+            sentHistory = recordSentHistory(context, "Sent app: ${app.label}.apk • ${result}")
             sendProgressText = result
             busy = false
         }
