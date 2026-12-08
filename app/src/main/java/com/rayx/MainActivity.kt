@@ -162,6 +162,34 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         transferActionsVisible = false
     }
     LaunchedEffect(Unit) { sentHistory = readSentHistory(context) }
+    LaunchedEffect(page) {
+        if (page == "apps" && installedApps.isEmpty() && !appsLoading) {
+            appsLoading = true
+            installedApps = withContext(Dispatchers.IO) {
+                context.packageManager.getInstalledApplications(android.content.pm.PackageManager.GET_META_DATA)
+                    .mapNotNull { info ->
+                        try {
+                            val pkg = context.packageManager.getPackageInfo(info.packageName, 0)
+                            val cachedApk = cacheBaseApk(context, info.packageName) ?: return@mapNotNull null
+                            InstalledAppItem(
+                                context.packageManager.getApplicationLabel(info).toString(),
+                                info.packageName,
+                                pkg.versionName ?: "Unknown",
+                                pkg.versionCode.toLong(),
+                                cachedApk.absolutePath,
+                                cachedApk.length(),
+                                !info.splitSourceDirs.isNullOrEmpty(),
+                                (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0,
+                                pkg.requestedPermissions?.toList() ?: emptyList(),
+                                info.loadIcon(context.packageManager).toBitmap(96, 96)
+                            )
+                        } catch (_: Exception) { null }
+                    }.sortedBy { it.label.lowercase() }
+            }
+            appsLoading = false
+        }
+    }
+
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
