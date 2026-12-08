@@ -419,7 +419,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                                 sendProgressText = "Sending ${app.label}: ${formatBytes(done)} / ${formatBytes(total)}"
                                             }
                                             if (app.hasSplits) "$sent Split APK detected: this base APK may not install by itself." else sent
-                                        } catch (e: Exception) { "APK extraction failed: ${e.message ?: "unknown error"}" }
+                                        } catch (e: Exception) { "APK extraction failed: " + (e.message ?: "unknown error") }
                                     }
                                     status = result
                                     sentHistory = recordSentHistory(context, "Sent app: " + app.label + ".apk • " + result)
@@ -431,7 +431,8 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(app.label, fontWeight = FontWeight.SemiBold)
-                                    Text("${app.version} • ${formatBytes(app.apkSize)} • ${if (app.isSystem) "System" else "User"}", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                    val appType = if (app.isSystem) "System" else "User"
+                                    Text(app.version + " • " + formatBytes(app.apkSize) + " • " + appType, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                                     Text(if (app.hasSplits) "Split APK • base only" else app.packageName, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                                 }
                                 TextButton(onClick = { selectedAppInfo = app }) { Text("INFO") }
