@@ -1,5 +1,5 @@
 {
-  "version": "0.5.8",
-  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.5.8/app-release.apk",
-  "notes": "Adds a slimmer navigation rail, compact media tabs, persistent app and media libraries, Android internal-storage browsing, image previews, and audio/video playback through compatible device players."
+  "version": "0.5.9",
+  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.5.9/app-release.apk",
+  "notes": "Performance update: reduced unnecessary background discovery and history polling, debounced media refreshes, made app-library fingerprint checks lighter, and reduced app icon memory use."
 }
