@@ -900,6 +900,48 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
 }
 
 @Composable
+private fun MediaGridTile(item: MediaItemInfo, isVideo: Boolean, onClick: () -> Unit) {
+    val context = LocalContext.current
+    var thumbnail by remember(item.uri) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(item.uri) {
+        thumbnail = withContext(Dispatchers.IO) {
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    context.contentResolver.loadThumbnail(item.uri, android.util.Size(240, 240), null)
+                } else null
+            } catch (_: Exception) { null }
+        }
+    }
+    Column(
+        Modifier.weight(1f).clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)
+            .background(LocalRayXPalette.current.panel).padding(5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small).background(Color.Black.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+            if (thumbnail != null) {
+                Image(bitmap = thumbnail!!.asImageBitmap(), contentDescription = item.name, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            } else {
+                Icon(if (isVideo) Icons.Rounded.CloudUpload else Icons.Rounded.Image, contentDescription = null, tint = LocalRayXPalette.current.accent, modifier = Modifier.size(34.dp))
+            }
+            if (isVideo) {
+                Surface(Modifier.align(Alignment.BottomEnd).padding(4.dp), color = Color.Black.copy(alpha = 0.78f), shape = MaterialTheme.shapes.extraSmall) {
+                    Text(formatDuration(item.durationMs), modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        Text(item.name, maxLines = 1, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
+        Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+private fun formatDuration(durationMs: Long): String {
+    val totalSeconds = (durationMs / 1000L).coerceAtLeast(0L)
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    return "%d:%02d".format(minutes, seconds)
+}
+
+@Composable
 private fun RadarDisplay(devices: List<DiscoveredDevice>, scanStatus: String) {
     val Accent = LocalRayXPalette.current.accent
     val transition = rememberInfiniteTransition(label = "rayxRadar")
@@ -989,7 +1031,7 @@ private fun queryMediaLibrary(context: android.content.Context, category: String
         android.provider.MediaStore.MediaColumns.SIZE,
         android.provider.MediaStore.MediaColumns.MIME_TYPE,
         android.provider.MediaStore.MediaColumns.DATE_MODIFIED
-    )
+    ) + if (category == "Videos") arrayOf(android.provider.MediaStore.Video.VideoColumns.DURATION) else emptyArray()
     val results = mutableListOf<MediaItemInfo>()
     context.contentResolver.query(collection, projection, null, null, android.provider.MediaStore.MediaColumns.DATE_MODIFIED + " DESC")?.use { cursor ->
         val idCol = cursor.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns._ID)
@@ -997,10 +1039,12 @@ private fun queryMediaLibrary(context: android.content.Context, category: String
         val sizeCol = cursor.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns.SIZE)
         val mimeCol = cursor.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns.MIME_TYPE)
         val dateCol = cursor.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns.DATE_MODIFIED)
+        val durationCol = if (category == "Videos") cursor.getColumnIndexOrThrow(android.provider.MediaStore.Video.VideoColumns.DURATION) else -1
         while (cursor.moveToNext()) {
             val id = cursor.getLong(idCol)
             val uri = android.content.ContentUris.withAppendedId(collection, id)
-            results.add(MediaItemInfo(cursor.getString(nameCol) ?: "media_" + id, uri, cursor.getLong(sizeCol), cursor.getString(mimeCol) ?: "*/*", cursor.getLong(dateCol)))
+            val duration = if (durationCol >= 0) cursor.getLong(durationCol) else 0L
+            results.add(MediaItemInfo(cursor.getString(nameCol) ?: "media_" + id, uri, cursor.getLong(sizeCol), cursor.getString(mimeCol) ?: "*/*", cursor.getLong(dateCol), duration))
         }
     }
     return results
