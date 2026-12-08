@@ -107,6 +107,20 @@ private fun RayXScreen() {
     }
     LaunchedEffect(Unit) {
         context.startForegroundService(Intent(context, ReceiveService::class.java))
+        val savedIp = peerPrefs.getString("ip", null)
+        if (!savedIp.isNullOrBlank()) {
+            connectingIp = savedIp
+            val check = withContext(Dispatchers.IO) { DeviceDiscovery.connect(savedIp) }
+            if (check.first) {
+                ip = savedIp
+                connectedName = peerPrefs.getString("name", "Ray-X device") ?: "Ray-X device"
+                status = "Connected to " + connectedName + " at " + savedIp
+            } else {
+                peerPrefs.edit().clear().apply()
+                status = "Saved device is offline. Tap it again when it appears."
+            }
+            connectingIp = ""
+        }
         updateBusy = true
         val result = withContext(Dispatchers.IO) { checkForRayXUpdate() }
         latestUpdate = result.first
