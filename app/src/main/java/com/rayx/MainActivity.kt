@@ -113,6 +113,8 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     var updateStatus by remember { mutableStateOf("Checking for updates keeps Ray-X current.") }
     var latestUpdate by remember { mutableStateOf<RayXUpdate?>(null) }
     val scope = rememberCoroutineScope()
+    var page by remember { mutableStateOf("home") }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             busy = true
@@ -171,9 +173,18 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             delay(500)
         }
     }
+    ModalNavigationDrawer(drawerState = drawerState, drawerContent = {
+        ModalDrawerSheet {
+            Text("RAY-X", modifier = Modifier.padding(20.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = Accent)
+            NavigationDrawerItem(label = { Text("Home") }, selected = page == "home", onClick = { page = "home"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.Router, null) })
+            NavigationDrawerItem(label = { Text("Transfer History") }, selected = page == "history", onClick = { page = "history"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.FolderOpen, null) })
+            NavigationDrawerItem(label = { Text("Settings") }, selected = page == "settings", onClick = { page = "settings"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.Settings, null) })
+        }
+    }) {
     Surface(Modifier.fillMaxSize(), color = Ink) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { scope.launch { drawerState.open() } }) { Icon(Icons.Rounded.Menu, contentDescription = "Open navigation", tint = Accent) }
                 Icon(Icons.Rounded.Router, null, tint = Accent, modifier = Modifier.size(34.dp))
                 Spacer(Modifier.width(10.dp))
                 Column {
@@ -181,6 +192,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                     Text("DIRECT FILE TRANSFER", color = Accent, style = MaterialTheme.typography.labelSmall)
                 }
             }
+            if (page == "settings") {
             var red by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 16) and 0xFF).toFloat()) }
             var green by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 8) and 0xFF).toFloat()) }
             var blue by remember(backgroundRgb) { mutableFloatStateOf((backgroundRgb and 0xFF).toFloat()) }
@@ -209,6 +221,8 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                     Text("Recommended palette: background, surfaces, accent, text and progress colours are generated automatically.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             }
+            }
+            if (page == "home") {
             Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("NETWORK CHECK", color = Accent, style = MaterialTheme.typography.labelLarge)
@@ -278,7 +292,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("SENDING", color = Accent, style = MaterialTheme.typography.labelLarge)
-                        LinearProgressIndicator(progress = { sendProgress }, modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(progress = { sendProgress }, modifier = Modifier.fillMaxWidth(), colors = ProgressIndicatorDefaults.colors(color = Accent, trackColor = Accent.copy(alpha = 0.18f)))
                         Text(sendProgressText)
                     }
                 }
@@ -286,10 +300,12 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("RECEIVING", color = Accent, style = MaterialTheme.typography.labelLarge)
-                    LinearProgressIndicator(progress = { receiveProgress }, modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(progress = { receiveProgress }, modifier = Modifier.fillMaxWidth(), colors = ProgressIndicatorDefaults.colors(color = Accent, trackColor = Accent.copy(alpha = 0.18f)))
                     Text(receiveProgressText)
                 }
             }
+            }
+            if (page == "history") {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("RECEIVED FILES (${receivedFiles.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
@@ -315,6 +331,8 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                     }
                 }
             }
+            }
+            if (page == "settings") {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -323,7 +341,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                     }
                     Text(updateStatus)
                     if (updateBusy && updateProgressText.isNotBlank()) {
-                        LinearProgressIndicator(progress = { updateProgress }, modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(progress = { updateProgress }, modifier = Modifier.fillMaxWidth(), colors = ProgressIndicatorDefaults.colors(color = Accent, trackColor = Accent.copy(alpha = 0.18f)))
                         Text(updateProgressText, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -380,6 +398,8 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                     }
                 }
             }
+            }
+            if (page == "home") {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text("TRANSFER STATUS", color = Accent, style = MaterialTheme.typography.labelLarge)
@@ -389,8 +409,10 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             }
             Spacer(Modifier.height(4.dp))
             Text("RECEIVING IS ON  •  TCP PORT ${ReceiveService.PORT}", color = Accent, style = MaterialTheme.typography.labelSmall)
-            Text("Received files are stored in Ray-X's app folder: Android/data/com.rayx/files/Received", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+            if (page == "history") Text("Received files are stored in Ray-X's app folder: Android/data/com.rayx/files/Received", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+            }
         }
+    }
     }
 }
 
