@@ -11,6 +11,24 @@ import java.util.concurrent.TimeUnit
 data class DiscoveredDevice(val name: String, val ip: String, val version: String)
 
 object DeviceDiscovery {
+    fun connect(host: String): Pair<Boolean, String> {
+        return try {
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress(host, ReceiveService.PORT), 2500)
+                socket.soTimeout = 2500
+                java.io.DataOutputStream(socket.getOutputStream()).apply {
+                    writeUTF("RAYX_CONNECT_V1"); flush()
+                }
+                val reply = java.io.DataInputStream(socket.getInputStream()).readUTF()
+                when {
+                    reply.startsWith("RAYX_CONNECTED|") -> true to reply.substringAfter("|")
+                    reply.startsWith("Unsupported transfer version") -> true to "Legacy Ray-X (RAYX2)"
+                    else -> false to "Connection was not confirmed."
+                }
+            }
+        } catch (e: Exception) { false to (e.message ?: "Connection failed.") }
+    }
+
     fun scan(): List<DiscoveredDevice> {
         val targets = linkedSetOf<String>()
         try {
@@ -70,6 +88,8 @@ object DeviceDiscovery {
                             val parts = reply.split("|")
                             if (parts.size >= 3 && parts[0] == "RAYX_HERE") {
                                 DiscoveredDevice(parts[1].take(40), host, parts[2])
+                            } else if (reply.startsWith("Unsupported transfer version")) {
+                                DiscoveredDevice("Older Ray-X device", host, "Legacy")
                             } else null
                         }
                     } catch (_: Exception) { null }
