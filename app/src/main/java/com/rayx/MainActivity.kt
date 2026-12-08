@@ -152,8 +152,13 @@ private fun checkForRayXUpdate(): Pair<RayXUpdate?, String> {
         connection.setRequestProperty("Accept", "application/vnd.github+json")
         connection.setRequestProperty("User-Agent", "Ray-X-Android")
         try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                return null to if (connection.responseCode == 404) "No public release is available yet." else "Could not check for updates. Try again later."
+            val responseCode = connection.responseCode
+            if (responseCode != HttpURLConnection.HTTP_OK) {
+                return null to when (responseCode) {
+                    404 -> "No public Ray-X release is published yet."
+                    403 -> "GitHub temporarily limited update checks. Try again in a few minutes."
+                    else -> "GitHub update check returned HTTP $responseCode. Try again later."
+                }
             }
             val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
             val tag = release.optString("tag_name").removePrefix("v")
@@ -199,8 +204,12 @@ private fun sendFile(context: android.content.Context, host: String, uri: Uri): 
         } ?: "shared_file"
         val size = resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
         if (size < 0) return "Could not determine file size for this item."
+        // Accept a plain ZeroTier IP or CIDR notation copied from ZeroTier.
+        // The subnet suffix (for example /24) is not part of the destination host.
+        val targetHost = host.trim().substringBefore('/').trim()
+        if (targetHost.isBlank()) return "Enter the recipient's ZeroTier IP address."
         Socket().use { socket ->
-            socket.connect(InetSocketAddress(host, ReceiveService.PORT), 12_000)
+            socket.connect(InetSocketAddress(targetHost, ReceiveService.PORT), 12_000)
             socket.soTimeout = 30_000
             val output = DataOutputStream(socket.getOutputStream())
             output.writeUTF("RAYX1"); output.writeUTF(name); output.writeLong(size)
