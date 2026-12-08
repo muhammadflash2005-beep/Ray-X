@@ -137,6 +137,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     var installedApps by remember { mutableStateOf(emptyList<InstalledAppItem>()) }
     var appsLoading by remember { mutableStateOf(false) }
     var selectedAppInfo by remember { mutableStateOf<InstalledAppItem?>(null) }
+    var selectedImagePreview by remember { mutableStateOf<MediaItemInfo?>(null) }
     var mediaCategory by remember { mutableStateOf("Images") }
     var mediaItems by remember { mutableStateOf(emptyList<MediaItemInfo>()) }
     var mediaAccessGranted by remember { mutableStateOf(false) }
@@ -636,22 +637,15 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                                 item = item,
                                                 isVideo = mediaCategory == "Videos",
                                                 onClick = {
-                                                    if (ip.isBlank()) {
-                                                        status = "Connect to a recipient before sending."
-                                                    } else if (!busy) {
-                                                        scope.launch {
-                                                            busy = true
-                                                            status = "Sending " + item.name + "…"
-                                                            val result = withContext(Dispatchers.IO) {
-                                                                sendFile(context, ip.trim(), item.uri, connectionMode) { done, total ->
-                                                                    sendProgress = if (total > 0) done.toFloat() / total else 0f
-                                                                    sendProgressText = "Sending " + formatBytes(done) + " / " + formatBytes(total)
-                                                                }
-                                                            }
-                                                            status = result
-                                                            sentHistory = recordSentHistory(context, "Sent: " + item.name + " • " + result)
-                                                            sendProgressText = result
-                                                            busy = false
+                                                    if (mediaCategory == "Images") {
+                                                        selectedImagePreview = item
+                                                    } else {
+                                                        try {
+                                                            val viewIntent = Intent(Intent.ACTION_VIEW).setDataAndType(item.uri, item.mime)
+                                                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                            context.startActivity(Intent.createChooser(viewIntent, if (mediaCategory == "Videos") "Play video" else "Play audio"))
+                                                        } catch (_: Exception) {
+                                                            status = "No compatible ${mediaCategory.lowercase()} player is installed."
                                                         }
                                                     }
                                                 }
@@ -676,6 +670,45 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                         Text(if (ip.isBlank()) "Connect to a receiver before selecting a file." else "Connected to $connectedName. Select a file to send.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     }
                 }
+            }
+            if (selectedImagePreview != null) {
+                val preview = selectedImagePreview!!
+                AlertDialog(
+                    onDismissRequest = { selectedImagePreview = null },
+                    title = { Text(preview.name, maxLines = 1) },
+                    text = {
+                        var bitmap by remember(preview.uri) { mutableStateOf<android.graphics.Bitmap?>(null) }
+                        LaunchedEffect(preview.uri) {
+                            bitmap = withContext(Dispatchers.IO) {
+                                try { context.contentResolver.openInputStream(preview.uri)?.use { android.graphics.BitmapFactory.decodeStream(it) } }
+                                catch (_: Exception) { null }
+                            }
+                        }
+                        if (bitmap != null) {
+                            Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = preview.name, modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                        } else Text("Loading image…", color = Color.LightGray)
+                    },
+                    confirmButton = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = {
+                                selectedImagePreview = null
+                                if (ip.isBlank()) status = "Connect to a recipient before sending."
+                                else if (!busy) scope.launch {
+                                    busy = true
+                                    val result = withContext(Dispatchers.IO) { sendFile(context, ip.trim(), preview.uri, connectionMode) { done, total ->
+                                        sendProgress = if (total > 0) done.toFloat() / total else 0f
+                                        sendProgressText = "Sending " + formatBytes(done) + " / " + formatBytes(total)
+                                    } }
+                                    status = result
+                                    sentHistory = recordSentHistory(context, "Sent: " + preview.name + " • " + result)
+                                    sendProgressText = result
+                                    busy = false
+                                }
+                            }) { Text("SEND") }
+                            TextButton(onClick = { selectedImagePreview = null }) { Text("CLOSE") }
+                        }
+                    }
+                )
             }
             if (page == "history") {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
