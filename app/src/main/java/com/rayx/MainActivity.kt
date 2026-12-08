@@ -134,21 +134,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     }
     LaunchedEffect(Unit) {
         context.startForegroundService(Intent(context, ReceiveService::class.java))
-        val savedIp = peerPrefs.getString("ip", null)
-        if (!savedIp.isNullOrBlank()) {
-            connectingIp = savedIp
-            val check = withContext(Dispatchers.IO) { DeviceDiscovery.connect(savedIp) }
-            if (check.first) {
-                ip = savedIp
-                connectedName = peerPrefs.getString("name", "Ray-X device") ?: "Ray-X device"
-                status = "Connected to " + connectedName + " at " + savedIp
-            } else {
-                peerPrefs.edit().clear().apply()
-                status = "Saved device is offline. Tap it again when it appears."
-            }
-            connectingIp = ""
-        }
-        updateBusy = true
+        // Saved peer addresses are remembered only; each new session requires fresh approval.\n        updateBusy = true
         val result = withContext(Dispatchers.IO) { checkForRayXUpdate() }
         latestUpdate = result.first
         updateStatus = result.second
@@ -247,16 +233,14 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                     connectingIp = device.ip
                                     status = "Connecting to " + device.name + "…"
                                     val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(device.ip) }
-                                    if (result.first) {
-                                        ip = device.ip
-                                        connectedName = device.name
-                                        peerPrefs.edit().putString("ip", device.ip).putString("name", device.name).apply()
-                                        status = "Connected to " + device.name + " at " + device.ip + ". Choose files to send."
+                                    if (result.accepted) {
+                                        ip = result.peerIp
+                                        connectedName = result.name.ifBlank { device.name }
+                                        peerPrefs.edit().putString("ip", result.peerIp).putString("name", connectedName).apply()
+                                        status = "Connected to " + connectedName + ". Both devices can now send and receive files."
                                     } else {
-                                        connectedName = ""
-                                        ip = ""
-                                        peerPrefs.edit().clear().apply()
-                                        status = "Connection failed: " + result.second + ". Choose another detected device or use the manual IP fallback."
+                                        connectedName = ""; ip = ""; peerPrefs.edit().clear().apply()
+                                        status = result.message
                                     }
                                     connectingIp = ""
                                 }
@@ -284,8 +268,25 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                     }) { Text("DISCONNECT") }
                 }
             } else {
-                Text("Tap a discovered device to connect automatically. Manual IP is a fallback.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(value = ip, onValueChange = { ip = it; connectedName = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("Manual IP fallback") }, placeholder = { Text("e.g. 10.147.20.8") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                Text("Choose a detected device or enter its IP. The receiver must approve every connection request.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(value = ip, onValueChange = { ip = it; connectedName = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("Receiver IP address") }, placeholder = { Text("e.g. 10.147.20.8") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                Button(onClick = {
+                    val target = ip.trim()
+                    scope.launch {
+                        connectingIp = target; status = "Requesting permission from " + target + "…"
+                        val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(target) }
+                        if (result.accepted) {
+                            ip = result.peerIp; connectedName = result.name
+                            peerPrefs.edit().putString("ip", result.peerIp).putString("name", result.name).apply()
+                            status = "Connected to " + result.name + ". Both devices can now send and receive files."
+                        } else {
+                            connectedName = ""; peerPrefs.edit().clear().apply(); status = result.message
+                        }
+                        connectingIp = ""
+                    }
+                }, enabled = ip.isNotBlank() && connectingIp.isBlank(), modifier = Modifier.fillMaxWidth()) {
+                    Text(if (connectingIp.isNotBlank()) "WAITING FOR APPROVAL…" else "CONNECT")
+                }
             }
             Button(onClick = { picker.launch(arrayOf("image/*", "video/*", "audio/*", "application/pdf", "application/*", "text/*")) }, enabled = !busy && ip.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp)) {
                 Icon(Icons.Rounded.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text(if (busy) "TRANSFERRING…" else "CHOOSE FILE & SEND")
