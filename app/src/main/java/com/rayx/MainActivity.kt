@@ -140,7 +140,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     LaunchedEffect(Unit) { sentHistory = readSentHistory(context) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val mediaPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-        mediaAccessGranted = results.values.any { it }
+        mediaAccessGranted = hasMediaPermission(context, mediaCategory)
         mediaStatus = if (mediaAccessGranted) "Media access granted. Scanning your library…" else "Media permission was not granted."
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -169,6 +169,9 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         latestUpdate = result.first
         updateStatus = result.second
         updateBusy = false
+    }
+    LaunchedEffect(page, mediaCategory) {
+        if (page == "media") mediaAccessGranted = hasMediaPermission(context, mediaCategory)
     }
     LaunchedEffect(page, mediaCategory, mediaAccessGranted) {
         if (page == "media" && mediaAccessGranted) {
@@ -685,6 +688,22 @@ private fun RadarDisplay(devices: List<DiscoveredDevice>, scanStatus: String) {
         }
         Text(scanStatus, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
     }
+}
+
+private fun hasMediaPermission(context: android.content.Context, category: String): Boolean {
+    val permission = if (android.os.Build.VERSION.SDK_INT >= 33) {
+        when (category) {
+            "Videos" -> android.Manifest.permission.READ_MEDIA_VIDEO
+            "Audio" -> android.Manifest.permission.READ_MEDIA_AUDIO
+            else -> android.Manifest.permission.READ_MEDIA_IMAGES
+        }
+    } else android.Manifest.permission.READ_EXTERNAL_STORAGE
+    val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    if (granted) return true
+    if (android.os.Build.VERSION.SDK_INT >= 34 && category != "Audio") {
+        return androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+    return false
 }
 
 private fun queryMediaLibrary(context: android.content.Context, category: String): List<MediaItemInfo> {
