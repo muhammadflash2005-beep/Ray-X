@@ -160,27 +160,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     LaunchedEffect(page) {
         if (page == "apps" && installedApps.isEmpty() && !appsLoading) {
             appsLoading = true
-            installedApps = withContext(Dispatchers.IO) {
-                context.packageManager.getInstalledApplications(android.content.pm.PackageManager.GET_META_DATA)
-                    .mapNotNull { info ->
-                        try {
-                            val pkg = context.packageManager.getPackageInfo(info.packageName, 0)
-                            val cachedApk = cacheBaseApk(context, info.packageName) ?: return@mapNotNull null
-                            InstalledAppItem(
-                                context.packageManager.getApplicationLabel(info).toString(),
-                                info.packageName,
-                                pkg.versionName ?: "Unknown",
-                                pkg.versionCode.toLong(),
-                                cachedApk.absolutePath,
-                                cachedApk.length(),
-                                !info.splitSourceDirs.isNullOrEmpty(),
-                                (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0,
-                                pkg.requestedPermissions?.toList() ?: emptyList(),
-                                info.loadIcon(context.packageManager).toBitmap(96, 96)
-                            )
-                        } catch (_: Exception) { null }
-                    }.sortedBy { it.label.lowercase() }
-            }
+            installedApps = withContext(Dispatchers.IO) { loadInstalledAppsCached(context, false) }
             appsLoading = false
         }
     }
@@ -293,13 +273,12 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         }
     }
     Row(Modifier.fillMaxSize()) {
-        NavigationRail(containerColor = Panel, contentColor = Accent) {
-            NavigationRailItem(selected = page == "apps", onClick = { page = "apps" }, icon = { Icon(Icons.Rounded.Apps, "Apps") }, label = null)
-            NavigationRailItem(selected = page == "media", onClick = { page = "media"; mediaCategory = "Images" }, icon = { Icon(Icons.Rounded.Image, "Media") }, label = null)
-            NavigationRailItem(selected = page == "folders", onClick = { page = "folders" }, icon = { Icon(Icons.Rounded.FolderOpen, "Files") }, label = null)
-            NavigationRailItem(selected = page == "history", onClick = { page = "history" }, icon = { Icon(Icons.Rounded.History, "History") }, label = null)
-            NavigationRailItem(selected = page == "home", onClick = { page = "home" }, icon = { Icon(Icons.Rounded.Router, "Connections") }, label = null)
-            NavigationRailItem(selected = page == "settings", onClick = { page = "settings" }, icon = { Icon(Icons.Rounded.Settings, "Settings") }, label = null)
+        Column(Modifier.width(56.dp).fillMaxHeight().background(Panel).padding(horizontal = 4.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            listOf(Triple("apps", Icons.Rounded.Apps, "Apps"), Triple("media", Icons.Rounded.Image, "Media"), Triple("folders", Icons.Rounded.FolderOpen, "Files"), Triple("history", Icons.Rounded.History, "History"), Triple("home", Icons.Rounded.Router, "Connections"), Triple("settings", Icons.Rounded.Settings, "Settings")).forEach { (target, icon, label) ->
+                Surface(Modifier.size(44.dp).clip(MaterialTheme.shapes.large).clickable { page = target; if (target == "media") mediaCategory = "Images" }, color = if (page == target) Accent.copy(alpha = 0.22f) else Color.Transparent, shape = MaterialTheme.shapes.large) {
+                    Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, tint = if (page == target) Accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(23.dp)) }
+                }
+            }
         }
         Surface(Modifier.weight(1f).fillMaxHeight(), color = Ink) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 14.dp, top = 18.dp, end = 14.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -477,27 +456,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                         Button(onClick = {
                             appsLoading = true
                             scope.launch {
-                                installedApps = withContext(Dispatchers.IO) {
-                                    context.packageManager.getInstalledApplications(android.content.pm.PackageManager.GET_META_DATA)
-                                        .mapNotNull { info ->
-                                            try {
-                                                val pkg = context.packageManager.getPackageInfo(info.packageName, 0)
-                                                val cachedApk = cacheBaseApk(context, info.packageName) ?: return@mapNotNull null
-                                                InstalledAppItem(
-                                                    context.packageManager.getApplicationLabel(info).toString(),
-                                                    info.packageName,
-                                                    pkg.versionName ?: "Unknown",
-                                                    pkg.versionCode.toLong(),
-                                                    cachedApk.absolutePath,
-                                                    cachedApk.length(),
-                                                    !info.splitSourceDirs.isNullOrEmpty(),
-                                                    (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0,
-                                                    pkg.requestedPermissions?.toList() ?: emptyList(),
-                                                    info.loadIcon(context.packageManager).toBitmap(96, 96)
-                                                )
-                                            } catch (_: Exception) { null }
-                                        }.sortedBy { it.label.lowercase() }
-                                }
+                                installedApps = withContext(Dispatchers.IO) { loadInstalledAppsCached(context, true) }
                                 appsLoading = false
                             }
                         }, enabled = !appsLoading) { Text(if (appsLoading) "SCANNING…" else "SCAN APPS") }
@@ -608,9 +567,12 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("MEDIA LIBRARY", color = Accent, style = MaterialTheme.typography.labelLarge)
                         Text("Ray-X refreshes the shared media library while this screen is open. Deleted media disappears after the next scan.", style = MaterialTheme.typography.bodySmall)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                             listOf("Images", "Videos", "Audio").forEach { category ->
-                                OutlinedButton(onClick = { mediaCategory = category }, modifier = Modifier.weight(1f)) { Text(category.uppercase()) }
+                                val chosen = mediaCategory == category
+                                Surface(Modifier.weight(1f).height(34.dp).clip(MaterialTheme.shapes.large).clickable { mediaCategory = category }, color = if (chosen) Accent.copy(alpha = 0.22f) else Color.Transparent, shape = MaterialTheme.shapes.large, border = androidx.compose.foundation.BorderStroke(1.dp, if (chosen) Accent else Accent.copy(alpha = 0.25f))) {
+                                    Box(contentAlignment = Alignment.Center) { Text(category, maxLines = 1, style = MaterialTheme.typography.labelSmall, fontSize = androidx.compose.ui.unit.sp(11), fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium) }
+                                }
                             }
                         }
                         if (!mediaAccessGranted) {
@@ -705,47 +667,13 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             }
             if (page == "folders") {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("SHARED FOLDERS", color = Accent, style = MaterialTheme.typography.labelLarge)
-                        Text("Select your Downloads, Documents and Bluetooth folders once. Ray-X refreshes their visible contents while this screen is open.", style = MaterialTheme.typography.bodySmall)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("Downloads", "Documents", "Bluetooth").forEach { category ->
-                                OutlinedButton(onClick = {
-                                    folderCategory = category
-                                    selectedFolderUri = folderPrefs.getString("folder_" + category, null)?.let { Uri.parse(it) }
-                                }, modifier = Modifier.weight(1f)) { Text(category.uppercase()) }
-                            }
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("INTERNAL STORAGE", color = Accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Browse your phone storage with Android's file browser. Choose any file and Ray-X will send it to your connected device.", style = MaterialTheme.typography.bodySmall)
+                        Button(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                            Icon(Icons.Rounded.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text("BROWSE INTERNAL STORAGE")
                         }
-                        Button(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (selectedFolderUri == null) "SELECT " + folderCategory.uppercase() + " FOLDER" else "CHANGE " + folderCategory.uppercase() + " FOLDER")
-                        }
-                        Text(folderStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                        folderItems.forEach { item ->
-                            Row(Modifier.fillMaxWidth().clickable(enabled = ip.isNotBlank() && !busy) {
-                                scope.launch {
-                                    busy = true
-                                    val result = withContext(Dispatchers.IO) {
-                                        sendFile(context, ip.trim(), item.uri, connectionMode) { done, total ->
-                                            sendProgress = if (total > 0) done.toFloat() / total else 0f
-                                            sendProgressText = "Sending " + formatBytes(done) + " / " + formatBytes(total)
-                                        }
-                                    }
-                                    status = result
-                                    sentHistory = recordSentHistory(context, "Sent from " + folderCategory + ": " + item.name + " • " + result)
-                                    sendProgressText = result
-                                    busy = false
-                                }
-                            }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.FolderOpen, null, tint = Accent)
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(item.name, maxLines = 1)
-                                    Text(formatBytes(item.size) + " • " + item.mime, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
-                                }
-                                Text("SEND", color = Accent, style = MaterialTheme.typography.labelSmall)
-                            }
-                            HorizontalDivider(color = Accent.copy(alpha = 0.12f))
-                        }
+                        Text(if (ip.isBlank()) "Connect to a receiver before selecting a file." else "Connected to $connectedName. Select a file to send.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -1246,6 +1174,51 @@ private fun sendFile(context: android.content.Context, host: String, uri: Uri, m
         }
         "Sent $name successfully. Receiver confirmed it was saved."
     } catch (e: Exception) { "Transfer failed: ${e.message ?: "check IP and ZeroTier connection"}" }
+}
+
+
+private fun appInstallFingerprint(context: android.content.Context, apps: List<android.content.pm.ApplicationInfo>): String {
+    return apps.mapNotNull { info ->
+        try {
+            val pkg = context.packageManager.getPackageInfo(info.packageName, 0)
+            "${info.packageName}:${pkg.versionCode}:${pkg.lastUpdateTime}"
+        } catch (_: Exception) { null }
+    }.sorted().joinToString("|")
+}
+
+private fun loadInstalledAppsCached(context: android.content.Context, forceRescan: Boolean): List<InstalledAppItem> {
+    val prefs = context.getSharedPreferences("rayx_app_library", android.content.Context.MODE_PRIVATE)
+    val pm = context.packageManager
+    val installed = pm.getInstalledApplications(android.content.pm.PackageManager.GET_META_DATA)
+    val fingerprint = appInstallFingerprint(context, installed)
+    val cached = try { org.json.JSONObject(prefs.getString("snapshot", "{}") ?: "{}") } catch (_: Exception) { org.json.JSONObject() }
+    val sameSnapshot = !forceRescan && cached.optString("fingerprint") == fingerprint
+    val saved = cached.optJSONArray("apps") ?: org.json.JSONArray()
+    val savedByPackage = (0 until saved.length()).mapNotNull { i ->
+        try { saved.getJSONObject(i).let { it.optString("package") to it } } catch (_: Exception) { null }
+    }.toMap()
+    val result = installed.mapNotNull { info ->
+        try {
+            val pkg = pm.getPackageInfo(info.packageName, 0)
+            val old = savedByPackage[info.packageName]
+            val apk = if (sameSnapshot && old != null) File(old.optString("apkPath")) else cacheBaseApk(context, info.packageName) ?: return@mapNotNull null
+            if (!apk.exists()) return@mapNotNull null
+            InstalledAppItem(
+                pm.getApplicationLabel(info).toString(), info.packageName, pkg.versionName ?: "Unknown",
+                pkg.versionCode.toLong(), apk.absolutePath, apk.length(), !info.splitSourceDirs.isNullOrEmpty(),
+                (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0,
+                pkg.requestedPermissions?.toList() ?: emptyList(), info.loadIcon(pm).toBitmap(96, 96)
+            )
+        } catch (_: Exception) { null }
+    }.sortedBy { it.label.lowercase() }
+    if (!sameSnapshot) {
+        val array = org.json.JSONArray()
+        result.forEach { app ->
+            array.put(org.json.JSONObject().put("package", app.packageName).put("apkPath", app.apkPath))
+        }
+        prefs.edit().putString("snapshot", org.json.JSONObject().put("fingerprint", fingerprint).put("apps", array).toString()).apply()
+    }
+    return result
 }
 
 private fun formatBytes(bytes: Long): String = when {
