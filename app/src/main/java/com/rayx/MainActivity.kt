@@ -50,25 +50,44 @@ import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
 
-private val Ink = Color(0xFF080B12)
-private val Panel = Color(0xFF151B27)
-private val Accent = Color(0xFF58D6C8)
+private data class RayXPalette(val background: Color, val panel: Color, val accent: Color, val text: Color)
+private val LocalRayXPalette = staticCompositionLocalOf { RayXPalette(Color(0xFF080B12), Color(0xFF151B27), Color(0xFF58D6C8), Color.White) }
+
+private fun buildRayXPalette(rgb: Int): RayXPalette {
+    val background = Color(rgb)
+    val luminance = 0.2126f * background.red + 0.7152f * background.green + 0.0722f * background.blue
+    val dark = luminance < 0.48f
+    val panel = if (dark) androidx.compose.ui.graphics.lerp(background, Color.White, 0.085f) else androidx.compose.ui.graphics.lerp(background, Color.Black, 0.075f)
+    val inverse = Color(1f - background.red, 1f - background.green, 1f - background.blue, 1f)
+    val accent = if (dark) androidx.compose.ui.graphics.lerp(inverse, Color(0xFF55E6D0), 0.35f) else androidx.compose.ui.graphics.lerp(inverse, Color(0xFF174EA6), 0.35f)
+    return RayXPalette(background, panel, accent, if (dark) Color.White else Color(0xFF101522))
+}
 
 private data class RayXUpdate(val version: String, val apkUrl: String)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val prefs = getSharedPreferences("rayx_theme", android.content.Context.MODE_PRIVATE)
+        val initial = prefs.getInt("background_rgb", android.graphics.Color.rgb(8, 11, 18))
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Ink, surface = Panel)) {
-                RayXScreen()
+            var backgroundRgb by remember { mutableIntStateOf(initial) }
+            val palette = remember(backgroundRgb) { buildRayXPalette(backgroundRgb) }
+            CompositionLocalProvider(LocalRayXPalette provides palette) {
+                val scheme = if (palette.text == Color.White) darkColorScheme(primary = palette.accent, background = palette.background, surface = palette.panel, onBackground = palette.text, onSurface = palette.text) else lightColorScheme(primary = palette.accent, background = palette.background, surface = palette.panel, onBackground = palette.text, onSurface = palette.text)
+                MaterialTheme(colorScheme = scheme) {
+                    RayXScreen(backgroundRgb = backgroundRgb, onBackgroundRgbChange = {
+                        backgroundRgb = it
+                        prefs.edit().putInt("background_rgb", it).apply()
+                    })
+                }
             }
         }
     }
 }
 
 @Composable
-private fun RayXScreen() {
+private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit) {\n    val palette = LocalRayXPalette.current\n    val Ink = palette.background\n    val Panel = palette.panel\n    val Accent = palette.accent
     val context = LocalContext.current
     val peerPrefs = remember { context.getSharedPreferences("rayx_peer", android.content.Context.MODE_PRIVATE) }
     var ip by remember { mutableStateOf("") }
@@ -156,6 +175,34 @@ private fun RayXScreen() {
                 Column {
                     Text("RAY-X", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
                     Text("DIRECT FILE TRANSFER", color = Accent, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            var red by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 16) and 0xFF).toFloat()) }
+            var green by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 8) and 0xFF).toFloat()) }
+            var blue by remember(backgroundRgb) { mutableFloatStateOf((backgroundRgb and 0xFF).toFloat()) }
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("SMART THEME STUDIO", color = Accent, style = MaterialTheme.typography.labelLarge)
+                    Text("Choose any RGB background colour. Ray-X automatically generates coordinated panels, accents and readable text. Other interface colours stay locked to the recommended palette.", style = MaterialTheme.typography.bodySmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(Modifier.size(48.dp), color = Color(red / 255f, green / 255f, blue / 255f), shape = MaterialTheme.shapes.medium, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {}
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("#%02X%02X%02X".format(red.toInt(), green.toInt(), blue.toInt()), fontWeight = FontWeight.Bold)
+                            Text("RGB ${red.toInt()}, ${green.toInt()}, ${blue.toInt()}", style = MaterialTheme.typography.labelSmall)
+                        }
+                        TextButton(onClick = {
+                            red = 8f; green = 11f; blue = 18f
+                            onBackgroundRgbChange(android.graphics.Color.rgb(8, 11, 18))
+                        }) { Text("RESET") }
+                    }
+                    Text("RED  ${red.toInt()}", style = MaterialTheme.typography.labelSmall)
+                    Slider(value = red, onValueChange = { red = it }, onValueChangeFinished = { onBackgroundRgbChange(android.graphics.Color.rgb(red.toInt(), green.toInt(), blue.toInt())) }, valueRange = 0f..255f)
+                    Text("GREEN  ${green.toInt()}", style = MaterialTheme.typography.labelSmall)
+                    Slider(value = green, onValueChange = { green = it }, onValueChangeFinished = { onBackgroundRgbChange(android.graphics.Color.rgb(red.toInt(), green.toInt(), blue.toInt())) }, valueRange = 0f..255f)
+                    Text("BLUE  ${blue.toInt()}", style = MaterialTheme.typography.labelSmall)
+                    Slider(value = blue, onValueChange = { blue = it }, onValueChangeFinished = { onBackgroundRgbChange(android.graphics.Color.rgb(red.toInt(), green.toInt(), blue.toInt())) }, valueRange = 0f..255f)
+                    Text("Recommended palette: background, surfaces, accent, text and progress colours are generated automatically.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             }
             Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
@@ -344,7 +391,7 @@ private fun RayXScreen() {
 }
 
 @Composable
-private fun RadarDisplay(devices: List<DiscoveredDevice>, scanStatus: String) {
+private fun RadarDisplay(devices: List<DiscoveredDevice>, scanStatus: String) {\n    val Accent = LocalRayXPalette.current.accent
     val transition = rememberInfiniteTransition(label = "rayxRadar")
     val sweep = transition.animateFloat(
         initialValue = 0f, targetValue = 360f,
