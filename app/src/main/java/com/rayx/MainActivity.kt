@@ -71,7 +71,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("rayx_theme", android.content.Context.MODE_PRIVATE)
-        val initial = prefs.getInt("background_rgb", android.graphics.Color.rgb(8, 11, 18))
+        val initial = prefs.getInt("background_rgb", android.graphics.Color.rgb(8, 11, 18))        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 9001)
+        }
         setContent {
             var backgroundRgb by remember { mutableIntStateOf(initial) }
             val palette = remember(backgroundRgb) { buildRayXPalette(backgroundRgb) }
@@ -153,6 +156,13 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             val prefs = context.getSharedPreferences(ReceiveService.PREFS, android.content.Context.MODE_PRIVATE)
             receiveProgress = prefs.getFloat("progress", 0f)
             receiveProgressText = prefs.getString("message", "Waiting for incoming files") ?: "Waiting for incoming files"
+            val approvedPeerIp = peerPrefs.getString("ip", null)
+            val approvedPeerName = peerPrefs.getString("name", "Ray-X device") ?: "Ray-X device"
+            if (!approvedPeerIp.isNullOrBlank() && connectedName.isBlank()) {
+                ip = approvedPeerIp
+                connectedName = approvedPeerName
+                status = "Connected to " + approvedPeerName + ". Both devices can now send and receive files."
+            }
             receivedFiles = withContext(Dispatchers.IO) {
                 (context.getExternalFilesDir("Received") ?: File(context.filesDir, "Received")).listFiles()
                     ?.filter { it.isFile && !it.name.endsWith(".part") }
