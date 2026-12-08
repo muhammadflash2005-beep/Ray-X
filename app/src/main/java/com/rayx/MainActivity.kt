@@ -411,7 +411,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                     Text(if (connectingIp.isNotBlank()) "WAITING FOR APPROVAL…" else "CONNECT")
                 }
             }
-            Button(onClick = { picker.launch(arrayOf("image/*", "video/*", "audio/*", "application/pdf", "application/*", "text/*")) }, enabled = !busy && ip.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp)) {
+            Button(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy && ip.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp)) {
                 Icon(Icons.Rounded.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text(if (busy) "TRANSFERRING…" else "CHOOSE FILE & SEND")
             }
             if (busy || sendProgressText.isNotBlank()) {
