@@ -266,12 +266,12 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                         Text("AUTO SCAN", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                     }
                     if (savedPeers.isNotEmpty()) {
-                        Text("SAVED \${if (connectionMode == ConnectionMode.LOCAL) "LOCAL" else "ZEROTIER"} PEERS", color = Accent, style = MaterialTheme.typography.labelMedium)
+                        Text("SAVED ${if (connectionMode == ConnectionMode.LOCAL) "LOCAL" else "ZEROTIER"} PEERS", color = Accent, style = MaterialTheme.typography.labelMedium)
                         savedPeers.forEach { peer ->
                             Row(Modifier.fillMaxWidth().clickable {
                                 ip = peer.ip
                                 connectedName = ""
-                                status = "Selected saved peer \${peer.name}. Tap Connect to request approval."
+                                status = "Selected saved peer ${peer.name}. Tap Connect to request approval."
                             }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Rounded.Router, null, tint = Accent)
                                 Spacer(Modifier.width(8.dp))
