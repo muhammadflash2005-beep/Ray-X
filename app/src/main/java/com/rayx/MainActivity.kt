@@ -8,6 +8,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -62,6 +71,8 @@ class MainActivity : ComponentActivity() {
 private fun RayXScreen() {
     val context = LocalContext.current
     var ip by remember { mutableStateOf("") }
+    var discoveredDevices by remember { mutableStateOf(emptyList<DiscoveredDevice>()) }
+    var scanStatus by remember { mutableStateOf("Looking for Ray-X devices…") }
     var status by remember { mutableStateOf("Connect both phones to the same ZeroTier network.") }
     var busy by remember { mutableStateOf(false) }
     var updateBusy by remember { mutableStateOf(false) }
@@ -101,6 +112,14 @@ private fun RayXScreen() {
     }
     LaunchedEffect(Unit) {
         while (true) {
+            val found = withContext(Dispatchers.IO) { DeviceDiscovery.scan() }
+            discoveredDevices = found
+            scanStatus = if (found.isEmpty()) "No Ray-X devices found yet. Make sure both phones have Ray-X open and ZeroTier connected." else "${found.size} Ray-X device(s) detected"
+            delay(5000)
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
             val prefs = context.getSharedPreferences(ReceiveService.PREFS, android.content.Context.MODE_PRIVATE)
             receiveProgress = prefs.getFloat("progress", 0f)
             receiveProgressText = prefs.getString("message", "Waiting for incoming files") ?: "Waiting for incoming files"
@@ -126,6 +145,33 @@ private fun RayXScreen() {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("NETWORK CHECK", color = Accent, style = MaterialTheme.typography.labelLarge)
                     Text("1. Open ZeroTier One on both Android phones.\n2. Join and authorize both devices on the same network.\n3. Keep ZeroTier connected while transferring.")
+                }
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("NEARBY DEVICES", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        Text("AUTO SCAN", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                    }
+                    RadarDisplay(devices = discoveredDevices, scanStatus = scanStatus)
+                    if (discoveredDevices.isEmpty()) {
+                        Text(scanStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        discoveredDevices.forEach { device ->
+                            Row(Modifier.fillMaxWidth().clickable {
+                                ip = device.ip
+                                status = "Selected ${device.name} at ${device.ip}. Choose files to send."
+                            }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Router, null, tint = Accent)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(device.name, fontWeight = FontWeight.SemiBold)
+                                    Text("${device.ip} • Ray-X ${device.version}", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                }
+                                Text("SELECT", color = Accent, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
                 }
             }
             Text("SEND TO DEVICE", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -250,6 +296,39 @@ private fun RayXScreen() {
             Text("RECEIVING IS ON  •  TCP PORT ${ReceiveService.PORT}", color = Accent, style = MaterialTheme.typography.labelSmall)
             Text("Received files are stored in Ray-X's app folder: Android/data/com.rayx/files/Received", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
         }
+    }
+}
+
+@Composable
+private fun RadarDisplay(devices: List<DiscoveredDevice>, scanStatus: String) {
+    val transition = rememberInfiniteTransition(label = "rayxRadar")
+    val sweep = transition.animateFloat(
+        initialValue = 0f, targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
+        label = "radarSweep"
+    )
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        Canvas(Modifier.size(220.dp)) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val radius = size.minDimension * 0.46f
+            for (fraction in listOf(1f, 0.72f, 0.44f)) {
+                drawCircle(Accent.copy(alpha = 0.35f), radius * fraction, center, style = Stroke(1.dp.toPx()))
+            }
+            drawLine(Accent.copy(alpha = 0.22f), Offset(center.x - radius, center.y), Offset(center.x + radius, center.y), 1.dp.toPx())
+            drawLine(Accent.copy(alpha = 0.22f), Offset(center.x, center.y - radius), Offset(center.x, center.y + radius), 1.dp.toPx())
+            rotate(sweep.value, center) {
+                drawLine(Accent.copy(alpha = 0.9f), center, Offset(center.x, center.y - radius), 3.dp.toPx())
+            }
+            devices.take(8).forEachIndexed { index, _ ->
+                val angle = Math.toRadians(index * 137.5 - 90.0)
+                val distance = radius * (0.42f + (index % 3) * 0.16f)
+                val point = Offset(center.x + kotlin.math.cos(angle).toFloat() * distance, center.y + kotlin.math.sin(angle).toFloat() * distance)
+                drawCircle(Accent.copy(alpha = 0.22f), 11.dp.toPx(), point)
+                drawCircle(Accent, 5.dp.toPx(), point)
+            }
+            drawCircle(Accent, 4.dp.toPx(), center)
+        }
+        Text(scanStatus, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
     }
 }
 
