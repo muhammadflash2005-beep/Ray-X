@@ -361,7 +361,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                         savedPeers = savePeer(peerPrefs, connectionMode, result.peerIp, connectedName)
                                         status = "Connected to " + connectedName + ". Both devices can now send and receive files."
                                     } else {
-                                        connectedName = ""; ip = ""; peerPrefs.edit().clear().apply()
+                                        connectedName = ""; ip = ""; peerPrefs.edit().remove("ip").remove("name").putBoolean("session_active", false).apply()
                                         status = result.message
                                     }
                                     connectingIp = ""
@@ -384,7 +384,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("CONNECTED • " + connectedName + " • " + ip, color = Accent, modifier = Modifier.weight(1f))
                     TextButton(onClick = {
-                        peerPrefs.edit().clear().apply()
+                        peerPrefs.edit().remove("ip").remove("name").putBoolean("session_active", false).apply()
                         ip = ""; connectedName = ""
                         status = "Disconnected."
                     }) { Text("DISCONNECT") }
@@ -403,7 +403,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                             savedPeers = savePeer(peerPrefs, connectionMode, result.peerIp, result.name)
                             status = "Connected to " + result.name + ". Both devices can now send and receive files."
                         } else {
-                            connectedName = ""; peerPrefs.edit().clear().apply(); status = result.message
+                            connectedName = ""; peerPrefs.edit().remove("ip").remove("name").putBoolean("session_active", false).apply(); status = result.message
                         }
                         connectingIp = ""
                     }
