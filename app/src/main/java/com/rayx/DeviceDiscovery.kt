@@ -54,7 +54,7 @@ object DeviceDiscovery {
             val interfaces = NetworkInterface.getNetworkInterfaces() ?: return emptyList()
             while (interfaces.hasMoreElements()) {
                 val network = interfaces.nextElement()
-                if (!network.isUp || network.isLoopback || network.isVirtual) continue
+                if (!network.isUp || network.isLoopback || (network.isVirtual && mode == ConnectionMode.LOCAL)) continue
                 val label = (network.name + " " + network.displayName).lowercase()
                 val isVirtualTunnel = label.contains("zt") || label.contains("zerotier") || label.contains("tun") || label.contains("vpn")
                 if (mode == ConnectionMode.LOCAL && isVirtualTunnel) continue
