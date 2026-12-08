@@ -20,6 +20,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -128,6 +129,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     var discoveredDevices by remember { mutableStateOf(emptyList<DiscoveredDevice>()) }
     var savedPeers by remember { mutableStateOf(emptyList<DiscoveredDevice>()) }
     var scanStatus by remember { mutableStateOf("Looking for Ray-X devices…") }
+    var isScanning by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Choose Local or ZeroTier connection mode to begin.") }
     var busy by remember { mutableStateOf(false) }
     var updateBusy by remember { mutableStateOf(false) }
@@ -167,6 +169,15 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     val scope = rememberCoroutineScope()
     var page by remember { mutableStateOf("apps") }
     var transferActionsVisible by remember { mutableStateOf(true) }
+    fun navigateMedia(current: MediaItemInfo, direction: Int, images: Boolean) {
+        if (mediaItems.isEmpty()) return
+        val currentIndex = mediaItems.indexOfFirst { it.uri == current.uri }
+        if (currentIndex < 0) return
+        val nextIndex = (currentIndex + direction).coerceIn(0, mediaItems.lastIndex)
+        if (nextIndex == currentIndex) return
+        val nextItem = mediaItems[nextIndex]
+        if (images) selectedImagePreview = nextItem else activePlayerItem = nextItem
+    }
     fun toggleSelection(item: SelectedTransferItem) {
         val next = selectedTransferItems.toMutableMap()
         if (next.containsKey(item.key)) next.remove(item.key) else next[item.key] = item
@@ -352,9 +363,14 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     LaunchedEffect(connectionMode, page) {
         if (page == "home") {
             while (true) {
-                val found = withContext(Dispatchers.IO) { if (connectionMode == ConnectionMode.LOCAL) DeviceDiscovery.scanLocal() else DeviceDiscovery.scanZeroTier() }
-                discoveredDevices = found
-                scanStatus = if (found.isEmpty()) if (connectionMode == ConnectionMode.LOCAL) "No local Ray-X devices found. Connect both phones to the same Wi-Fi or hotspot." else "No ZeroTier peers found. Confirm both phones are on the same ZeroTier network, or enter the peer IP manually." else "${found.size} Ray-X device(s) detected"
+                isScanning = true
+                try {
+                    val found = withContext(Dispatchers.IO) { if (connectionMode == ConnectionMode.LOCAL) DeviceDiscovery.scanLocal() else DeviceDiscovery.scanZeroTier() }
+                    discoveredDevices = found
+                    scanStatus = if (found.isEmpty()) if (connectionMode == ConnectionMode.LOCAL) "No local Ray-X devices found. Connect both phones to the same Wi-Fi or hotspot." else "No ZeroTier peers found. Confirm both phones are on the same ZeroTier network, or enter the peer IP manually." else "${found.size} Ray-X device(s) detected"
+                } finally {
+                    isScanning = false
+                }
                 delay(8000)
             }
         }
@@ -459,7 +475,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(if (connectionMode == ConnectionMode.LOCAL) "LOCAL DEVICES" else "ZEROTIER PEERS", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                        Text("AUTO SCAN", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                        if (isScanning) Text("SCANNING…", color = Accent, style = MaterialTheme.typography.labelSmall)
                     }
                     if (savedPeers.isNotEmpty()) {
                         Text("SAVED ${if (connectionMode == ConnectionMode.LOCAL) "LOCAL" else "ZEROTIER"} PEERS", color = Accent, style = MaterialTheme.typography.labelMedium)
@@ -479,8 +495,8 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                             }
                         }
                     }
-                    RadarDisplay(devices = discoveredDevices, scanStatus = scanStatus)
-                    if (discoveredDevices.isEmpty()) {
+                    if (isScanning) RadarDisplay(devices = discoveredDevices, scanStatus = "Scanning nearby devices…")
+                    if (discoveredDevices.isEmpty() && !isScanning) {
                         Text(scanStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     } else {
                         discoveredDevices.forEach { device ->
@@ -763,7 +779,18 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                             Text(preview.name, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
                             TextButton(onClick = { selectedImagePreview = null }) { Text("CLOSE", color = Color.White) }
                         }
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        var swipeDistance by remember(preview.uri) { mutableFloatStateOf(0f) }
+                        Box(Modifier.weight(1f).fillMaxWidth().pointerInput(preview.uri, mediaItems) {
+                            detectHorizontalDragGestures(
+                                onHorizontalDrag = { _, amount -> swipeDistance += amount },
+                                onDragEnd = {
+                                    if (swipeDistance < -65f) navigateMedia(preview, 1, true)
+                                    else if (swipeDistance > 65f) navigateMedia(preview, -1, true)
+                                    swipeDistance = 0f
+                                },
+                                onDragCancel = { swipeDistance = 0f }
+                            )
+                        }, contentAlignment = Alignment.Center) {
                             if (bitmap != null) Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = preview.name, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                             else CircularProgressIndicator(color = Color.White)
                         }
@@ -780,7 +807,20 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                             TextButton(onClick = { activePlayerItem = null }) { Text("CLOSE", color = Color.White) }
                         }
                         if (isVideo) {
-                            Box(Modifier.weight(1f).fillMaxWidth().pointerInput(playingItem.uri) {
+                            Box(Modifier.weight(1f).fillMaxWidth()
+                                .pointerInput(playingItem.uri, mediaItems) {
+                                    var swipeDistance = 0f
+                                    detectHorizontalDragGestures(
+                                        onHorizontalDrag = { _, amount -> swipeDistance += amount },
+                                        onDragEnd = {
+                                            if (swipeDistance < -65f) navigateMedia(playingItem, 1, false)
+                                            else if (swipeDistance > 65f) navigateMedia(playingItem, -1, false)
+                                            swipeDistance = 0f
+                                        },
+                                        onDragCancel = { swipeDistance = 0f }
+                                    )
+                                }
+                                .pointerInput(playingItem.uri) {
                                 detectTapGestures(
                                     onDoubleTap = { point ->
                                         val jump = if (point.x >= size.width / 2f) 10_000L else -10_000L
@@ -810,7 +850,18 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                     modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp).background(Color.Black.copy(alpha = 0.55f), MaterialTheme.shapes.small).padding(7.dp))
                             }
                         } else {
-                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Box(Modifier.weight(1f).fillMaxWidth().pointerInput(playingItem.uri, mediaItems) {
+                                var swipeDistance = 0f
+                                detectHorizontalDragGestures(
+                                    onHorizontalDrag = { _, amount -> swipeDistance += amount },
+                                    onDragEnd = {
+                                        if (swipeDistance < -65f) navigateMedia(playingItem, 1, false)
+                                        else if (swipeDistance > 65f) navigateMedia(playingItem, -1, false)
+                                        swipeDistance = 0f
+                                    },
+                                    onDragCancel = { swipeDistance = 0f }
+                                )
+                            }, contentAlignment = Alignment.Center) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Icon(Icons.Rounded.FolderOpen, null, tint = Accent, modifier = Modifier.size(76.dp))
                                     Text("NOW PLAYING", color = Accent, style = MaterialTheme.typography.labelLarge)
