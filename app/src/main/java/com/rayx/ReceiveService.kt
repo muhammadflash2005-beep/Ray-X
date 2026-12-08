@@ -47,6 +47,12 @@ class ReceiveService : Service() {
                 s.soTimeout = 30_000
                 val input = DataInputStream(s.getInputStream())
                 val token = input.readUTF()
+                if (token == "RAYX_DISCOVER_V1") {
+                    val deviceName = (Build.MODEL ?: "Android device").replace("|", " ").take(40)
+                    response.writeUTF("RAYX_HERE|$deviceName|${BuildConfig.VERSION_NAME}")
+                    response.flush()
+                    return
+                }
                 if (token != "RAYX2") {
                     response.writeUTF("Unsupported transfer version. Update both Ray-X apps.")
                     response.flush()
