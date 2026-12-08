@@ -620,21 +620,12 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                         Text(mediaStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                         if (mediaCategory == "Audio") {
                             mediaItems.forEach { item ->
-                                Row(Modifier.fillMaxWidth().clickable(enabled = ip.isNotBlank() && !busy) {
-                                    scope.launch {
-                                        busy = true
-                                        status = "Sending ${item.name}…"
-                                        val result = withContext(Dispatchers.IO) {
-                                            sendFile(context, ip.trim(), item.uri, connectionMode) { done, total ->
-                                                sendProgress = if (total > 0) done.toFloat() / total else 0f
-                                                sendProgressText = "Sending " + formatBytes(done) + " / " + formatBytes(total)
-                                            }
-                                        }
-                                        status = result
-                                        sentHistory = recordSentHistory(context, "Sent: " + item.name + " • " + result)
-                                        sendProgressText = result
-                                        busy = false
-                                    }
+                                Row(Modifier.fillMaxWidth().clickable {
+                                    try {
+                                        val playIntent = Intent(Intent.ACTION_VIEW).setDataAndType(item.uri, item.mime)
+                                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        context.startActivity(Intent.createChooser(playIntent, "Play audio"))
+                                    } catch (_: Exception) { status = "No compatible audio player is installed." }
                                 }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Rounded.FolderOpen, null, tint = Accent, modifier = Modifier.size(34.dp))
                                     Spacer(Modifier.width(12.dp))
@@ -642,7 +633,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                         Text(item.name, maxLines = 1)
                                         Text(formatBytes(item.size) + " • " + item.mime, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                                     }
-                                    Text("SEND", color = Accent, style = MaterialTheme.typography.labelSmall)
+                                    Text("PLAY", color = Accent, style = MaterialTheme.typography.labelSmall)
                                 }
                                 HorizontalDivider(color = Accent.copy(alpha = 0.12f))
                             }
