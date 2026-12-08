@@ -503,69 +503,83 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                         }, enabled = !appsLoading) { Text(if (appsLoading) "SCANNING…" else "SCAN APPS") }
                         Text("${installedApps.size} apps found", color = Accent, style = MaterialTheme.typography.labelSmall)
                         Text("INSTALLED APPS", color = Accent, style = MaterialTheme.typography.labelLarge)
-                        installedApps.filter { !it.isSystem }.forEach { app ->
-                            Row(Modifier.fillMaxWidth().clickable(enabled = ip.isNotBlank() && !busy) {
-                                scope.launch {
-                                    busy = true
-                                    status = "Preparing ${app.label} APK…"
-                                    val result = withContext(Dispatchers.IO) {
-                                        try {
-                                            val out = File(app.apkPath)
-                                            if (!out.exists()) throw IllegalStateException("Cached base APK is missing. Scan apps again.")
-                                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out)
-                                            val sent = sendFile(context, ip.trim(), uri, connectionMode) { done, total ->
-                                                sendProgress = if (total > 0) done.toFloat() / total else 0f
-                                                sendProgressText = "Sending ${app.label}: ${formatBytes(done)} / ${formatBytes(total)}"
-                                            }
-                                            if (app.hasSplits) "$sent Split APK detected: this base APK may not install by itself." else sent
-                                        } catch (e: Exception) { "APK extraction failed: " + (e.message ?: "unknown error") }
+                        val userApps = installedApps.filter { !it.isSystem }
+                        userApps.chunked(3).forEach { appRow ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                appRow.forEach { app ->
+                                    Column(
+                                        Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
+                                            .clickable(enabled = ip.isNotBlank() && !busy) {
+                                                scope.launch {
+                                                    busy = true
+                                                    status = "Preparing ${app.label} APK…"
+                                                    val result = withContext(Dispatchers.IO) {
+                                                        try {
+                                                            val out = File(app.apkPath)
+                                                            if (!out.exists()) throw IllegalStateException("Cached base APK is missing. Scan apps again.")
+                                                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out)
+                                                            val sent = sendFile(context, ip.trim(), uri, connectionMode) { done, total ->
+                                                                sendProgress = if (total > 0) done.toFloat() / total else 0f
+                                                                sendProgressText = "Sending ${app.label}: ${formatBytes(done)} / ${formatBytes(total)}"
+                                                            }
+                                                            if (app.hasSplits) "$sent Split APK detected: this base APK may not install by itself." else sent
+                                                        } catch (e: Exception) { "APK extraction failed: " + (e.message ?: "unknown error") }
+                                                    }
+                                                    status = result
+                                                    sentHistory = recordSentHistory(context, "Sent app: " + app.label + ".apk • " + result)
+                                                    sendProgressText = result
+                                                    busy = false
+                                                }
+                                            }.padding(vertical = 10.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(52.dp))
+                                        Spacer(Modifier.height(5.dp))
+                                        Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                                        Text(formatBytes(app.apkSize), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                        TextButton(onClick = { selectedAppInfo = app }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text("INFO", style = MaterialTheme.typography.labelSmall) }
                                     }
-                                    status = result
-                                    sentHistory = recordSentHistory(context, "Sent app: " + app.label + ".apk • " + result)
-                                    sendProgressText = result
-                                    busy = false
                                 }
-                            }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(40.dp))
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(app.label, fontWeight = FontWeight.SemiBold)
-                                    val appType = if (app.isSystem) "System" else "User"
-                                    Text(app.version + " • " + formatBytes(app.apkSize) + " • " + appType, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
-                                    Text(if (app.hasSplits) "Split APK • base only" else app.packageName, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
-                                }
-                                TextButton(onClick = { selectedAppInfo = app }) { Text("INFO") }
-                                Text("SEND", color = Accent, style = MaterialTheme.typography.labelSmall)
+                                repeat(3 - appRow.size) { Spacer(Modifier.weight(1f)) }
                             }
-                            HorizontalDivider(color = Accent.copy(alpha = 0.12f))
                         }
                         Text("SYSTEM APPS", color = Accent, style = MaterialTheme.typography.labelLarge)
-                        installedApps.filter { it.isSystem }.forEach { app ->
-                            Row(Modifier.fillMaxWidth().clickable(enabled = ip.isNotBlank() && !busy) {
-                                scope.launch {
-                                    busy = true
-                                    val result = withContext(Dispatchers.IO) {
-                                        val out = File(app.apkPath)
-                                        if (!out.exists()) "Cached APK missing. Scan apps again." else sendFile(context, ip.trim(), FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out), connectionMode) { done, total ->
-                                            sendProgress = if (total > 0) done.toFloat() / total else 0f
-                                            sendProgressText = "Sending ${app.label}: ${formatBytes(done)} / ${formatBytes(total)}"
-                                        }
+                        val systemApps = installedApps.filter { it.isSystem }
+                        systemApps.chunked(3).forEach { appRow ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                appRow.forEach { app ->
+                                    Column(
+                                        Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
+                                            .clickable(enabled = ip.isNotBlank() && !busy) {
+                                                scope.launch {
+                                                    busy = true
+                                                    status = "Preparing ${app.label} APK…"
+                                                    val result = withContext(Dispatchers.IO) {
+                                                        try {
+                                                            val out = File(app.apkPath)
+                                                            if (!out.exists()) "Cached APK missing. Scan apps again." else sendFile(context, ip.trim(), FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out), connectionMode) { done, total ->
+                                                                sendProgress = if (total > 0) done.toFloat() / total else 0f
+                                                                sendProgressText = "Sending ${app.label}: ${formatBytes(done)} / ${formatBytes(total)}"
+                                                            }
+                                                        } catch (e: Exception) { "APK send failed: " + (e.message ?: "unknown error") }
+                                                    }
+                                                    status = result
+                                                    sentHistory = recordSentHistory(context, "Sent app: ${app.label}.apk • $result")
+                                                    sendProgressText = result
+                                                    busy = false
+                                                }
+                                            }.padding(vertical = 10.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(52.dp))
+                                        Spacer(Modifier.height(5.dp))
+                                        Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                                        Text(formatBytes(app.apkSize), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                        TextButton(onClick = { selectedAppInfo = app }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text("INFO", style = MaterialTheme.typography.labelSmall) }
                                     }
-                                    status = result
-                                    sentHistory = recordSentHistory(context, "Sent app: ${app.label}.apk • $result")
-                                    sendProgressText = result
-                                    busy = false
                                 }
-                            }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(40.dp))
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(app.label, fontWeight = FontWeight.SemiBold)
-                                    Text(app.version + " • " + formatBytes(app.apkSize) + " • System", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
-                                }
-                                TextButton(onClick = { selectedAppInfo = app }) { Text("INFO") }
+                                repeat(3 - appRow.size) { Spacer(Modifier.weight(1f)) }
                             }
-                            HorizontalDivider(color = Accent.copy(alpha = 0.12f))
                         }
                     }
                 }
