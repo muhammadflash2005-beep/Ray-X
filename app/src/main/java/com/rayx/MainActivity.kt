@@ -687,6 +687,35 @@ private fun RadarDisplay(devices: List<DiscoveredDevice>, scanStatus: String) {
     }
 }
 
+private fun queryMediaLibrary(context: android.content.Context, category: String): List<MediaItemInfo> {
+    val collection = when (category) {
+        "Videos" -> android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        "Audio" -> android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        else -> android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+    }
+    val projection = arrayOf(
+        android.provider.MediaStore.MediaColumns._ID,
+        android.provider.MediaStore.MediaColumns.DISPLAY_NAME,
+        android.provider.MediaStore.MediaColumns.SIZE,
+        android.provider.MediaStore.MediaColumns.MIME_TYPE,
+        android.provider.MediaStore.MediaColumns.DATE_MODIFIED
+    )
+    val results = mutableListOf<MediaItemInfo>()
+    context.contentResolver.query(collection, projection, null, null, android.provider.MediaStore.MediaColumns.DATE_MODIFIED + " DESC")?.use { cursor ->
+        val idCol = cursor.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns._ID)
+        val nameCol = cursor.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns.DISPLAY_NAME)
+        val sizeCol = cursor.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns.SIZE)
+        val mimeCol = cursor.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns.MIME_TYPE)
+        val dateCol = cursor.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns.DATE_MODIFIED)
+        while (cursor.moveToNext()) {
+            val id = cursor.getLong(idCol)
+            val uri = android.content.ContentUris.withAppendedId(collection, id)
+            results.add(MediaItemInfo(cursor.getString(nameCol) ?: "media_" + id, uri, cursor.getLong(sizeCol), cursor.getString(mimeCol) ?: "*/*", cursor.getLong(dateCol)))
+        }
+    }
+    return results
+}
+
 private fun loadSavedPeers(prefs: android.content.SharedPreferences, mode: ConnectionMode): List<DiscoveredDevice> {
     val array = try { org.json.JSONArray(prefs.getString("saved_peers", "[]") ?: "[]") } catch (_: Exception) { org.json.JSONArray() }
     return (0 until array.length()).mapNotNull { index ->
