@@ -44,6 +44,7 @@ object DeviceDiscovery {
         } catch (e: Exception) { ConnectionResult(false, "", "", e.message ?: "Could not reach that Ray-X device.") }
     }
 
+    fun scan(): List<DiscoveredDevice> = scanLocal()
     fun scanLocal(): List<DiscoveredDevice> = scan(ConnectionMode.LOCAL)
     fun scanZeroTier(): List<DiscoveredDevice> = scan(ConnectionMode.ZEROTIER)
 
