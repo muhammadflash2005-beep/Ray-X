@@ -111,6 +111,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     var connectedName by remember { mutableStateOf("") }
     var connectingIp by remember { mutableStateOf("") }
     var discoveredDevices by remember { mutableStateOf(emptyList<DiscoveredDevice>()) }
+    var savedPeers by remember { mutableStateOf(emptyList<DiscoveredDevice>()) }
     var scanStatus by remember { mutableStateOf("Looking for Ray-X devices…") }
     var status by remember { mutableStateOf("Connect both phones to the same ZeroTier network.") }
     var busy by remember { mutableStateOf(false) }
@@ -168,6 +169,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         }
     }
     LaunchedEffect(connectionMode) {
+        savedPeers = loadSavedPeers(peerPrefs, connectionMode)
         ip = peerPrefs.getString("ip", "") ?: ""
         connectedName = if (peerPrefs.getBoolean("session_active", false)) peerPrefs.getString("name", "") ?: "" else ""
         while (true) {
@@ -263,6 +265,24 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                         Text(if (connectionMode == ConnectionMode.LOCAL) "LOCAL DEVICES" else "ZEROTIER PEERS", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                         Text("AUTO SCAN", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                     }
+                    if (savedPeers.isNotEmpty()) {
+                        Text("SAVED \${if (connectionMode == ConnectionMode.LOCAL) "LOCAL" else "ZEROTIER"} PEERS", color = Accent, style = MaterialTheme.typography.labelMedium)
+                        savedPeers.forEach { peer ->
+                            Row(Modifier.fillMaxWidth().clickable {
+                                ip = peer.ip
+                                connectedName = ""
+                                status = "Selected saved peer \${peer.name}. Tap Connect to request approval."
+                            }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Router, null, tint = Accent)
+                                Spacer(Modifier.width(8.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(peer.name, fontWeight = FontWeight.SemiBold)
+                                    Text(peer.ip, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                }
+                                Text("USE", color = Accent, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
                     RadarDisplay(devices = discoveredDevices, scanStatus = scanStatus)
                     if (discoveredDevices.isEmpty()) {
                         Text(scanStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
@@ -277,6 +297,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                         ip = result.peerIp
                                         connectedName = result.name.ifBlank { device.name }
                                         peerPrefs.edit().putString("ip", result.peerIp).putString("name", connectedName).putBoolean("session_active", true).apply()
+                                        savedPeers = savePeer(peerPrefs, connectionMode, result.peerIp, connectedName)
                                         status = "Connected to " + connectedName + ". Both devices can now send and receive files."
                                     } else {
                                         connectedName = ""; ip = ""; peerPrefs.edit().clear().apply()
@@ -318,6 +339,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                         if (result.accepted) {
                             ip = result.peerIp; connectedName = result.name
                             peerPrefs.edit().putString("ip", result.peerIp).putString("name", result.name).putBoolean("session_active", true).apply()
+                            savedPeers = savePeer(peerPrefs, connectionMode, result.peerIp, result.name)
                             status = "Connected to " + result.name + ". Both devices can now send and receive files."
                         } else {
                             connectedName = ""; peerPrefs.edit().clear().apply(); status = result.message
@@ -565,6 +587,27 @@ private fun RadarDisplay(devices: List<DiscoveredDevice>, scanStatus: String) {
         }
         Text(scanStatus, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
     }
+}
+
+private fun loadSavedPeers(prefs: android.content.SharedPreferences, mode: ConnectionMode): List<DiscoveredDevice> {
+    val array = try { org.json.JSONArray(prefs.getString("saved_peers", "[]") ?: "[]") } catch (_: Exception) { org.json.JSONArray() }
+    return (0 until array.length()).mapNotNull { index ->
+        try {
+            val item = array.getJSONObject(index)
+            DiscoveredDevice(item.optString("name", "Ray-X device"), item.optString("ip"), item.optString("version", "Unknown"), mode)
+        } catch (_: Exception) { null }
+    }.filter { it.ip.isNotBlank() }
+}
+
+private fun savePeer(prefs: android.content.SharedPreferences, mode: ConnectionMode, ip: String, name: String): List<DiscoveredDevice> {
+    val current = loadSavedPeers(prefs, mode)
+    val updated = (listOf(DiscoveredDevice(name, ip, BuildConfig.VERSION_NAME, mode)) + current.filterNot { it.ip == ip }).take(30)
+    val array = org.json.JSONArray()
+    updated.forEach { peer ->
+        array.put(org.json.JSONObject().put("name", peer.name).put("ip", peer.ip).put("version", peer.version))
+    }
+    prefs.edit().putString("saved_peers", array.toString()).apply()
+    return updated
 }
 
 private fun getUriDisplayName(context: android.content.Context, uri: Uri): String {
