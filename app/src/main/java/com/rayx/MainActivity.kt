@@ -136,7 +136,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         }
     }
     LaunchedEffect(Unit) {
-        context.startForegroundService(Intent(context, ReceiveService::class.java))
+        peerPrefs.edit().putBoolean("session_active", false).apply()\n        context.startForegroundService(Intent(context, ReceiveService::class.java))
         // Saved peer addresses are remembered only; each new session requires fresh approval.\n        updateBusy = true
         val result = withContext(Dispatchers.IO) { checkForRayXUpdate() }
         latestUpdate = result.first
@@ -156,7 +156,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             val prefs = context.getSharedPreferences(ReceiveService.PREFS, android.content.Context.MODE_PRIVATE)
             receiveProgress = prefs.getFloat("progress", 0f)
             receiveProgressText = prefs.getString("message", "Waiting for incoming files") ?: "Waiting for incoming files"
-            val approvedPeerIp = peerPrefs.getString("ip", null)
+            val sessionActive = peerPrefs.getBoolean("session_active", false)\n            val approvedPeerIp = if (sessionActive) peerPrefs.getString("ip", null) else null
             val approvedPeerName = peerPrefs.getString("name", "Ray-X device") ?: "Ray-X device"
             if (!approvedPeerIp.isNullOrBlank() && connectedName.isBlank()) {
                 ip = approvedPeerIp
@@ -246,7 +246,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                     if (result.accepted) {
                                         ip = result.peerIp
                                         connectedName = result.name.ifBlank { device.name }
-                                        peerPrefs.edit().putString("ip", result.peerIp).putString("name", connectedName).apply()
+                                        peerPrefs.edit().putString("ip", result.peerIp).putString("name", connectedName).putBoolean("session_active", true).apply()
                                         status = "Connected to " + connectedName + ". Both devices can now send and receive files."
                                     } else {
                                         connectedName = ""; ip = ""; peerPrefs.edit().clear().apply()
@@ -287,7 +287,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                         val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(target) }
                         if (result.accepted) {
                             ip = result.peerIp; connectedName = result.name
-                            peerPrefs.edit().putString("ip", result.peerIp).putString("name", result.name).apply()
+                            peerPrefs.edit().putString("ip", result.peerIp).putString("name", result.name).putBoolean("session_active", true).apply()
                             status = "Connected to " + result.name + ". Both devices can now send and receive files."
                         } else {
                             connectedName = ""; peerPrefs.edit().clear().apply(); status = result.message
