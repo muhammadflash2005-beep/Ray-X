@@ -26,6 +26,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material3.*
 import androidx.core.content.FileProvider
@@ -409,7 +411,6 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             }
             Spacer(Modifier.height(4.dp))
             Text("RECEIVING IS ON  •  TCP PORT ${ReceiveService.PORT}", color = Accent, style = MaterialTheme.typography.labelSmall)
-            if (page == "history") Text("Received files are stored in Ray-X's app folder: Android/data/com.rayx/files/Received", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
