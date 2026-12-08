@@ -53,6 +53,11 @@ class ReceiveService : Service() {
                     response.flush()
                     return
                 }
+                if (token == "RAYX_CONNECT_V1") {
+                    response.writeUTF("RAYX_CONNECTED|" + BuildConfig.VERSION_NAME)
+                    response.flush()
+                    return
+                }
                 if (token != "RAYX2") {
                     response.writeUTF("Unsupported transfer version. Update both Ray-X apps.")
                     response.flush()
