@@ -1,5 +1,5 @@
 {
-  "version": "0.6.0",
-  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.6.0/app-release.apk",
-  "notes": "Ray-X 0.6.0 adds a full-screen image viewer, built-in video and audio playback, double-tap 10-second seeking, hold for temporary 2x video speed, and multi-selection with queued sending for apps, images, videos and audio."
+  "version": "0.6.1",
+  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.6.1/app-release.apk",
+  "notes": "Ray-X 0.6.1 includes multi-select app management, app information via long press, Android uninstall confirmation, refreshed app visuals, swipe navigation across media, and a scan indicator shown only during active device discovery. Existing local Wi-Fi and ZeroTier transfer flows are retained."
 }
