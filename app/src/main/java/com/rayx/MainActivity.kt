@@ -69,7 +69,7 @@ private fun buildRayXPalette(rgb: Int): RayXPalette {
 }
 
 private data class RayXUpdate(val version: String, val apkUrl: String)
-private data class InstalledAppItem(val label: String, val packageName: String, val version: String, val apkPath: String, val apkSize: Long, val hasSplits: Boolean, val isSystem: Boolean, val icon: android.graphics.Bitmap)
+private data class InstalledAppItem(val label: String, val packageName: String, val version: String, val versionCode: Long, val apkPath: String, val apkSize: Long, val hasSplits: Boolean, val isSystem: Boolean, val permissions: List<String>, val icon: android.graphics.Bitmap)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -127,6 +127,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     var sentHistory by remember { mutableStateOf(emptyList<String>()) }
     var installedApps by remember { mutableStateOf(emptyList<InstalledAppItem>()) }
     var appsLoading by remember { mutableStateOf(false) }
+    var selectedAppInfo by remember { mutableStateOf<InstalledAppItem?>(null) }
     var updateStatus by remember { mutableStateOf("Checking for updates keeps Ray-X current.") }
     var latestUpdate by remember { mutableStateOf<RayXUpdate?>(null) }
     val scope = rememberCoroutineScope()
@@ -388,10 +389,12 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                                     context.packageManager.getApplicationLabel(info).toString(),
                                                     info.packageName,
                                                     pkg.versionName ?: "Unknown",
+                                                    pkg.versionCode.toLong(),
                                                     source,
                                                     File(source).length(),
                                                     !info.splitSourceDirs.isNullOrEmpty(),
                                                     (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0,
+                                                    pkg.requestedPermissions?.toList() ?: emptyList(),
                                                     info.loadIcon(context.packageManager).toBitmap(96, 96)
                                                 )
                                             } catch (_: Exception) { null }
@@ -434,11 +437,31 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                     Text("${app.version} • ${formatBytes(app.apkSize)} • ${if (app.isSystem) "System" else "User"}", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                                     Text(if (app.hasSplits) "Split APK • base only" else app.packageName, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                                 }
+                                TextButton(onClick = { selectedAppInfo = app }) { Text("INFO") }
                                 Text("SEND", color = Accent, style = MaterialTheme.typography.labelSmall)
                             }
                             HorizontalDivider(color = Accent.copy(alpha = 0.12f))
                         }
                     }
+                }
+                selectedAppInfo?.let { app ->
+                    AlertDialog(
+                        onDismissRequest = { selectedAppInfo = null },
+                        title = { Text(app.label) },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("Package: ${app.packageName}")
+                                Text("Version: ${app.version} (${app.versionCode})")
+                                Text("Base APK: ${formatBytes(app.apkSize)}")
+                                Text(if (app.isSystem) "System application" else "User-installed application")
+                                Text(if (app.hasSplits) "Split APK detected" else "Single APK")
+                                Text("Requested permissions:")
+                                Text(app.permissions.take(12).joinToString("\n").ifBlank { "No permissions listed" }, style = MaterialTheme.typography.bodySmall)
+                                if (app.permissions.size > 12) Text("and ${app.permissions.size - 12} more…", style = MaterialTheme.typography.bodySmall)
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { selectedAppInfo = null }) { Text("CLOSE") } }
+                    )
                 }
             }
             if (page == "history") {
