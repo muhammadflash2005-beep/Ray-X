@@ -30,13 +30,16 @@ object DeviceDiscovery {
                     if (!isPrivate) continue
                     val prefix = entry.networkPrefixLength.toInt()
                     if (prefix !in 16..24) continue
-                    val mask = if (prefix == 0) 0 else (-1 shl (32 - prefix))
                     val own = ((bytes[0].toInt() and 255) shl 24) or
                         ((bytes[1].toInt() and 255) shl 16) or
                         ((bytes[2].toInt() and 255) shl 8) or (bytes[3].toInt() and 255)
+                    // Scan only the local /24 containing this interface address, even when
+                    // the assigned ZeroTier subnet is larger, to keep discovery bounded.
+                    val scanPrefix = maxOf(prefix, 24)
+                    val mask = -1 shl (32 - scanPrefix)
                     val networkAddress = own and mask
                     val broadcast = networkAddress or mask.inv()
-                    val count = (1 shl (32 - prefix)).coerceAtMost(256)
+                    val count = 1 shl (32 - scanPrefix)
                     for (offset in 1 until count - 1) {
                         val candidate = networkAddress + offset
                         if (candidate == own || candidate == broadcast) continue
