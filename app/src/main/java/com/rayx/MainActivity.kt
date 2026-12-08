@@ -66,6 +66,7 @@ private fun buildRayXPalette(rgb: Int): RayXPalette {
 }
 
 private data class RayXUpdate(val version: String, val apkUrl: String)
+private data class InstalledAppItem(val label: String, val packageName: String, val version: String, val apkPath: String, val apkSize: Long, val hasSplits: Boolean, val isSystem: Boolean)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -119,6 +120,8 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     var receiveProgress by remember { mutableFloatStateOf(0f) }
     var receiveProgressText by remember { mutableStateOf("") }
     var receivedFiles by remember { mutableStateOf(listOf<File>()) }
+    var installedApps by remember { mutableStateOf(emptyList<InstalledAppItem>()) }
+    var appsLoading by remember { mutableStateOf(false) }
     var updateStatus by remember { mutableStateOf("Checking for updates keeps Ray-X current.") }
     var latestUpdate by remember { mutableStateOf<RayXUpdate?>(null) }
     val scope = rememberCoroutineScope()
@@ -185,6 +188,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         ModalDrawerSheet {
             Text("RAY-X", modifier = Modifier.padding(20.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = Accent)
             NavigationDrawerItem(label = { Text("Home") }, selected = page == "home", onClick = { page = "home"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.Router, null) })
+            NavigationDrawerItem(label = { Text("Apps") }, selected = page == "apps", onClick = { page = "apps"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.FolderOpen, null) })
             NavigationDrawerItem(label = { Text("Transfer History") }, selected = page == "history", onClick = { page = "history"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.FolderOpen, null) })
             NavigationDrawerItem(label = { Text("Settings") }, selected = page == "settings", onClick = { page = "settings"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.Settings, null) })
         }
@@ -337,6 +341,77 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                     Text(receiveProgressText)
                 }
             }
+            }
+            if (page == "apps") {
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("APP LIBRARY", color = Accent, style = MaterialTheme.typography.labelLarge)
+                        Text("Scan installed apps and send their base APK. Split APK apps may need additional files to install.", style = MaterialTheme.typography.bodySmall)
+                        Button(onClick = {
+                            appsLoading = true
+                            scope.launch {
+                                installedApps = withContext(Dispatchers.IO) {
+                                    context.packageManager.getInstalledApplications(android.content.pm.PackageManager.GET_META_DATA)
+                                        .mapNotNull { info ->
+                                            try {
+                                                val pkg = context.packageManager.getPackageInfo(info.packageName, 0)
+                                                val source = info.sourceDir ?: return@mapNotNull null
+                                                InstalledAppItem(
+                                                    context.packageManager.getApplicationLabel(info).toString(),
+                                                    info.packageName,
+                                                    pkg.versionName ?: "Unknown",
+                                                    source,
+                                                    File(source).length(),
+                                                    !info.splitSourceDirs.isNullOrEmpty(),
+                                                    (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+                                                )
+                                            } catch (_: Exception) { null }
+                                        }.sortedBy { it.label.lowercase() }
+                                }
+                                appsLoading = false
+                            }
+                        }, enabled = !appsLoading) { Text(if (appsLoading) "SCANNING…" else "SCAN APPS") }
+                        Text("\${installedApps.size} apps found", color = Accent, style = MaterialTheme.typography.labelSmall)
+                        installedApps.forEach { app ->
+                            Row(Modifier.fillMaxWidth().clickable(enabled = ip.isNotBlank() && !busy) {
+                                scope.launch {
+                                    busy = true
+                                    status = "Preparing \${app.label} APK…"
+                                    val result = withContext(Dispatchers.IO) {
+                                        try {
+                                            val dir = File(context.cacheDir, "app_exports")
+                                            if (!dir.exists()) dir.mkdirs()
+                                            val safe = app.packageName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                            val out = File(dir, "\$safe.apk")
+                                            File(app.apkPath).inputStream().use { input -> out.outputStream().use { output -> input.copyTo(output) } }
+                                            val uri = FileProvider.getUriForFile(context, "\${context.packageName}.fileprovider", out)
+                                            val sent = sendFile(context, ip.trim(), uri, connectionMode) { done, total ->
+                                                sendProgress = if (total > 0) done.toFloat() / total else 0f
+                                                sendProgressText = "Sending \${app.label}: \${formatBytes(done)} / \${formatBytes(total)}"
+                                            }
+                                            if (app.hasSplits) "\$sent Split APK detected: this base APK may not install by itself." else sent
+                                        } catch (e: Exception) { "APK extraction failed: \${e.message ?: "unknown error"}" }
+                                    }
+                                    status = result
+                                    sendProgressText = result
+                                    busy = false
+                                }
+                            }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(Modifier.size(40.dp), color = Accent.copy(alpha = 0.16f), shape = MaterialTheme.shapes.medium) {
+                                    Box(contentAlignment = Alignment.Center) { Text(app.label.take(1).uppercase(), color = Accent, fontWeight = FontWeight.Bold) }
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(app.label, fontWeight = FontWeight.SemiBold)
+                                    Text("\${app.version} • \${formatBytes(app.apkSize)} • \${if (app.isSystem) "System" else "User"}", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                    Text(if (app.hasSplits) "Split APK • base only" else app.packageName, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                }
+                                Text("SEND", color = Accent, style = MaterialTheme.typography.labelSmall)
+                            }
+                            HorizontalDivider(color = Accent.copy(alpha = 0.12f))
+                        }
+                    }
+                }
             }
             if (page == "history") {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
