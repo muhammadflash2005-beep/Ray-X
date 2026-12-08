@@ -670,6 +670,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                         mediaRow.forEach { item ->
                                             MediaGridTile(
+                                                modifier = Modifier.weight(1f),
                                                 item = item,
                                                 isVideo = mediaCategory == "Videos",
                                                 onClick = {
@@ -900,7 +901,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
 }
 
 @Composable
-private fun MediaGridTile(item: MediaItemInfo, isVideo: Boolean, onClick: () -> Unit) {
+private fun MediaGridTile(modifier: Modifier = Modifier, item: MediaItemInfo, isVideo: Boolean, onClick: () -> Unit) {
     val context = LocalContext.current
     var thumbnail by remember(item.uri) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(item.uri) {
@@ -913,7 +914,7 @@ private fun MediaGridTile(item: MediaItemInfo, isVideo: Boolean, onClick: () -> 
         }
     }
     Column(
-        Modifier.weight(1f).clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)
+        modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)
             .background(LocalRayXPalette.current.panel).padding(5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
