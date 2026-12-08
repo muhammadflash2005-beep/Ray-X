@@ -79,7 +79,7 @@ private fun RayXScreen() {
         updateBusy = false
     }
     Surface(Modifier.fillMaxSize(), color = Ink) {
-        Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Router, null, tint = Accent, modifier = Modifier.size(34.dp))
                 Spacer(Modifier.width(10.dp))
@@ -134,7 +134,7 @@ private fun RayXScreen() {
                     Text(status)
                 }
             }
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(4.dp))
             Text("RECEIVING IS ON  •  TCP PORT ${ReceiveService.PORT}", color = Accent, style = MaterialTheme.typography.labelSmall)
             Text("Received files are stored in Ray-X's app folder: Android/data/com.rayx/files/Received", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
         }
