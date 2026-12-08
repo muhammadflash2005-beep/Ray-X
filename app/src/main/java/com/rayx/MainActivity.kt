@@ -133,12 +133,25 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     var mediaItems by remember { mutableStateOf(emptyList<MediaItemInfo>()) }
     var mediaAccessGranted by remember { mutableStateOf(false) }
     var mediaStatus by remember { mutableStateOf("Grant media access to scan your library.") }
+    val folderPrefs = remember { context.getSharedPreferences("rayx_shared_folders", android.content.Context.MODE_PRIVATE) }
+    var folderCategory by remember { mutableStateOf("Downloads") }
+    var selectedFolderUri by remember { mutableStateOf<Uri?>(null) }
+    var folderItems by remember { mutableStateOf(emptyList<MediaItemInfo>()) }
+    var folderStatus by remember { mutableStateOf("Choose a shared folder to scan.") }
     var updateStatus by remember { mutableStateOf("Checking for updates keeps Ray-X current.") }
     var latestUpdate by remember { mutableStateOf<RayXUpdate?>(null) }
     val scope = rememberCoroutineScope()
     var page by remember { mutableStateOf("home") }
     LaunchedEffect(Unit) { sentHistory = readSentHistory(context) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            folderPrefs.edit().putString("folder_" + folderCategory, uri.toString()).apply()
+            selectedFolderUri = uri
+            folderStatus = folderCategory + " folder selected. Scanning…"
+        }
+    }
     val mediaPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         mediaAccessGranted = hasMediaPermission(context, mediaCategory)
         mediaStatus = if (mediaAccessGranted) "Media access granted. Scanning your library…" else "Media permission was not granted."
@@ -169,6 +182,23 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         latestUpdate = result.first
         updateStatus = result.second
         updateBusy = false
+    }
+    LaunchedEffect(page, folderCategory) {
+        if (page == "folders") selectedFolderUri = folderPrefs.getString("folder_" + folderCategory, null)?.let { Uri.parse(it) }
+    }
+    LaunchedEffect(page, folderCategory, selectedFolderUri) {
+        if (page == "folders" && selectedFolderUri != null) {
+            while (true) {
+                try {
+                    folderItems = withContext(Dispatchers.IO) { querySharedFolder(context, selectedFolderUri!!) }
+                    folderStatus = folderItems.size.toString() + " items found. This folder refreshes automatically while open."
+                } catch (_: Exception) {
+                    folderStatus = "Could not read this folder. Re-select it and grant access."
+                    folderItems = emptyList()
+                }
+                delay(5000)
+            }
+        }
     }
     LaunchedEffect(page, mediaCategory) {
         if (page == "media") mediaAccessGranted = hasMediaPermission(context, mediaCategory)
@@ -225,6 +255,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         ModalDrawerSheet {
             Text("RAY-X", modifier = Modifier.padding(20.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = Accent)
             NavigationDrawerItem(label = { Text("Home") }, selected = page == "home", onClick = { page = "home"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.Router, null) })
+            NavigationDrawerItem(label = { Text("Folders") }, selected = page == "folders", onClick = { page = "folders"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.FolderOpen, null) })
             NavigationDrawerItem(label = { Text("Media") }, selected = page == "media", onClick = { page = "media"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.FolderOpen, null) })
             NavigationDrawerItem(label = { Text("Apps") }, selected = page == "apps", onClick = { page = "apps"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.FolderOpen, null) })
             NavigationDrawerItem(label = { Text("Transfer History") }, selected = page == "history", onClick = { page = "history"; scope.launch { drawerState.close() } }, icon = { Icon(Icons.Rounded.FolderOpen, null) })
