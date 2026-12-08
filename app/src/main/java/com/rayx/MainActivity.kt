@@ -123,12 +123,14 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     var receiveProgress by remember { mutableFloatStateOf(0f) }
     var receiveProgressText by remember { mutableStateOf("") }
     var receivedFiles by remember { mutableStateOf(listOf<File>()) }
+    var sentHistory by remember { mutableStateOf(emptyList<String>()) }
     var installedApps by remember { mutableStateOf(emptyList<InstalledAppItem>()) }
     var appsLoading by remember { mutableStateOf(false) }
     var updateStatus by remember { mutableStateOf("Checking for updates keeps Ray-X current.") }
     var latestUpdate by remember { mutableStateOf<RayXUpdate?>(null) }
     val scope = rememberCoroutineScope()
     var page by remember { mutableStateOf("home") }
+    LaunchedEffect(Unit) { sentHistory = readSentHistory(context) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
@@ -141,6 +143,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                 sendProgressText = "Sending ${formatBytes(sent)} of ${formatBytes(total)}"
             } }
             status = result
+            sentHistory = recordSentHistory(context, "Sent: " + getUriDisplayName(context, uri) + " • " + result)
             sendProgressText = if (result.startsWith("Sent ")) "Transfer complete" else result
             busy = false
         }
@@ -397,6 +400,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                         } catch (e: Exception) { "APK extraction failed: \${e.message ?: "unknown error"}" }
                                     }
                                     status = result
+                                    sentHistory = recordSentHistory(context, "Sent app: " + app.label + ".apk • " + result)
                                     sendProgressText = result
                                     busy = false
                                 }
@@ -418,7 +422,11 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             if (page == "history") {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("RECEIVED FILES (${receivedFiles.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
+                    Text("SENT FILES (\${sentHistory.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
+                    if (sentHistory.isEmpty()) Text("Files you send will appear here.", color = Color.LightGray)
+                    sentHistory.forEach { entry -> Text(entry, style = MaterialTheme.typography.bodySmall) }
+                    HorizontalDivider(color = Accent.copy(alpha = 0.2f))
+                    Text("RECEIVED FILES (\${receivedFiles.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
                     if (receivedFiles.isEmpty()) Text("Your received files will appear here.", color = Color.LightGray)
                     receivedFiles.forEach { file ->
                         Row(Modifier.fillMaxWidth().clickable {
@@ -557,6 +565,24 @@ private fun RadarDisplay(devices: List<DiscoveredDevice>, scanStatus: String) {
         }
         Text(scanStatus, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
     }
+}
+
+private fun getUriDisplayName(context: android.content.Context, uri: Uri): String {
+    return context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+        if (it.moveToFirst()) it.getString(0) else null
+    } ?: "shared_file"
+}
+
+private fun readSentHistory(context: android.content.Context): List<String> {
+    return context.getSharedPreferences("rayx_transfer_history", android.content.Context.MODE_PRIVATE)
+        .getString("sent", "")?.lines()?.filter { it.isNotBlank() } ?: emptyList()
+}
+
+private fun recordSentHistory(context: android.content.Context, entry: String): List<String> {
+    val prefs = context.getSharedPreferences("rayx_transfer_history", android.content.Context.MODE_PRIVATE)
+    val updated = (listOf(entry) + readSentHistory(context)).take(100)
+    prefs.edit().putString("sent", updated.joinToString("\n")).apply()
+    return updated
 }
 
 private fun checkForRayXUpdate(): Pair<RayXUpdate?, String> {
