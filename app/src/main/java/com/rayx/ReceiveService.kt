@@ -11,19 +11,28 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 class ReceiveService : Service() {
     private var server: ServerSocket? = null
     private val running = AtomicBoolean(false)
+    private data class PendingApproval(val latch: CountDownLatch = CountDownLatch(1), @Volatile var allowed: Boolean? = null)
+    private val pendingApprovals = ConcurrentHashMap<String, PendingApproval>()
 
     override fun onCreate() {
         super.onCreate()
-        startForeground(41, notification("Listening for Ray-X transfers"))
+        startForeground(41, notification("Listening for Ray-X connections and transfers"))
         publishState(0f, "Waiting for incoming files")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_ALLOW -> { answerRequest(intent.getStringExtra(EXTRA_REQUEST_ID), true); return START_NOT_STICKY }
+            ACTION_DECLINE -> { answerRequest(intent.getStringExtra(EXTRA_REQUEST_ID), false); return START_NOT_STICKY }
+        }
         if (running.compareAndSet(false, true)) Thread { listen() }.start()
         return START_STICKY
     }
@@ -44,122 +53,131 @@ class ReceiveService : Service() {
         socket.use { s ->
             val response = DataOutputStream(s.getOutputStream())
             try {
-                s.soTimeout = 30_000
+                s.soTimeout = 70_000
                 val input = DataInputStream(s.getInputStream())
                 val token = input.readUTF()
                 if (token == "RAYX_DISCOVER_V1") {
                     val deviceName = (Build.MODEL ?: "Android device").replace("|", " ").take(40)
-                    response.writeUTF("RAYX_HERE|$deviceName|${BuildConfig.VERSION_NAME}")
-                    response.flush()
-                    return
+                    response.writeUTF("RAYX_HERE|" + deviceName + "|" + BuildConfig.VERSION_NAME)
+                    response.flush(); return
+                }
+                if (token == "RAYX_REQUEST_V2") {
+                    val senderName = input.readUTF().replace("|", " ").take(40).ifBlank { "Ray-X device" }
+                    val senderIp = s.inetAddress.hostAddress ?: "Unknown"
+                    val requestId = java.util.UUID.randomUUID().toString()
+                    val pending = PendingApproval()
+                    pendingApprovals[requestId] = pending
+                    showConnectionRequest(requestId, senderName, senderIp)
+                    val decided = pending.latch.await(60, TimeUnit.SECONDS)
+                    pendingApprovals.remove(requestId)
+                    cancelRequestNotification(requestId)
+                    if (!decided || pending.allowed != true) {
+                        response.writeUTF(if (decided) "RAYX_DECLINED" else "RAYX_TIMEOUT")
+                        response.flush(); return
+                    }
+                    val receiverIp = s.localAddress.hostAddress ?: ""
+                    val receiverName = (Build.MODEL ?: "Android device").replace("|", " ").take(40)
+                    getSharedPreferences(PEER_PREFS, MODE_PRIVATE).edit().putString("ip", senderIp).putString("name", senderName).apply()
+                    response.writeUTF("RAYX_ACCEPT|" + receiverName + "|" + receiverIp + "|" + BuildConfig.VERSION_NAME)
+                    response.flush(); return
                 }
                 if (token == "RAYX_CONNECT_V1") {
-                    response.writeUTF("RAYX_CONNECTED|" + BuildConfig.VERSION_NAME)
-                    response.flush()
-                    return
+                    response.writeUTF("Unsupported transfer version. Reconnect using the latest Ray-X.")
+                    response.flush(); return
                 }
                 if (token != "RAYX2") {
                     response.writeUTF("Unsupported transfer version. Update both Ray-X apps.")
-                    response.flush()
-                    return
+                    response.flush(); return
                 }
                 val name = input.readUTF().replace(Regex("[^A-Za-z0-9._ -]"), "_").take(120).ifBlank { "received_file" }
                 val size = input.readLong()
-                if (size < 0 || size > MAX_FILE_BYTES) {
-                    response.writeUTF("File size is invalid or exceeds the 10 GB limit.")
-                    response.flush()
-                    return
-                }
+                if (size < 0 || size > MAX_FILE_BYTES) { response.writeUTF("File size is invalid or exceeds the 10 GB limit."); response.flush(); return }
                 val dir = getExternalFilesDir("Received") ?: File(filesDir, "Received")
                 if (!dir.exists() && !dir.mkdirs()) throw java.io.IOException("Cannot create Received folder")
                 var outputFile = uniqueFile(dir, name)
                 val tempFile = File(dir, outputFile.name + ".part")
-                publishState(0f, "Receiving $name • 0%")
-                updateNotification("Receiving $name", 0, size)
+                publishState(0f, "Receiving " + name + " • 0%")
+                updateNotification("Receiving " + name, 0, size)
                 FileOutputStream(tempFile).use { out ->
-                    val buffer = ByteArray(64 * 1024)
-                    var remaining = size
-                    var received = 0L
+                    val buffer = ByteArray(64 * 1024); var remaining = size; var received = 0L
                     while (remaining > 0) {
                         val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
                         if (count < 0) throw java.io.EOFException("Sender disconnected before completion")
-                        out.write(buffer, 0, count)
-                        remaining -= count
-                        received += count
+                        out.write(buffer, 0, count); remaining -= count; received += count
                         val progress = if (size == 0L) 1f else received.toFloat() / size.toFloat()
                         val percent = (progress * 100).toInt()
-                        publishState(progress, "Receiving $name • $percent%")
-                        updateNotification("Receiving $name • $percent%", received, size)
+                        publishState(progress, "Receiving " + name + " • " + percent + "%")
+                        updateNotification("Receiving " + name + " • " + percent + "%", received, size)
                     }
                     out.fd.sync()
                 }
-                if (!tempFile.renameTo(outputFile)) {
-                    outputFile = uniqueFile(dir, name)
-                    if (!tempFile.renameTo(outputFile)) throw java.io.IOException("Could not finalize received file")
-                }
-                response.writeUTF("OK")
-                response.flush()
-                publishState(1f, "Received and saved: ${outputFile.name}")
-                updateNotification("Received: ${outputFile.name}", size, size)
+                if (!tempFile.renameTo(outputFile)) { outputFile = uniqueFile(dir, name); if (!tempFile.renameTo(outputFile)) throw java.io.IOException("Could not finalize received file") }
+                response.writeUTF("OK"); response.flush()
+                publishState(1f, "Received and saved: " + outputFile.name)
+                updateNotification("Received: " + outputFile.name, size, size)
             } catch (e: Exception) {
-                try { response.writeUTF("ERROR: ${e.message ?: "file could not be saved"}"); response.flush() } catch (_: Exception) {}
-                publishState(0f, "Receive failed: ${e.message ?: "unknown error"}")
-                updateNotification("A transfer failed")
+                try { response.writeUTF("ERROR: " + (e.message ?: "file could not be saved")); response.flush() } catch (_: Exception) {}
+                publishState(0f, "Receive failed: " + (e.message ?: "unknown error")); updateNotification("A transfer failed")
             }
         }
     }
 
+    private fun showConnectionRequest(id: String, sender: String, senderIp: String) {
+        val channel = "rayx_connection_requests"
+        if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(channel, "Connection requests", NotificationManager.IMPORTANCE_HIGH).apply { description = "Approve or decline incoming Ray-X device connections" }
+        )
+        val allowIntent = Intent(this, ReceiveService::class.java).setAction(ACTION_ALLOW).putExtra(EXTRA_REQUEST_ID, id)
+        val declineIntent = Intent(this, ReceiveService::class.java).setAction(ACTION_DECLINE).putExtra(EXTRA_REQUEST_ID, id)
+        val allow = PendingIntent.getService(this, id.hashCode(), allowIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val decline = PendingIntent.getService(this, id.hashCode() xor 0x55AA, declineIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val note = NotificationCompat.Builder(this, channel).setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setContentTitle("Ray-X connection request").setContentText(sender + " (" + senderIp + ") wants to connect")
+            .setStyle(NotificationCompat.BigTextStyle().bigText(sender + " at " + senderIp + " wants a two-way Ray-X connection. Allow?"))
+            .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_CALL).setAutoCancel(true)
+            .addAction(android.R.drawable.checkbox_on_background, "Allow", allow)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Decline", decline).build()
+        getSystemService(NotificationManager::class.java).notify(requestNotificationId(id), note)
+    }
+
+    private fun answerRequest(id: String?, allowed: Boolean) {
+        if (id == null) return
+        pendingApprovals[id]?.let { it.allowed = allowed; it.latch.countDown() }
+        cancelRequestNotification(id)
+    }
+    private fun requestNotificationId(id: String) = id.hashCode()
+    private fun cancelRequestNotification(id: String) { getSystemService(NotificationManager::class.java).cancel(requestNotificationId(id)) }
+
     private fun uniqueFile(dir: File, originalName: String): File {
-        var candidate = File(dir, originalName)
-        var suffix = 1
+        var candidate = File(dir, originalName); var suffix = 1
         while (candidate.exists() || File(dir, candidate.name + ".part").exists()) {
-            val dot = originalName.lastIndexOf('.')
-            val base = if (dot > 0) originalName.substring(0, dot) else originalName
+            val dot = originalName.lastIndexOf("."); val base = if (dot > 0) originalName.substring(0, dot) else originalName
             val ext = if (dot > 0) originalName.substring(dot) else ""
-            candidate = File(dir, "$base ($suffix)$ext")
-            suffix++
+            candidate = File(dir, base + " (" + suffix + ")" + ext); suffix++
         }
         return candidate
     }
-
-    private fun publishState(progress: Float, message: String) {
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-            .putFloat("progress", progress)
-            .putString("message", message)
-            .apply()
-    }
-
-    private fun notification(message: String, progress: Int = 0, total: Long = 0): android.app.Notification {
+    private fun publishState(progress: Float, message: String) { getSharedPreferences(PREFS, MODE_PRIVATE).edit().putFloat("progress", progress).putString("message", message).apply() }
+    private fun notification(message: String, progress: Int = 0, total: Long = 0): Notification {
         val channel = "rayx_transfer"
-        if (Build.VERSION.SDK_INT >= 26) {
-            val manager = getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(NotificationChannel(channel, "Ray-X transfers", NotificationManager.IMPORTANCE_LOW))
-        }
-        val builder = NotificationCompat.Builder(this, channel)
-            .setSmallIcon(android.R.drawable.stat_sys_upload_done)
-            .setContentTitle("Ray-X")
-            .setContentText(message)
-            .setOngoing(true)
+        if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(channel, "Ray-X transfers", NotificationManager.IMPORTANCE_LOW))
+        val builder = NotificationCompat.Builder(this, channel).setSmallIcon(android.R.drawable.stat_sys_upload_done).setContentTitle("Ray-X").setContentText(message).setOngoing(true)
         if (total > 0) builder.setProgress(100, progress, false)
         return builder.build()
     }
-
     private fun updateNotification(message: String, current: Long = 0, total: Long = 0) {
         val percent = if (total > 0) ((current * 100) / total).toInt() else 0
         getSystemService(NotificationManager::class.java).notify(41, notification(message, percent, total))
     }
-
-    override fun onDestroy() {
-        running.set(false)
-        try { server?.close() } catch (_: Exception) {}
-        super.onDestroy()
-    }
-
+    override fun onDestroy() { running.set(false); try { server?.close() } catch (_: Exception) {}; super.onDestroy() }
     override fun onBind(intent: Intent?): IBinder? = null
-
     companion object {
         const val PORT = 47821
         const val MAX_FILE_BYTES = 10L * 1024 * 1024 * 1024
         const val PREFS = "rayx_receive_state"
+        const val PEER_PREFS = "rayx_peer"
+        const val ACTION_ALLOW = "com.rayx.action.ALLOW_CONNECTION"
+        const val ACTION_DECLINE = "com.rayx.action.DECLINE_CONNECTION"
+        const val EXTRA_REQUEST_ID = "request_id"
     }
 }
