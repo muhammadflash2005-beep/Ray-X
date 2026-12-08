@@ -26,6 +26,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -145,6 +147,9 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     var installedApps by remember { mutableStateOf(emptyList<InstalledAppItem>()) }
     var appsLoading by remember { mutableStateOf(false) }
     var selectedAppInfo by remember { mutableStateOf<InstalledAppItem?>(null) }
+    var showUninstallConfirm by remember { mutableStateOf(false) }
+    var pendingUninstallPackages by remember { mutableStateOf(emptyList<String>()) }
+    var uninstallIndex by remember { mutableIntStateOf(0) }
     var selectedImagePreview by remember { mutableStateOf<MediaItemInfo?>(null) }
     var activePlayerItem by remember { mutableStateOf<MediaItemInfo?>(null) }
     var selectionMode by remember { mutableStateOf(false) }
@@ -183,6 +188,24 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         if (next.containsKey(item.key)) next.remove(item.key) else next[item.key] = item
         selectedTransferItems = next
         selectionMode = true
+    }
+    val uninstallLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val nextIndex = uninstallIndex + 1
+        if (nextIndex < pendingUninstallPackages.size) uninstallIndex = nextIndex
+        else {
+            pendingUninstallPackages = emptyList()
+            uninstallIndex = 0
+            selectedTransferItems = emptyMap()
+            selectionMode = false
+            scope.launch { delay(700); installedApps = withContext(Dispatchers.IO) { loadInstalledAppsCached(context, true) } }
+        }
+    }
+    LaunchedEffect(pendingUninstallPackages, uninstallIndex) {
+        val packageName = pendingUninstallPackages.getOrNull(uninstallIndex)
+        if (packageName != null) {
+            try { uninstallLauncher.launch(Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName"))) }
+            catch (_: Exception) { status = "Could not open Android uninstall confirmation for $packageName" }
+        }
     }
     fun sendSingleApp(app: InstalledAppItem) {
         if (ip.isBlank()) { status = "Connect to a recipient before sending."; page = "home"; return }
@@ -416,14 +439,6 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         }
         Surface(Modifier.weight(1f).fillMaxHeight(), color = Ink) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 14.dp, top = 18.dp, end = 14.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            if (page != "apps") Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Router, null, tint = Accent, modifier = Modifier.size(34.dp))
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text("RAY-X", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-                    Text("DIRECT FILE TRANSFER", color = Accent, style = MaterialTheme.typography.labelSmall)
-                }
-            }
             if (page == "settings") {
             var red by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 16) and 0xFF).toFloat()) }
             var green by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 8) and 0xFF).toFloat()) }
@@ -599,28 +614,35 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                         }, enabled = !appsLoading) { Text(if (appsLoading) "SCANNING…" else "SCAN APPS") }
                         Text("${installedApps.size} apps found", color = Accent, style = MaterialTheme.typography.labelSmall)
                         if (appsLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Accent)
-                        Text("INSTALLED APPS", color = Accent, style = MaterialTheme.typography.labelLarge)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("INSTALLED APPS", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        Text("Tap to select • Long press for info", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                    }
                         val userApps = installedApps.filter { !it.isSystem }
                         userApps.chunked(3).forEach { appRow ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 appRow.forEach { app ->
                                     val key = "app:${app.packageName}"
                                     val chosen = selectedTransferItems.containsKey(key)
-                                    Column(Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
-                                        .background(if (chosen) Accent.copy(alpha = 0.18f) else Color.Transparent)
-                                        .clickable(enabled = !busy) {
-                                            if (selectionMode) {
-                                                val apk = File(app.apkPath)
-                                                if (apk.exists()) toggleSelection(SelectedTransferItem(key, "${app.label}.apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits))
-                                                else status = "Cached APK missing. Scan apps again."
-                                            } else sendSingleApp(app)
-                                        }.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(52.dp))
-                                        Spacer(Modifier.height(5.dp))
-                                        Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
-                                        Text(formatBytes(app.apkSize), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
-                                        if (chosen) Text("✓ SELECTED", color = Accent, style = MaterialTheme.typography.labelSmall)
-                                        TextButton(onClick = { selectedAppInfo = app }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text("INFO", style = MaterialTheme.typography.labelSmall) }
+                                    Box(Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
+                                        .background(if (chosen) Accent.copy(alpha = 0.16f) else Panel)
+                                        .combinedClickable(enabled = !busy, onClick = {
+                                            val apk = File(app.apkPath)
+                                            if (apk.exists()) toggleSelection(SelectedTransferItem(key, "${app.label}.apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits))
+                                            else status = "Cached APK missing. Scan apps again."
+                                        }, onLongClick = { selectedAppInfo = app })
+                                        .padding(vertical = 10.dp), contentAlignment = Alignment.TopEnd) {
+                                        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Surface(shape = MaterialTheme.shapes.large, color = Color.Black.copy(alpha = 0.16f), shadowElevation = 9.dp, modifier = Modifier.graphicsLayer(rotationX = 7f, rotationY = -7f, cameraDistance = 18f)) {
+                                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(52.dp).padding(5.dp))
+                                            }
+                                            Spacer(Modifier.height(8.dp))
+                                            Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                                            Text(formatBytes(app.apkSize), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        if (chosen) Surface(color = Accent, shape = androidx.compose.foundation.shape.CircleShape, shadowElevation = 6.dp, modifier = Modifier.padding(5.dp).size(23.dp)) {
+                                            Box(contentAlignment = Alignment.Center) { Text("✓", color = Color.Black, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium) }
+                                        }
                                     }
                                 }
                                 repeat(3 - appRow.size) { Spacer(Modifier.weight(1f)) }
@@ -633,21 +655,25 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                 appRow.forEach { app ->
                                     val key = "app:${app.packageName}"
                                     val chosen = selectedTransferItems.containsKey(key)
-                                    Column(Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
-                                        .background(if (chosen) Accent.copy(alpha = 0.18f) else Color.Transparent)
-                                        .clickable(enabled = !busy) {
-                                            if (selectionMode) {
-                                                val apk = File(app.apkPath)
-                                                if (apk.exists()) toggleSelection(SelectedTransferItem(key, "${app.label}.apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits))
-                                                else status = "Cached APK missing. Scan apps again."
-                                            } else sendSingleApp(app)
-                                        }.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(52.dp))
-                                        Spacer(Modifier.height(5.dp))
-                                        Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
-                                        Text(formatBytes(app.apkSize), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
-                                        if (chosen) Text("✓ SELECTED", color = Accent, style = MaterialTheme.typography.labelSmall)
-                                        TextButton(onClick = { selectedAppInfo = app }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text("INFO", style = MaterialTheme.typography.labelSmall) }
+                                    Box(Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
+                                        .background(if (chosen) Accent.copy(alpha = 0.16f) else Panel)
+                                        .combinedClickable(enabled = !busy, onClick = {
+                                            val apk = File(app.apkPath)
+                                            if (apk.exists()) toggleSelection(SelectedTransferItem(key, "${app.label}.apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits))
+                                            else status = "Cached APK missing. Scan apps again."
+                                        }, onLongClick = { selectedAppInfo = app })
+                                        .padding(vertical = 10.dp), contentAlignment = Alignment.TopEnd) {
+                                        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Surface(shape = MaterialTheme.shapes.large, color = Color.Black.copy(alpha = 0.16f), shadowElevation = 9.dp, modifier = Modifier.graphicsLayer(rotationX = 7f, rotationY = -7f, cameraDistance = 18f)) {
+                                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(52.dp).padding(5.dp))
+                                            }
+                                            Spacer(Modifier.height(8.dp))
+                                            Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                                            Text(formatBytes(app.apkSize), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        if (chosen) Surface(color = Accent, shape = androidx.compose.foundation.shape.CircleShape, shadowElevation = 6.dp, modifier = Modifier.padding(5.dp).size(23.dp)) {
+                                            Box(contentAlignment = Alignment.Center) { Text("✓", color = Color.Black, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium) }
+                                        }
                                     }
                                 }
                                 repeat(3 - appRow.size) { Spacer(Modifier.weight(1f)) }
@@ -655,7 +681,19 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                         }
                     }
                 }
-                selectedAppInfo?.let { app ->
+                if (showUninstallConfirm) {
+            val chosenApps = selectedTransferItems.values.filter { it.key.startsWith("app:") }
+            val removable = chosenApps.map { it.key.removePrefix("app:") }.filter { pkg -> installedApps.any { it.packageName == pkg && !it.isSystem } }
+            AlertDialog(onDismissRequest = { showUninstallConfirm = false }, title = { Text("Uninstall selected apps?") },
+                text = { Text("Android will ask you to confirm each of the ${removable.size} app uninstalls. System apps cannot be uninstalled here.") },
+                confirmButton = { TextButton(onClick = {
+                    showUninstallConfirm = false
+                    pendingUninstallPackages = removable
+                    uninstallIndex = 0
+                }) { Text("CONTINUE") } },
+                dismissButton = { TextButton(onClick = { showUninstallConfirm = false }) { Text("CANCEL") } })
+        }
+        selectedAppInfo?.let { app ->
                     AlertDialog(onDismissRequest = { selectedAppInfo = null }, title = { Text(app.label) },
                         text = { Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("Package: ${app.packageName}"); Text("Version: ${app.version} (${app.versionCode})")
@@ -997,12 +1035,14 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         }
         Box(Modifier.fillMaxSize()) {
             if (selectedTransferItems.isNotEmpty()) {
-                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 62.dp).fillMaxWidth(0.94f)) {
+                val selectedAppCount = selectedTransferItems.keys.count { it.startsWith("app:") }
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 116.dp).fillMaxWidth(0.94f)) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text("${selectedTransferItems.size} ITEMS SELECTED", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                             Text("Tap selected items again to remove them", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                         }
+                        if (selectedAppCount > 0) TextButton(onClick = { showUninstallConfirm = true }, enabled = !busy) { Text("DELETE", color = Color(0xFFFF7777)) }
                         TextButton(onClick = { selectedTransferItems = emptyMap(); selectionMode = false }, enabled = !busy) { Text("CLEAR") }
                         Button(onClick = {
                             val queue = selectedTransferItems.values.toList()
@@ -1040,7 +1080,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             }
             if (transferActionsVisible) {
                 Row(
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 70.dp)
                         .padding(horizontal = 12.dp).clip(MaterialTheme.shapes.extraLarge)
                         .background(Panel).padding(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1070,7 +1110,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             }
             FilledIconButton(
                 onClick = { transferActionsVisible = !transferActionsVisible },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp).size(48.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(48.dp),
                 colors = IconButtonDefaults.filledIconButtonColors(containerColor = Accent, contentColor = Color.Black)
             ) { Icon(Icons.Rounded.SwapVert, contentDescription = "Show transfer actions") }
         }
