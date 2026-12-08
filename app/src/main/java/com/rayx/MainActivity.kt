@@ -19,6 +19,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
@@ -78,6 +83,7 @@ private fun buildRayXPalette(rgb: Int): RayXPalette {
 
 private data class RayXUpdate(val version: String, val apkUrl: String)
 private data class MediaItemInfo(val name: String, val uri: Uri, val size: Long, val mime: String, val modified: Long, val durationMs: Long = 0L)
+private data class SelectedTransferItem(val key: String, val name: String, val uri: Uri, val hasSplits: Boolean = false)
 private data class InstalledAppItem(val label: String, val packageName: String, val version: String, val versionCode: Long, val apkPath: String, val apkSize: Long, val hasSplits: Boolean, val isSystem: Boolean, val permissions: List<String>, val icon: android.graphics.Bitmap)
 
 class MainActivity : ComponentActivity() {
@@ -138,6 +144,15 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     var appsLoading by remember { mutableStateOf(false) }
     var selectedAppInfo by remember { mutableStateOf<InstalledAppItem?>(null) }
     var selectedImagePreview by remember { mutableStateOf<MediaItemInfo?>(null) }
+    var activePlayerItem by remember { mutableStateOf<MediaItemInfo?>(null) }
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedTransferItems by remember { mutableStateOf<Map<String, SelectedTransferItem>>(emptyMap()) }
+    var playbackPosition by remember { mutableLongStateOf(0L) }
+    var playbackDuration by remember { mutableLongStateOf(0L) }
+    var playbackPlaying by remember { mutableStateOf(false) }
+    var playbackHolding by remember { mutableStateOf(false) }
+    val mediaPlayer = remember(context) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build() }
+    DisposableEffect(mediaPlayer) { onDispose { mediaPlayer.release() } }
     var mediaCategory by remember { mutableStateOf("Images") }
     var mediaItems by remember { mutableStateOf(emptyList<MediaItemInfo>()) }
     var mediaAccessGranted by remember { mutableStateOf(false) }
@@ -152,12 +167,66 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     val scope = rememberCoroutineScope()
     var page by remember { mutableStateOf("apps") }
     var transferActionsVisible by remember { mutableStateOf(true) }
+    fun toggleSelection(item: SelectedTransferItem) {
+        val next = selectedTransferItems.toMutableMap()
+        if (next.containsKey(item.key)) next.remove(item.key) else next[item.key] = item
+        selectedTransferItems = next
+        selectionMode = true
+    }
+    fun sendSingleApp(app: InstalledAppItem) {
+        if (ip.isBlank()) { status = "Connect to a recipient before sending."; page = "home"; return }
+        if (busy) return
+        scope.launch {
+            busy = true
+            status = "Preparing §{app.label} APK…"
+            val result = withContext(Dispatchers.IO) {
+                try {
+                    val apk = File(app.apkPath)
+                    if (!apk.exists()) "Cached APK missing. Scan apps again."
+                    else sendFile(context, ip.trim(), FileProvider.getUriForFile(context, "§{context.packageName}.fileprovider", apk), connectionMode) { done, total ->
+                        scope.launch {
+                            sendProgress = if (total > 0) done.toFloat() / total else 0f
+                            sendProgressText = "Sending §{app.label}: §{formatBytes(done)} / §{formatBytes(total)}"
+                        }
+                    }
+                } catch (e: Exception) { "APK send failed: §{e.message ?: "unknown error"}" }
+            }
+            status = if (app.hasSplits) "§{result} Split APK detected: the base APK may not install by itself." else result
+            sentHistory = recordSentHistory(context, "Sent app: §{app.label}.apk • §{result}")
+            sendProgressText = result
+            busy = false
+        }
+    }
     LaunchedEffect(page, connectionMode) {
         transferActionsVisible = true
         delay(5000)
         transferActionsVisible = false
     }
     LaunchedEffect(Unit) { sentHistory = readSentHistory(context) }
+    LaunchedEffect(activePlayerItem?.uri) {
+        val item = activePlayerItem
+        if (item == null) {
+            mediaPlayer.pause()
+            mediaPlayer.clearMediaItems()
+            playbackPosition = 0L
+            playbackDuration = 0L
+            playbackPlaying = false
+        } else {
+            mediaPlayer.setMediaItem(androidx.media3.common.MediaItem.fromUri(item.uri))
+            mediaPlayer.prepare()
+            mediaPlayer.playWhenReady = true
+        }
+    }
+    LaunchedEffect(activePlayerItem?.uri) {
+        if (activePlayerItem != null) {
+            while (activePlayerItem != null) {
+                playbackPosition = mediaPlayer.currentPosition.coerceAtLeast(0L)
+                playbackDuration = mediaPlayer.duration.takeIf { it > 0L && it != androidx.media3.common.C.TIME_UNSET } ?: 0L
+                playbackPlaying = mediaPlayer.isPlaying
+                delay(350)
+            }
+        }
+    }
     LaunchedEffect(page) {
         if (page == "apps" && installedApps.isEmpty() && !appsLoading) {
             appsLoading = true
@@ -499,9 +568,12 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             }
             if (page == "apps") {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("APPS", color = Accent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text("Installed apps and system apps", style = MaterialTheme.typography.bodySmall)
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("APPS", color = Accent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { selectionMode = !selectionMode }) { Text(if (selectionMode) "DONE" else "SELECT") }
+                        }
+                        Text("Tap SELECT, then tap as many apps as you want. Tap again to remove one from the selection.", style = MaterialTheme.typography.bodySmall)
                         Button(onClick = {
                             appsLoading = true
                             scope.launch {
@@ -510,41 +582,28 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                             }
                         }, enabled = !appsLoading) { Text(if (appsLoading) "SCANNING…" else "SCAN APPS") }
                         Text("${installedApps.size} apps found", color = Accent, style = MaterialTheme.typography.labelSmall)
+                        if (appsLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Accent)
                         Text("INSTALLED APPS", color = Accent, style = MaterialTheme.typography.labelLarge)
                         val userApps = installedApps.filter { !it.isSystem }
                         userApps.chunked(3).forEach { appRow ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 appRow.forEach { app ->
-                                    Column(
-                                        Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
-                                            .clickable(enabled = ip.isNotBlank() && !busy) {
-                                                scope.launch {
-                                                    busy = true
-                                                    status = "Preparing ${app.label} APK…"
-                                                    val result = withContext(Dispatchers.IO) {
-                                                        try {
-                                                            val out = File(app.apkPath)
-                                                            if (!out.exists()) throw IllegalStateException("Cached base APK is missing. Scan apps again.")
-                                                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out)
-                                                            val sent = sendFile(context, ip.trim(), uri, connectionMode) { done, total ->
-                                                                sendProgress = if (total > 0) done.toFloat() / total else 0f
-                                                                sendProgressText = "Sending ${app.label}: ${formatBytes(done)} / ${formatBytes(total)}"
-                                                            }
-                                                            if (app.hasSplits) "$sent Split APK detected: this base APK may not install by itself." else sent
-                                                        } catch (e: Exception) { "APK extraction failed: " + (e.message ?: "unknown error") }
-                                                    }
-                                                    status = result
-                                                    sentHistory = recordSentHistory(context, "Sent app: " + app.label + ".apk • " + result)
-                                                    sendProgressText = result
-                                                    busy = false
-                                                }
-                                            }.padding(vertical = 10.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
+                                    val key = "app:${app.packageName}"
+                                    val chosen = selectedTransferItems.containsKey(key)
+                                    Column(Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
+                                        .background(if (chosen) Accent.copy(alpha = 0.18f) else Color.Transparent)
+                                        .clickable(enabled = !busy) {
+                                            if (selectionMode) {
+                                                val apk = File(app.apkPath)
+                                                if (apk.exists()) toggleSelection(SelectedTransferItem(key, "${app.label}.apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits))
+                                                else status = "Cached APK missing. Scan apps again."
+                                            } else sendSingleApp(app)
+                                        }.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                         Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(52.dp))
                                         Spacer(Modifier.height(5.dp))
                                         Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
                                         Text(formatBytes(app.apkSize), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                        if (chosen) Text("✓ SELECTED", color = Accent, style = MaterialTheme.typography.labelSmall)
                                         TextButton(onClick = { selectedAppInfo = app }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text("INFO", style = MaterialTheme.typography.labelSmall) }
                                     }
                                 }
@@ -556,33 +615,22 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                         systemApps.chunked(3).forEach { appRow ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 appRow.forEach { app ->
-                                    Column(
-                                        Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
-                                            .clickable(enabled = ip.isNotBlank() && !busy) {
-                                                scope.launch {
-                                                    busy = true
-                                                    status = "Preparing ${app.label} APK…"
-                                                    val result = withContext(Dispatchers.IO) {
-                                                        try {
-                                                            val out = File(app.apkPath)
-                                                            if (!out.exists()) "Cached APK missing. Scan apps again." else sendFile(context, ip.trim(), FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out), connectionMode) { done, total ->
-                                                                sendProgress = if (total > 0) done.toFloat() / total else 0f
-                                                                sendProgressText = "Sending ${app.label}: ${formatBytes(done)} / ${formatBytes(total)}"
-                                                            }
-                                                        } catch (e: Exception) { "APK send failed: " + (e.message ?: "unknown error") }
-                                                    }
-                                                    status = result
-                                                    sentHistory = recordSentHistory(context, "Sent app: ${app.label}.apk • $result")
-                                                    sendProgressText = result
-                                                    busy = false
-                                                }
-                                            }.padding(vertical = 10.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
+                                    val key = "app:${app.packageName}"
+                                    val chosen = selectedTransferItems.containsKey(key)
+                                    Column(Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
+                                        .background(if (chosen) Accent.copy(alpha = 0.18f) else Color.Transparent)
+                                        .clickable(enabled = !busy) {
+                                            if (selectionMode) {
+                                                val apk = File(app.apkPath)
+                                                if (apk.exists()) toggleSelection(SelectedTransferItem(key, "${app.label}.apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits))
+                                                else status = "Cached APK missing. Scan apps again."
+                                            } else sendSingleApp(app)
+                                        }.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                         Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(52.dp))
                                         Spacer(Modifier.height(5.dp))
                                         Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
                                         Text(formatBytes(app.apkSize), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                        if (chosen) Text("✓ SELECTED", color = Accent, style = MaterialTheme.typography.labelSmall)
                                         TextButton(onClick = { selectedAppInfo = app }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text("INFO", style = MaterialTheme.typography.labelSmall) }
                                     }
                                 }
@@ -592,30 +640,26 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                     }
                 }
                 selectedAppInfo?.let { app ->
-                    AlertDialog(
-                        onDismissRequest = { selectedAppInfo = null },
-                        title = { Text(app.label) },
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("Package: ${app.packageName}")
-                                Text("Version: ${app.version} (${app.versionCode})")
-                                Text("Base APK: ${formatBytes(app.apkSize)}")
-                                Text(if (app.isSystem) "System application" else "User-installed application")
-                                Text(if (app.hasSplits) "Split APK detected" else "Single APK")
-                                Text("Requested permissions:")
-                                Text(app.permissions.take(12).joinToString("\n").ifBlank { "No permissions listed" }, style = MaterialTheme.typography.bodySmall)
-                                if (app.permissions.size > 12) Text("and ${app.permissions.size - 12} more…", style = MaterialTheme.typography.bodySmall)
-                            }
-                        },
-                        confirmButton = { TextButton(onClick = { selectedAppInfo = null }) { Text("CLOSE") } }
-                    )
+                    AlertDialog(onDismissRequest = { selectedAppInfo = null }, title = { Text(app.label) },
+                        text = { Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("Package: ${app.packageName}"); Text("Version: ${app.version} (${app.versionCode})")
+                            Text("Base APK: ${formatBytes(app.apkSize)}")
+                            Text(if (app.isSystem) "System application" else "User-installed application")
+                            Text(if (app.hasSplits) "Split APK detected" else "Single APK")
+                            Text("Requested permissions:")
+                            Text(app.permissions.take(12).joinToString("\n").ifBlank { "No permissions listed" }, style = MaterialTheme.typography.bodySmall)
+                            if (app.permissions.size > 12) Text("and ${app.permissions.size - 12} more…", style = MaterialTheme.typography.bodySmall)
+                        } }, confirmButton = { TextButton(onClick = { selectedAppInfo = null }) { Text("CLOSE") } })
                 }
             }
             if (page == "media") {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("MEDIA LIBRARY", color = Accent, style = MaterialTheme.typography.labelLarge)
-                        Text("Ray-X refreshes the shared media library while this screen is open. Deleted media disappears after the next scan.", style = MaterialTheme.typography.bodySmall)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("MEDIA LIBRARY", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { selectionMode = !selectionMode }) { Text(if (selectionMode) "DONE" else "SELECT") }
+                        }
+                        Text("Select multiple images, videos or audio tracks. Tap a selected item again to remove it.", style = MaterialTheme.typography.bodySmall)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                             listOf("Images", "Videos", "Audio").forEach { category ->
                                 val chosen = mediaCategory == category
@@ -626,31 +670,28 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                         }
                         if (!mediaAccessGranted) {
                             Button(onClick = {
-                                val permissions = if (android.os.Build.VERSION.SDK_INT >= 34) {
-                                    arrayOf(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO, android.Manifest.permission.READ_MEDIA_AUDIO, android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
-                                } else if (android.os.Build.VERSION.SDK_INT >= 33) {
-                                    arrayOf(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO, android.Manifest.permission.READ_MEDIA_AUDIO)
-                                } else arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+                                val permissions = if (android.os.Build.VERSION.SDK_INT >= 34) arrayOf(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO, android.Manifest.permission.READ_MEDIA_AUDIO, android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+                                else if (android.os.Build.VERSION.SDK_INT >= 33) arrayOf(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO, android.Manifest.permission.READ_MEDIA_AUDIO)
+                                else arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
                                 mediaPermissionLauncher.launch(permissions)
                             }, modifier = Modifier.fillMaxWidth()) { Text("GRANT MEDIA ACCESS") }
                         }
                         Text(mediaStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                         if (mediaCategory == "Audio") {
                             mediaItems.forEach { item ->
-                                Row(Modifier.fillMaxWidth().clickable {
-                                    try {
-                                        val playIntent = Intent(Intent.ACTION_VIEW).setDataAndType(item.uri, item.mime)
-                                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                        context.startActivity(Intent.createChooser(playIntent, "Play audio"))
-                                    } catch (_: Exception) { status = "No compatible audio player is installed." }
-                                }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                val key = "media:${item.uri}"
+                                val chosen = selectedTransferItems.containsKey(key)
+                                Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                                    .background(if (chosen) Accent.copy(alpha = 0.16f) else Color.Transparent)
+                                    .clickable { if (selectionMode) toggleSelection(SelectedTransferItem(key, item.name, item.uri)) else activePlayerItem = item }
+                                    .padding(vertical = 10.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Rounded.FolderOpen, null, tint = Accent, modifier = Modifier.size(34.dp))
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(item.name, maxLines = 1)
                                         Text(formatBytes(item.size) + " • " + item.mime, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                                     }
-                                    Text("PLAY", color = Accent, style = MaterialTheme.typography.labelSmall)
+                                    Text(if (chosen) "✓" else if (selectionMode) "SELECT" else "PLAY", color = Accent, style = MaterialTheme.typography.labelSmall)
                                 }
                                 HorizontalDivider(color = Accent.copy(alpha = 0.12f))
                             }
@@ -671,24 +712,14 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                 groupItems.chunked(3).forEach { mediaRow ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                         mediaRow.forEach { item ->
-                                            MediaGridTile(
-                                                modifier = Modifier.weight(1f),
-                                                item = item,
-                                                isVideo = mediaCategory == "Videos",
+                                            val key = "media:${item.uri}"
+                                            val chosen = selectedTransferItems.containsKey(key)
+                                            MediaGridTile(modifier = Modifier.weight(1f), item = item, isVideo = mediaCategory == "Videos",
                                                 onClick = {
-                                                    if (mediaCategory == "Images") {
-                                                        selectedImagePreview = item
-                                                    } else {
-                                                        try {
-                                                            val viewIntent = Intent(Intent.ACTION_VIEW).setDataAndType(item.uri, item.mime)
-                                                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                            context.startActivity(Intent.createChooser(viewIntent, if (mediaCategory == "Videos") "Play video" else "Play audio"))
-                                                        } catch (_: Exception) {
-                                                            status = "No compatible ${mediaCategory.lowercase()} player is installed."
-                                                        }
-                                                    }
-                                                }
-                                            )
+                                                    if (selectionMode) toggleSelection(SelectedTransferItem(key, item.name, item.uri))
+                                                    else if (mediaCategory == "Images") selectedImagePreview = item
+                                                    else activePlayerItem = item
+                                                }, isSelected = chosen)
                                         }
                                         repeat(3 - mediaRow.size) { Spacer(Modifier.weight(1f)) }
                                     }
@@ -712,42 +743,96 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             }
             if (selectedImagePreview != null) {
                 val preview = selectedImagePreview!!
-                AlertDialog(
-                    onDismissRequest = { selectedImagePreview = null },
-                    title = { Text(preview.name, maxLines = 1) },
-                    text = {
-                        var bitmap by remember(preview.uri) { mutableStateOf<android.graphics.Bitmap?>(null) }
-                        LaunchedEffect(preview.uri) {
-                            bitmap = withContext(Dispatchers.IO) {
-                                try { context.contentResolver.openInputStream(preview.uri)?.use { android.graphics.BitmapFactory.decodeStream(it) } }
-                                catch (_: Exception) { null }
-                            }
-                        }
-                        if (bitmap != null) {
-                            Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = preview.name, modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-                        } else Text("Loading image…", color = Color.LightGray)
-                    },
-                    confirmButton = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = {
-                                selectedImagePreview = null
-                                if (ip.isBlank()) status = "Connect to a recipient before sending."
-                                else if (!busy) scope.launch {
-                                    busy = true
-                                    val result = withContext(Dispatchers.IO) { sendFile(context, ip.trim(), preview.uri, connectionMode) { done, total ->
-                                        sendProgress = if (total > 0) done.toFloat() / total else 0f
-                                        sendProgressText = "Sending " + formatBytes(done) + " / " + formatBytes(total)
-                                    } }
-                                    status = result
-                                    sentHistory = recordSentHistory(context, "Sent: " + preview.name + " • " + result)
-                                    sendProgressText = result
-                                    busy = false
-                                }
-                            }) { Text("SEND") }
-                            TextButton(onClick = { selectedImagePreview = null }) { Text("CLOSE") }
+                Dialog(onDismissRequest = { selectedImagePreview = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                    var bitmap by remember(preview.uri) { mutableStateOf<android.graphics.Bitmap?>(null) }
+                    LaunchedEffect(preview.uri) {
+                        bitmap = withContext(Dispatchers.IO) {
+                            try {
+                                val resolver = context.contentResolver
+                                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                resolver.openInputStream(preview.uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+                                val largest = maxOf(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
+                                val sample = Integer.highestOneBit((largest / 4096).coerceAtLeast(1))
+                                val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+                                resolver.openInputStream(preview.uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
+                            } catch (_: Exception) { null }
                         }
                     }
-                )
+                    Column(Modifier.fillMaxSize().background(Color.Black).padding(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(preview.name, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { selectedImagePreview = null }) { Text("CLOSE", color = Color.White) }
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            if (bitmap != null) Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = preview.name, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                            else CircularProgressIndicator(color = Color.White)
+                        }
+                    }
+                }
+            }
+            if (activePlayerItem != null) {
+                val playingItem = activePlayerItem!!
+                val isVideo = playingItem.mime.startsWith("video/")
+                Dialog(onDismissRequest = { activePlayerItem = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                    Column(Modifier.fillMaxSize().background(Color.Black).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(playingItem.name, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { activePlayerItem = null }) { Text("CLOSE", color = Color.White) }
+                        }
+                        if (isVideo) {
+                            Box(Modifier.weight(1f).fillMaxWidth().pointerInput(playingItem.uri) {
+                                detectTapGestures(
+                                    onDoubleTap = { point ->
+                                        val jump = if (point.x >= size.width / 2f) 10_000L else -10_000L
+                                        mediaPlayer.seekTo((mediaPlayer.currentPosition + jump).coerceAtLeast(0L))
+                                    },
+                                    onPress = {
+                                        val holdJob = kotlinx.coroutines.CoroutineScope(kotlin.coroutines.coroutineContext).launch {
+                                            delay(350)
+                                            mediaPlayer.setPlaybackParameters(androidx.media3.common.PlaybackParameters(2f))
+                                            playbackHolding = true
+                                        }
+                                        tryAwaitRelease()
+                                        holdJob.cancel()
+                                        mediaPlayer.setPlaybackParameters(androidx.media3.common.PlaybackParameters(1f))
+                                        playbackHolding = false
+                                    }
+                                )
+                            }) {
+                                AndroidView(factory = { viewContext ->
+                                    androidx.media3.ui.PlayerView(viewContext).apply {
+                                        player = mediaPlayer
+                                        useController = false
+                                        resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                    }
+                                }, update = { it.player = mediaPlayer }, modifier = Modifier.fillMaxSize())
+                                Text(if (playbackHolding) "2× SPEED" else "Double-tap left/right: −10s / +10s  •  Hold: 2×", color = Color.White, style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp).background(Color.Black.copy(alpha = 0.55f), MaterialTheme.shapes.small).padding(7.dp))
+                            }
+                        } else {
+                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Icon(Icons.Rounded.FolderOpen, null, tint = Accent, modifier = Modifier.size(76.dp))
+                                    Text("NOW PLAYING", color = Accent, style = MaterialTheme.typography.labelLarge)
+                                    Text(playingItem.name, color = Color.White, maxLines = 2)
+                                }
+                            }
+                        }
+                        Slider(value = if (playbackDuration > 0L) (playbackPosition.toFloat() / playbackDuration).coerceIn(0f, 1f) else 0f,
+                            onValueChange = { fraction -> if (playbackDuration > 0L) { val target = (fraction * playbackDuration).toLong(); mediaPlayer.seekTo(target); playbackPosition = target } },
+                            valueRange = 0f..1f, enabled = playbackDuration > 0L)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                            Text(formatPlayerTime(playbackPosition), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                            Text(formatPlayerTime(playbackDuration), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { mediaPlayer.seekTo((mediaPlayer.currentPosition - 10_000L).coerceAtLeast(0L)) }) { Text("−10s", color = Color.White) }
+                            Button(onClick = { if (mediaPlayer.isPlaying) mediaPlayer.pause() else mediaPlayer.play() }) { Text(if (playbackPlaying) "PAUSE" else "PLAY") }
+                            TextButton(onClick = { mediaPlayer.seekTo((mediaPlayer.currentPosition + 10_000L).coerceAtMost(playbackDuration)) }) { Text("+10s", color = Color.White) }
+                        }
+                        if (!isVideo) Text("Audio plays directly inside Ray-X.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
             if (page == "history") {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
@@ -860,6 +945,48 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             }
         }
         Box(Modifier.fillMaxSize()) {
+            if (selectedTransferItems.isNotEmpty()) {
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 62.dp).fillMaxWidth(0.94f)) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${selectedTransferItems.size} ITEMS SELECTED", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text("Tap selected items again to remove them", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                        }
+                        TextButton(onClick = { selectedTransferItems = emptyMap(); selectionMode = false }, enabled = !busy) { Text("CLEAR") }
+                        Button(onClick = {
+                            val queue = selectedTransferItems.values.toList()
+                            if (ip.isBlank()) { page = "home"; status = "Connect to a recipient before sending the selected items." }
+                            else if (!busy && queue.isNotEmpty()) scope.launch {
+                                busy = true
+                                sendProgress = 0f
+                                val results = withContext(Dispatchers.IO) {
+                                    queue.mapIndexed { index, item ->
+                                        val result = sendFile(context, ip.trim(), item.uri, connectionMode) { done, total ->
+                                            val fraction = if (total > 0L) done.toFloat() / total.toFloat() else 0f
+                                            scope.launch {
+                                                sendProgress = ((index + fraction) / queue.size.toFloat()).coerceIn(0f, 1f)
+                                                sendProgressText = "Sending ${index + 1}/${queue.size}: ${item.name} • ${formatBytes(done)} / ${formatBytes(total)}"
+                                            }
+                                        }
+                                        item to result
+                                    }
+                                }
+                                results.forEach { (item, result) ->
+                                    val note = if (item.hasSplits) "${result} Split APK: base APK only; additional split files may be required." else result
+                                    sentHistory = recordSentHistory(context, "Sent: ${item.name} • ${note}")
+                                }
+                                val succeeded = results.count { it.second.startsWith("Sent ") }
+                                status = "Sent ${succeeded} of ${queue.size} selected items."
+                                sendProgress = if (queue.isEmpty()) 0f else succeeded.toFloat() / queue.size.toFloat()
+                                sendProgressText = status
+                                selectedTransferItems = emptyMap()
+                                selectionMode = false
+                                busy = false
+                            }
+                        }, enabled = !busy && ip.isNotBlank()) { Text(if (busy) "SENDING…" else "SEND") }
+                    }
+                }
+            }
             if (transferActionsVisible) {
                 Row(
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)
@@ -901,7 +1028,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
 }
 
 @Composable
-private fun MediaGridTile(modifier: Modifier = Modifier, item: MediaItemInfo, isVideo: Boolean, onClick: () -> Unit) {
+private fun MediaGridTile(modifier: Modifier = Modifier, item: MediaItemInfo, isVideo: Boolean, onClick: () -> Unit, isSelected: Boolean = false) {
     val context = LocalContext.current
     var thumbnail by remember(item.uri) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(item.uri) {
@@ -915,7 +1042,7 @@ private fun MediaGridTile(modifier: Modifier = Modifier, item: MediaItemInfo, is
     }
     Column(
         modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)
-            .background(LocalRayXPalette.current.panel).padding(5.dp),
+            .background(if (isSelected) Color(0x3355D6C8) else LocalRayXPalette.current.panel).padding(5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small).background(Color.Black.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
@@ -1210,6 +1337,8 @@ private fun isNewerVersion(latest: String, current: String): Boolean {
     }
     return false
 }
+
+private fun formatPlayerTime(ms: Long): String { val seconds = ms.coerceAtLeast(0L) / 1000L; return "%d:%02d".format(seconds / 60L, seconds % 60L) }
 
 private fun sendFile(context: android.content.Context, host: String, uri: Uri, mode: ConnectionMode, onProgress: (Long, Long) -> Unit): String {
     return try {

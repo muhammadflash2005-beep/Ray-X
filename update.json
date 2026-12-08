@@ -1,5 +1,5 @@
 {
-  "version": "0.5.9",
-  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.5.9/app-release.apk",
-  "notes": "Performance update: reduced unnecessary background discovery and history polling, debounced media refreshes, made app-library fingerprint checks lighter, and reduced app icon memory use."
+  "version": "0.6.0",
+  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.6.0/app-release.apk",
+  "notes": "Ray-X 0.6.0 adds a full-screen image viewer, built-in video and audio playback, double-tap 10-second seeking, hold for temporary 2x video speed, and multi-selection with queued sending for apps, images, videos and audio."
 }
