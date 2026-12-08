@@ -77,7 +77,7 @@ private fun buildRayXPalette(rgb: Int): RayXPalette {
 }
 
 private data class RayXUpdate(val version: String, val apkUrl: String)
-private data class MediaItemInfo(val name: String, val uri: Uri, val size: Long, val mime: String, val modified: Long)
+private data class MediaItemInfo(val name: String, val uri: Uri, val size: Long, val mime: String, val modified: Long, val durationMs: Long = 0L)
 private data class InstalledAppItem(val label: String, val packageName: String, val version: String, val versionCode: Long, val apkPath: String, val apkSize: Long, val hasSplits: Boolean, val isSystem: Boolean, val permissions: List<String>, val icon: android.graphics.Bitmap)
 
 class MainActivity : ComponentActivity() {
@@ -624,32 +624,80 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                             }, modifier = Modifier.fillMaxWidth()) { Text("GRANT MEDIA ACCESS") }
                         }
                         Text(mediaStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                        mediaItems.forEach { item ->
-                            Row(Modifier.fillMaxWidth().clickable(enabled = ip.isNotBlank() && !busy) {
-                                scope.launch {
-                                    busy = true
-                                    status = "Sending " + item.name + "…"
-                                    val result = withContext(Dispatchers.IO) {
-                                        sendFile(context, ip.trim(), item.uri, connectionMode) { done, total ->
-                                            sendProgress = if (total > 0) done.toFloat() / total else 0f
-                                            sendProgressText = "Sending " + formatBytes(done) + " / " + formatBytes(total)
+                        if (mediaCategory == "Audio") {
+                            mediaItems.forEach { item ->
+                                Row(Modifier.fillMaxWidth().clickable(enabled = ip.isNotBlank() && !busy) {
+                                    scope.launch {
+                                        busy = true
+                                        status = "Sending ${item.name}…"
+                                        val result = withContext(Dispatchers.IO) {
+                                            sendFile(context, ip.trim(), item.uri, connectionMode) { done, total ->
+                                                sendProgress = if (total > 0) done.toFloat() / total else 0f
+                                                sendProgressText = "Sending " + formatBytes(done) + " / " + formatBytes(total)
+                                            }
                                         }
+                                        status = result
+                                        sentHistory = recordSentHistory(context, "Sent: " + item.name + " • " + result)
+                                        sendProgressText = result
+                                        busy = false
                                     }
-                                    status = result
-                                    sentHistory = recordSentHistory(context, "Sent: " + item.name + " • " + result)
-                                    sendProgressText = result
-                                    busy = false
+                                }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.FolderOpen, null, tint = Accent, modifier = Modifier.size(34.dp))
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(item.name, maxLines = 1)
+                                        Text(formatBytes(item.size) + " • " + item.mime, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Text("SEND", color = Accent, style = MaterialTheme.typography.labelSmall)
                                 }
-                            }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.FolderOpen, null, tint = Accent)
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(item.name, maxLines = 1)
-                                    Text(formatBytes(item.size) + " • " + item.mime, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
-                                }
-                                Text("SEND", color = Accent, style = MaterialTheme.typography.labelSmall)
+                                HorizontalDivider(color = Accent.copy(alpha = 0.12f))
                             }
-                            HorizontalDivider(color = Accent.copy(alpha = 0.12f))
+                        } else {
+                            val todayKey = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault()).format(java.util.Date())
+                            val monthKey = java.text.SimpleDateFormat("yyyyMM", java.util.Locale.getDefault()).format(java.util.Date())
+                            val grouped = mediaItems.groupBy { item ->
+                                val date = java.util.Date(item.modified * 1000L)
+                                val key = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault()).format(date)
+                                when {
+                                    key == todayKey -> "TODAY"
+                                    java.text.SimpleDateFormat("yyyyMM", java.util.Locale.getDefault()).format(date) == monthKey -> "THIS MONTH"
+                                    else -> java.text.SimpleDateFormat("MMMM yyyy", java.util.Locale.getDefault()).format(date).uppercase()
+                                }
+                            }
+                            grouped.forEach { (groupName, groupItems) ->
+                                Text(groupName, color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                groupItems.chunked(3).forEach { mediaRow ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        mediaRow.forEach { item ->
+                                            MediaGridTile(
+                                                item = item,
+                                                isVideo = mediaCategory == "Videos",
+                                                onClick = {
+                                                    if (ip.isBlank()) {
+                                                        status = "Connect to a recipient before sending."
+                                                    } else if (!busy) {
+                                                        scope.launch {
+                                                            busy = true
+                                                            status = "Sending " + item.name + "…"
+                                                            val result = withContext(Dispatchers.IO) {
+                                                                sendFile(context, ip.trim(), item.uri, connectionMode) { done, total ->
+                                                                    sendProgress = if (total > 0) done.toFloat() / total else 0f
+                                                                    sendProgressText = "Sending " + formatBytes(done) + " / " + formatBytes(total)
+                                                                }
+                                                            }
+                                                            status = result
+                                                            sentHistory = recordSentHistory(context, "Sent: " + item.name + " • " + result)
+                                                            sendProgressText = result
+                                                            busy = false
+                                                        }
+                                                    }
+                                                }
+                                            )
+                                        }
+                                        repeat(3 - mediaRow.size) { Spacer(Modifier.weight(1f)) }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
