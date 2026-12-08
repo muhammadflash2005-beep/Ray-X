@@ -4,7 +4,7 @@ on:
     branches: [ main ]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,12 +22,28 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK (retry transient repository errors)
+      - name: Configure release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_KEYSTORE_PASSWORD" || -z "$ANDROID_KEY_ALIAS" ]]; then
+            echo "One or more Android signing secrets are missing."
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/rayx-release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/rayx-release.jks" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+      - name: Build signed release APK (retry transient repository errors)
         shell: bash
         run: |
           for attempt in 1 2 3 4; do
             echo "Gradle build attempt $attempt of 4"
-            if gradle --no-daemon --max-workers=2 assembleDebug; then
+            if gradle --no-daemon --max-workers=2 assembleRelease; then
               exit 0
             fi
             if [ "$attempt" -lt 4 ]; then
@@ -36,19 +52,14 @@ jobs:
               sleep "$delay"
             fi
           done
-          echo "Gradle build failed after 4 attempts."
+          echo "Build failed after 4 attempts."
           exit 1
-      - name: Upload APK
+      - name: Verify APK signature
+        run: |
+          apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
+      - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: Ray-X-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Ray-X-signed-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
           retention-days: 14
-      - name: Publish Ray-X v0.3.0 release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v0.3.0
-          name: Ray-X v0.3.0
-          target_commitish: main
-          generate_release_notes: true
-          files: app/build/outputs/apk/debug/app-debug.apk
