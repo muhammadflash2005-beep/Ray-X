@@ -65,6 +65,9 @@ private fun RayXScreen() {
     var status by remember { mutableStateOf("Connect both phones to the same ZeroTier network.") }
     var busy by remember { mutableStateOf(false) }
     var updateBusy by remember { mutableStateOf(false) }
+    var updateProgress by remember { mutableFloatStateOf(0f) }
+    var updateProgressText by remember { mutableStateOf("") }
+    var downloadedUpdate by remember { mutableStateOf<File?>(null) }
     var sendProgress by remember { mutableFloatStateOf(0f) }
     var sendProgressText by remember { mutableStateOf("") }
     var receiveProgress by remember { mutableFloatStateOf(0f) }
@@ -178,6 +181,10 @@ private fun RayXScreen() {
                         Text("v${BuildConfig.VERSION_NAME}", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                     }
                     Text(updateStatus)
+                    if (updateBusy && updateProgressText.isNotBlank()) {
+                        LinearProgressIndicator(progress = { updateProgress }, modifier = Modifier.fillMaxWidth())
+                        Text(updateProgressText, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(onClick = {
                             scope.launch {
@@ -186,15 +193,48 @@ private fun RayXScreen() {
                                 val result = withContext(Dispatchers.IO) { checkForRayXUpdate() }
                                 latestUpdate = result.first
                                 updateStatus = result.second
+                                downloadedUpdate = null
                                 updateBusy = false
                             }
                         }, enabled = !updateBusy, modifier = Modifier.weight(1f)) {
-                            Text(if (updateBusy) "CHECKING…" else "CHECK UPDATES")
+                            Text(if (updateBusy) "WORKING…" else "CHECK UPDATES")
                         }
                         Button(onClick = {
-                            latestUpdate?.let { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.apkUrl))) }
+                            val update = latestUpdate
+                            if (update != null) scope.launch {
+                                updateBusy = true
+                                updateProgress = 0f
+                                updateProgressText = "Preparing secure download…"
+                                updateStatus = "Downloading Ray-X ${update.version}…"
+                                val result = withContext(Dispatchers.IO) {
+                                    downloadRayXUpdate(context, update) { downloaded, total ->
+                                        updateProgress = if (total > 0L) downloaded.toFloat() / total.toFloat() else 0f
+                                        updateProgressText = if (total > 0L) {
+                                            "Downloaded ${formatBytes(downloaded)} of ${formatBytes(total)} (${(downloaded * 100 / total).toInt()}%)"
+                                        } else {
+                                            "Downloaded ${formatBytes(downloaded)}"
+                                        }
+                                    }
+                                }
+                                updateBusy = false
+                                if (result.isSuccess) {
+                                    downloadedUpdate = result.getOrThrow()
+                                    updateProgress = 1f
+                                    updateProgressText = "Download complete"
+                                    updateStatus = "Ray-X ${update.version} is downloaded and ready to install."
+                                    installRayXUpdate(context, downloadedUpdate!!)
+                                } else {
+                                    updateStatus = "Download failed: ${result.exceptionOrNull()?.message ?: "Please try again."}"
+                                    updateProgressText = ""
+                                }
+                            }
                         }, enabled = latestUpdate != null && !updateBusy, modifier = Modifier.weight(1f)) {
-                            Text("DOWNLOAD APK")
+                            Text(if (updateBusy) "DOWNLOADING…" else "DOWNLOAD & INSTALL")
+                        }
+                    }
+                    if (downloadedUpdate != null && !updateBusy) {
+                        OutlinedButton(onClick = { installRayXUpdate(context, downloadedUpdate!!) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("INSTALL DOWNLOADED UPDATE")
                         }
                     }
                 }
@@ -252,6 +292,81 @@ private fun checkForRayXUpdate(): Pair<RayXUpdate?, String> {
         } finally { connection.disconnect() }
     } catch (_: Exception) {
         null to "Update check failed. Check your internet connection and try again."
+    }
+}
+
+private fun downloadRayXUpdate(
+    context: android.content.Context,
+    update: RayXUpdate,
+    onProgress: (Long, Long) -> Unit
+): Result<File> {
+    return try {
+        val updatesDir = context.getExternalFilesDir("Updates") ?: File(context.filesDir, "Updates")
+        if (!updatesDir.exists() && !updatesDir.mkdirs()) throw IllegalStateException("Could not create the update folder.")
+        val finalFile = File(updatesDir, "rayx-update-${update.version}.apk")
+        val tempFile = File(updatesDir, "rayx-update-${update.version}.apk.part")
+        val connection = (URL(update.apkUrl).openConnection() as HttpURLConnection)
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 15000
+        connection.readTimeout = 30000
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty("User-Agent", "Ray-X-Android")
+        connection.setRequestProperty("Accept", "application/vnd.android.package-archive")
+        try {
+            val code = connection.responseCode
+            if (code != HttpURLConnection.HTTP_OK) throw IllegalStateException("Download server returned HTTP $code.")
+            val total = connection.contentLengthLong
+            var downloaded = 0L
+            connection.inputStream.use { input ->
+                tempFile.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        downloaded += count
+                        onProgress(downloaded, total)
+                    }
+                    output.flush()
+                }
+            }
+            if (downloaded < 1024L * 1024L) throw IllegalStateException("The downloaded APK is incomplete or invalid.")
+            if (total > 0L && downloaded != total) throw IllegalStateException("The APK download was incomplete.")
+            if (finalFile.exists()) finalFile.delete()
+            if (!tempFile.renameTo(finalFile)) throw IllegalStateException("Could not finalize the downloaded APK.")
+            Result.success(finalFile)
+        } finally {
+            connection.disconnect()
+            if (tempFile.exists()) tempFile.delete()
+        }
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+}
+
+private fun installRayXUpdate(context: android.content.Context, apkFile: File) {
+    try {
+        if (!apkFile.exists() || apkFile.length() == 0L) {
+            android.widget.Toast.makeText(context, "Update APK is missing. Download it again.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+            val settingsIntent = Intent(
+                android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(settingsIntent)
+            android.widget.Toast.makeText(context, "Allow Ray-X to install updates, then return and tap Install.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        val apkUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
+        val installIntent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(apkUri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(installIntent)
+    } catch (e: Exception) {
+        android.widget.Toast.makeText(context, "Could not start Android installer: ${e.message ?: "unknown error"}", android.widget.Toast.LENGTH_LONG).show()
     }
 }
 
