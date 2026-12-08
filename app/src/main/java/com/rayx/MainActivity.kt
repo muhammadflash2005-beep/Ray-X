@@ -378,26 +378,26 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                 appsLoading = false
                             }
                         }, enabled = !appsLoading) { Text(if (appsLoading) "SCANNING…" else "SCAN APPS") }
-                        Text("\${installedApps.size} apps found", color = Accent, style = MaterialTheme.typography.labelSmall)
+                        Text("${installedApps.size} apps found", color = Accent, style = MaterialTheme.typography.labelSmall)
                         installedApps.forEach { app ->
                             Row(Modifier.fillMaxWidth().clickable(enabled = ip.isNotBlank() && !busy) {
                                 scope.launch {
                                     busy = true
-                                    status = "Preparing \${app.label} APK…"
+                                    status = "Preparing ${app.label} APK…"
                                     val result = withContext(Dispatchers.IO) {
                                         try {
                                             val dir = File(context.cacheDir, "app_exports")
                                             if (!dir.exists()) dir.mkdirs()
                                             val safe = app.packageName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-                                            val out = File(dir, "\$safe.apk")
+                                            val out = File(dir, "$safe.apk")
                                             File(app.apkPath).inputStream().use { input -> out.outputStream().use { output -> input.copyTo(output) } }
-                                            val uri = FileProvider.getUriForFile(context, "\${context.packageName}.fileprovider", out)
+                                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out)
                                             val sent = sendFile(context, ip.trim(), uri, connectionMode) { done, total ->
                                                 sendProgress = if (total > 0) done.toFloat() / total else 0f
-                                                sendProgressText = "Sending \${app.label}: \${formatBytes(done)} / \${formatBytes(total)}"
+                                                sendProgressText = "Sending ${app.label}: ${formatBytes(done)} / ${formatBytes(total)}"
                                             }
-                                            if (app.hasSplits) "\$sent Split APK detected: this base APK may not install by itself." else sent
-                                        } catch (e: Exception) { "APK extraction failed: \${e.message ?: "unknown error"}" }
+                                            if (app.hasSplits) "$sent Split APK detected: this base APK may not install by itself." else sent
+                                        } catch (e: Exception) { "APK extraction failed: ${e.message ?: "unknown error"}" }
                                     }
                                     status = result
                                     sentHistory = recordSentHistory(context, "Sent app: " + app.label + ".apk • " + result)
@@ -409,7 +409,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(app.label, fontWeight = FontWeight.SemiBold)
-                                    Text("\${app.version} • \${formatBytes(app.apkSize)} • \${if (app.isSystem) "System" else "User"}", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                    Text("${app.version} • ${formatBytes(app.apkSize)} • ${if (app.isSystem) "System" else "User"}", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                                     Text(if (app.hasSplits) "Split APK • base only" else app.packageName, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                                 }
                                 Text("SEND", color = Accent, style = MaterialTheme.typography.labelSmall)
@@ -422,11 +422,11 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             if (page == "history") {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("SENT FILES (\${sentHistory.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
+                    Text("SENT FILES (${sentHistory.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
                     if (sentHistory.isEmpty()) Text("Files you send will appear here.", color = Color.LightGray)
                     sentHistory.forEach { entry -> Text(entry, style = MaterialTheme.typography.bodySmall) }
                     HorizontalDivider(color = Accent.copy(alpha = 0.2f))
-                    Text("RECEIVED FILES (\${receivedFiles.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
+                    Text("RECEIVED FILES (${receivedFiles.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
                     if (receivedFiles.isEmpty()) Text("Your received files will appear here.", color = Color.LightGray)
                     receivedFiles.forEach { file ->
                         Row(Modifier.fillMaxWidth().clickable {
