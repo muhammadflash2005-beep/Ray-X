@@ -294,7 +294,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("SENDING", color = Accent, style = MaterialTheme.typography.labelLarge)
-                        LinearProgressIndicator(progress = { sendProgress }, modifier = Modifier.fillMaxWidth(), colors = ProgressIndicatorDefaults.colors(color = Accent, trackColor = Accent.copy(alpha = 0.18f)))
+                        LinearProgressIndicator(progress = { sendProgress }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Accent.copy(alpha = 0.18f))
                         Text(sendProgressText)
                     }
                 }
@@ -302,7 +302,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("RECEIVING", color = Accent, style = MaterialTheme.typography.labelLarge)
-                    LinearProgressIndicator(progress = { receiveProgress }, modifier = Modifier.fillMaxWidth(), colors = ProgressIndicatorDefaults.colors(color = Accent, trackColor = Accent.copy(alpha = 0.18f)))
+                    LinearProgressIndicator(progress = { receiveProgress }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Accent.copy(alpha = 0.18f))
                     Text(receiveProgressText)
                 }
             }
@@ -343,7 +343,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                     }
                     Text(updateStatus)
                     if (updateBusy && updateProgressText.isNotBlank()) {
-                        LinearProgressIndicator(progress = { updateProgress }, modifier = Modifier.fillMaxWidth(), colors = ProgressIndicatorDefaults.colors(color = Accent, trackColor = Accent.copy(alpha = 0.18f)))
+                        LinearProgressIndicator(progress = { updateProgress }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Accent.copy(alpha = 0.18f))
                         Text(updateProgressText, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
