@@ -190,6 +190,7 @@ class ReceiveService : Service() {
                 val savedMessage = "Received and saved: " + outputFile.name +
                     if (publicUri != null) " • available in " + publicFolder + "/Ray-X" else " • stored in Ray-X app storage"
                 publishState(1f, savedMessage)
+                RayXTransferHistory.record(this, "received", savedMessage)
                 updateNotification("Received: " + outputFile.name, size, size)
             } catch (e: Exception) {
                 try { response.writeUTF("ERROR: " + (e.message ?: "file could not be saved")); response.flush() } catch (_: Exception) {}
