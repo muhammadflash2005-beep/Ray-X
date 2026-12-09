@@ -1,5 +1,5 @@
 {
-  "version": "0.6.8",
-  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.6.8/app-release.apk",
-  "notes": "Ray-X v0.6.8 adds ten curated appearance themes: five dark and five light. Smart Theme Studio and manual RGB controls have been removed; theme choices are saved automatically. Existing file browsing, Local Wi-Fi and ZeroTier transfer modes, pairing, and transfer functionality are retained."
+  "version": "0.6.9",
+  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.6.9/app-release.apk",
+  "notes": "Ray-X v0.6.9 introduces the Solo Leveling-inspired Hunter System interface, including the ARISE home panel, crimson system styling, Dungeon Gateway connection screen, and Hunter White default theme. All ten curated themes and existing file browsing, Local Wi-Fi, ZeroTier, QR pairing, transfer, history, and updater functionality are retained."
 }

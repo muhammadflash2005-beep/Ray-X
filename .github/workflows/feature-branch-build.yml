@@ -5,6 +5,7 @@ on:
     branches:
       - ui/charcoal-horizontal-tabs
       - feature/ten-color-themes
+      - feature/solo-leveling-system
   workflow_dispatch:
 
 permissions:
