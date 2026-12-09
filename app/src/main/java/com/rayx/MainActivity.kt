@@ -722,8 +722,9 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     confirmButton = {
                         TextButton(onClick = {
                             val deleted = file.delete()
+                            val publicDeleted = ReceivedStorage.deletePublished(context, file)
                             if (deleted) receivedFiles = receivedFiles.filterNot { it == file }
-                            status = if (deleted) "Deleted ${file.name}." else "Could not delete ${file.name}."
+                            status = if (deleted) "Deleted ${file.name}." else if (publicDeleted > 0) "Deleted the public copy of ${file.name}; Ray-X's private copy could not be removed." else "Could not delete ${file.name}."
                             filePendingDelete = null
                         }) { Text("DELETE", color = Color(0xFFFF7777)) }
                     },
