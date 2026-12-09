@@ -2399,17 +2399,30 @@ private fun sendFile(context: android.content.Context, host: String, uri: Uri, m
             socket.connect(InetSocketAddress(targetHost, ReceiveService.PORT), 12_000)
             socket.soTimeout = 30_000
             val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream(), bufferSize))
-            output.writeUTF(if (mode == ConnectionMode.LOCAL) "RAYX3" else "RAYX3_ZT")
+            output.writeUTF(if (mode == ConnectionMode.LOCAL) "RAYX4" else "RAYX4_ZT")
             output.writeUTF(name)
             output.writeLong(size)
             output.writeUTF(digestHex)
             output.flush()
-            var sent = 0L
-            var lastReportedBytes = 0L
+            val controlInput = java.io.DataInputStream(socket.getInputStream())
+            val resumeOffset = controlInput.readLong()
+            if (resumeOffset < 0L || resumeOffset > size) return "Receiver requested an invalid resume offset."
+            var sent = resumeOffset
+            var lastReportedBytes = sent
             var lastReportNanos = System.nanoTime()
-            onProgress(0L, size)
+            onProgress(sent, size)
             resolver.openInputStream(uri)?.buffered(bufferSize)?.use { input ->
                 val buffer = ByteArray(bufferSize)
+                var toSkip = resumeOffset
+                while (toSkip > 0L) {
+                    val skipped = input.skip(toSkip)
+                    if (skipped > 0L) toSkip -= skipped
+                    else {
+                        val discarded = input.read(buffer, 0, minOf(buffer.size.toLong(), toSkip).toInt())
+                        if (discarded < 0) throw java.io.EOFException("Selected file changed before resume.")
+                        toSkip -= discarded
+                    }
+                }
                 while (true) {
                     val count = input.read(buffer)
                     if (count < 0) break
@@ -2425,7 +2438,7 @@ private fun sendFile(context: android.content.Context, host: String, uri: Uri, m
             } ?: return "Could not open the selected file."
             output.flush()
             onProgress(sent, size)
-            val ack = java.io.DataInputStream(socket.getInputStream()).readUTF()
+            val ack = controlInput.readUTF()
             if (ack != "OK") return "Receiver could not save the file: $ack"
         }
         "Sent $name successfully. Receiver confirmed it was saved."
