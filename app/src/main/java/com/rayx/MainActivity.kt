@@ -147,9 +147,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable
-@Composable
-private fun BrowserTools(query: String, onQuery: (String) -> Unit, sort: String, onSort: (String) -> Unit, ascending: Boolean, onAscending: (Boolean) -> Unit, grid: Boolean, onGrid: (Boolean) -> Unit, accent: Color, showView: Boolean = true) {
+@Composableprivate fun BrowserTools(query: String, onQuery: (String) -> Unit, sort: String, onSort: (String) -> Unit, ascending: Boolean, onAscending: (Boolean) -> Unit, grid: Boolean, onGrid: (Boolean) -> Unit, accent: Color, showView: Boolean = true) {
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         OutlinedTextField(value = query, onValueChange = onQuery, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search…") })
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -392,7 +390,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
         }
     }
     LaunchedEffect(page) {
-        if (page == "contacts" && contactsGranted) { contacts = withContext(Dispatchers.IO) { queryRayXContacts(context) }; contactsStatus = contacts.size.toString() + " contacts found." }\n        if (page == "apps" && installedApps.isEmpty() && !appsLoading) {
+        if (page == "contacts" && contactsGranted) { contacts = withContext(Dispatchers.IO) { queryRayXContacts(context) }; contactsStatus = contacts.size.toString() + " contacts found." }
+        if (page == "apps" && installedApps.isEmpty() && !appsLoading) {
             appsLoading = true
             installedApps = withContext(Dispatchers.IO) { loadInstalledAppsCached(context, false) }
             appsLoading = false
@@ -594,13 +593,15 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 Triple("photos", "Photos", Icons.Rounded.Image),
                 Triple("videos", "Videos", Icons.Rounded.Image),
                 Triple("music", "Music", Icons.Rounded.MusicNote),
-                Triple("files", "Files", Icons.Rounded.FolderOpen),\n                Triple("contacts", "Contacts", Icons.Rounded.Smartphone)
+                Triple("files", "Files", Icons.Rounded.FolderOpen),
+                Triple("contacts", "Contacts", Icons.Rounded.Smartphone)
             ).forEach { (target, label, icon) ->
                 val selected = when (target) {
                     "photos" -> page == "media" && mediaCategory == "Images"
                     "videos" -> page == "media" && mediaCategory == "Videos"
                     "music" -> page == "media" && mediaCategory == "Audio"
-                    "files" -> page == "folders"\n                    "contacts" -> page == "contacts"
+                    "files" -> page == "folders"
+                    "contacts" -> page == "contacts"
                     else -> page == target
                 }
                 Surface(
@@ -609,7 +610,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             "photos" -> { page = "media"; mediaCategory = "Images" }
                             "videos" -> { page = "media"; mediaCategory = "Videos" }
                             "music" -> { page = "media"; mediaCategory = "Audio" }
-                            "files" -> page = "folders"\n                            "contacts" -> page = "contacts"
+                            "files" -> page = "folders"
+                            "contacts" -> page = "contacts"
                             else -> page = target
                         }
                     },
