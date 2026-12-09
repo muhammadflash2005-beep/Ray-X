@@ -1536,7 +1536,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             userApps.forEach { app ->
                                 val key = "app:" + app.packageName
                                 val chosen = selectedTransferItems.containsKey(key)
-                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (chosen) Accent.copy(alpha = 0.16f) else Panel).combinedClickable(onClick = { val apk = File(app.apkPath); if (apk.exists()) toggleSelection(SelectedTransferItem(key, app.label + ".apk", FileProvider.getUriForFile(context, context.packageName + ".fileprovider", apk), app.hasSplits)) else status = "Cached APK missing. Scan apps again." }, onLongClick = { selectedAppInfo = app }).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (chosen) Accent.copy(alpha = 0.16f) else Color.Transparent).combinedClickable(onClick = { val apk = File(app.apkPath); if (apk.exists()) toggleSelection(SelectedTransferItem(key, app.label + ".apk", FileProvider.getUriForFile(context, context.packageName + ".fileprovider", apk), app.hasSplits)) else status = "Cached APK missing. Scan apps again." }, onLongClick = { selectedAppInfo = app }).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(42.dp))
                                     Spacer(Modifier.width(10.dp))
                                     Column(Modifier.weight(1f)) { Text(app.label, maxLines = 1); Text(formatBytes(app.apkSize) + " • " + java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(app.lastUpdated)), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
@@ -1586,16 +1586,16 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                             if (apk.exists()) toggleSelection(SelectedTransferItem(key, "${app.label}.apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits))
                                             else status = "Cached APK missing. Scan apps again."
                                         }, onLongClick = { selectedAppInfo = app })
-                                        .padding(vertical = 10.dp), contentAlignment = Alignment.TopEnd) {
+                                        .padding(vertical = 6.dp), contentAlignment = Alignment.TopEnd) {
                                         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                             Surface(shape = MaterialTheme.shapes.large, color = Color.Black.copy(alpha = 0.16f), shadowElevation = 9.dp, modifier = Modifier.graphicsLayer(rotationX = 7f, rotationY = -7f, cameraDistance = 18f)) {
                                                 Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(36.dp).padding(3.dp))
                                             }
-                                            Spacer(Modifier.height(8.dp))
+                                            Spacer(Modifier.height(4.dp))
                                             Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
                                             Text(formatBytes(app.apkSize), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                                         }
-                                        if (chosen) Surface(color = Accent, shape = androidx.compose.foundation.shape.CircleShape, shadowElevation = 6.dp, modifier = Modifier.padding(5.dp).size(23.dp)) {
+                                        if (chosen) Surface(color = Accent, shape = androidx.compose.foundation.shape.CircleShape, shadowElevation = 6.dp, modifier = Modifier.padding(3.dp).size(18.dp)) {
                                             Box(contentAlignment = Alignment.Center) { Text("✓", color = Color.Black, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium) }
                                         }
                                     }
