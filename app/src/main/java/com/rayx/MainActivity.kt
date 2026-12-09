@@ -679,9 +679,9 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("SYSTEM INITIALIZED", color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
-                                Text("ARISE", color = palette.text, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
-                                Text("Hunter file-transfer interface", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                                Text("WELCOME TO RAY-X", color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Text("Share files.", color = palette.text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                                Text("Fast, simple transfers between your devices.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                             }
                             Box(Modifier.size(66.dp).clip(RoundedCornerShape(20.dp)).background(Accent.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
                                 Text("✦", color = Accent, style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Black)
@@ -1159,6 +1159,20 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 Icon(Icons.Rounded.Image, null, tint = Accent, modifier = Modifier.size(26.dp))
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) { Text("Photos & media", fontWeight = FontWeight.SemiBold); Text("Images, videos and music", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+                                Icon(Icons.Rounded.FolderOpen, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { page = "media"; mediaCategory = "Videos" }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Image, null, tint = Accent, modifier = Modifier.size(26.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) { Text("Videos", fontWeight = FontWeight.SemiBold); Text("Browse and select video clips", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+                                Icon(Icons.Rounded.FolderOpen, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { page = "media"; mediaCategory = "Audio" }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.MusicNote, null, tint = Accent, modifier = Modifier.size(26.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) { Text("Music", fontWeight = FontWeight.SemiBold); Text("Browse songs and audio files", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
                                 Icon(Icons.Rounded.FolderOpen, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -1744,22 +1758,24 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                RayXBottomNavigation(
-                    selectedDestination = when {
-                        page == "home" || page == "share" -> "home"
-                        page == "history" -> "history"
-                        page == "settings" -> "me"
-                        else -> "files"
-                    },
-                    onDestinationSelected = { destination ->
-                        page = when (destination) {
-                            "home" -> "home"
-                            "history" -> "history"
-                            "me" -> "settings"
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                    RayXBottomNavigation(
+                        selectedDestination = when {
+                            page == "home" || page == "share" -> "home"
+                            page == "history" -> "history"
+                            page == "settings" -> "me"
                             else -> "files"
+                        },
+                        onDestinationSelected = { destination ->
+                            page = when (destination) {
+                                "home" -> "home"
+                                "history" -> "history"
+                                "me" -> "settings"
+                                else -> "files"
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
         }
     }
