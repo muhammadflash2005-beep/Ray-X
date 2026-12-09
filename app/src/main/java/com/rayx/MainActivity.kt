@@ -1177,6 +1177,31 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         } }, confirmButton = { TextButton(onClick = { selectedAppInfo = null }) { Text("CLOSE") } })
                 }
             }
+            if (page == "contacts") {
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("CONTACTS", color = Accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        if (!contactsGranted) {
+                            Text("Ray-X needs contacts permission to show names and phone numbers.")
+                            Button(onClick = { contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS) }) { Text("ALLOW CONTACTS ACCESS") }
+                        } else {
+                            Text(contactsStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                            BrowserTools(query = browserQuery, onQuery = { browserQuery = it }, sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = false, onGrid = { }, accent = Accent, showView = false)
+                            val shown = contacts.filter { it.name.contains(browserQuery, true) || it.phone.contains(browserQuery, true) }.let { list -> if (browserSort == "Date") list else list.sortedBy { it.name.lowercase() }.let { if (browserAscending) it else it.reversed() } }
+                            shown.forEach { contact ->
+                                val key = "contact:" + contact.id
+                                val chosen = selectedTransferItems.containsKey(key)
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (chosen) Accent.copy(alpha = 0.16f) else Panel).clickable { toggleSelection(SelectedTransferItem(key, contact.name + ".vcf", contact.uri)) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.Smartphone, null, tint = Accent, modifier = Modifier.size(30.dp))
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) { Text(contact.name, maxLines = 1); Text(contact.phone.ifBlank { "No phone number" }, color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
+                                    if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if (page == "media") {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1202,8 +1227,10 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }, modifier = Modifier.fillMaxWidth()) { Text("GRANT MEDIA ACCESS") }
                         }
                         Text(mediaStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        BrowserTools(query = browserQuery, onQuery = { browserQuery = it }, sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = browserGrid, onGrid = { browserGrid = it }, accent = Accent)
+                        val visibleMedia = mediaItems.filter { it.name.contains(browserQuery, true) || it.mime.contains(browserQuery, true) }.let { list -> when (browserSort) { "Size" -> list.sortedBy { it.size }; "Date" -> list.sortedBy { it.modified }; else -> list.sortedBy { it.name.lowercase() } }.let { if (browserAscending) it else it.reversed() } }
                         if (mediaCategory == "Audio") {
-                            mediaItems.forEach { item ->
+                            visibleMedia.forEach { item ->
                                 val key = "media:${item.uri}"
                                 val chosen = selectedTransferItems.containsKey(key)
                                 Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
@@ -1224,7 +1251,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         } else {
                             val todayKey = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault()).format(java.util.Date())
                             val monthKey = java.text.SimpleDateFormat("yyyyMM", java.util.Locale.getDefault()).format(java.util.Date())
-                            val grouped = mediaItems.groupBy { item ->
+                            val grouped = visibleMedia.groupBy { item ->
                                 val date = java.util.Date(item.modified * 1000L)
                                 val key = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault()).format(date)
                                 when {
@@ -1259,6 +1286,19 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("INTERNAL STORAGE", color = Accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(folderStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        BrowserTools(query = browserQuery, onQuery = { browserQuery = it }, sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = false, onGrid = { }, accent = Accent, showView = false)
+                        val shownFiles = folderItems.filter { it.name.contains(browserQuery, true) }.let { list -> when (browserSort) { "Size" -> list.sortedBy { it.size }; "Date" -> list.sortedBy { it.modified }; else -> list.sortedBy { it.name.lowercase() } }.let { if (browserAscending) it else it.reversed() } }
+                        shownFiles.forEach { item ->
+                            val key = "folder:" + item.uri.toString()
+                            val chosen = selectedTransferItems.containsKey(key)
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (chosen) Accent.copy(alpha = 0.16f) else Panel).clickable { toggleSelection(SelectedTransferItem(key, item.name, item.uri)) }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.FolderOpen, null, tint = Accent)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) { Text(item.name, maxLines = 1); Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
+                                if (chosen) Text("✓", color = Accent)
+                            }
+                        }
                         Text("Browse your phone storage with Android's file browser. Choose any file and Ray-X will send it to your connected device.", style = MaterialTheme.typography.bodySmall)
                         Button(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                             Icon(Icons.Rounded.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text("BROWSE INTERNAL STORAGE")
