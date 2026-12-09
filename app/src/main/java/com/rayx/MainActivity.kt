@@ -2546,7 +2546,17 @@ private fun appInstallFingerprint(context: android.content.Context, apps: List<a
 private fun loadInstalledAppsCached(context: android.content.Context, forceRescan: Boolean): List<InstalledAppItem> {
     val prefs = context.getSharedPreferences("rayx_app_library", android.content.Context.MODE_PRIVATE)
     val pm = context.packageManager
+    // Only include user apps and system apps with a real launcher entry.
+    // This avoids inspecting/caching Android framework services and hidden vendor components.
+    val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    val launchableSystemPackages = pm.queryIntentActivities(launcherIntent, 0)
+        .mapNotNull { it.activityInfo?.packageName }
+        .toHashSet()
     val installed = pm.getInstalledApplications(android.content.pm.PackageManager.GET_META_DATA)
+        .filter { info ->
+            val isSystem = (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+            !isSystem || (info.packageName != context.packageName && launchableSystemPackages.contains(info.packageName))
+        }
     val fingerprint = appInstallFingerprint(context, installed)
     val cached = try { org.json.JSONObject(prefs.getString("snapshot", "{}") ?: "{}") } catch (_: Exception) { org.json.JSONObject() }
     val sameSnapshot = !forceRescan && cached.optString("fingerprint") == fingerprint
