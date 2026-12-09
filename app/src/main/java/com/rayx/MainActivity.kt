@@ -1025,6 +1025,7 @@ private fun RayXScreen(backgroundRgb: Int, incomingSharedUris: List<Uri>, incomi
                                     Column(Modifier.weight(1f)) {
                                         Text(item.name, maxLines = 2)
                                         Text(formatBytes(item.size) + " • " + item.mime, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                        Text(java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(item.modified * 1000L)), color = Color.Gray, style = MaterialTheme.typography.labelSmall)
                                     }
                                     Text(if (chosen) "✓" else if (selectionMode) "SELECT" else "PLAY", color = Accent, style = MaterialTheme.typography.labelSmall)
                                 }
@@ -1445,8 +1446,9 @@ private fun MediaGridTile(modifier: Modifier = Modifier, item: MediaItemInfo, is
                 }
             }
         }
-        Text(item.name, maxLines = 1, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
+        Text(item.name, maxLines = 2, minLines = 2, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
         Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+        Text(java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(item.modified * 1000L)), color = Color.Gray, style = MaterialTheme.typography.labelSmall)
     }
 }
 
