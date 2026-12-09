@@ -506,16 +506,67 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             delay(1200)
         }
     }
-    Row(Modifier.fillMaxSize()) {
-        Column(Modifier.width(56.dp).fillMaxHeight().background(Panel).padding(horizontal = 4.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            listOf(Triple("apps", Icons.Rounded.Apps, "Apps"), Triple("media", Icons.Rounded.Image, "Media"), Triple("folders", Icons.Rounded.FolderOpen, "Files"), Triple("history", Icons.Rounded.History, "History"), Triple("home", Icons.Rounded.Router, "Connections"), Triple("settings", Icons.Rounded.Settings, "Settings")).forEach { (target, icon, label) ->
-                Surface(Modifier.size(44.dp).clip(MaterialTheme.shapes.large).clickable { page = target; if (target == "media") mediaCategory = "Images" }, color = if (page == target) Accent.copy(alpha = 0.22f) else Color.Transparent, shape = MaterialTheme.shapes.large) {
-                    Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, tint = if (page == target) Accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(23.dp)) }
+    Column(Modifier.fillMaxSize().background(Color(0xFF17191D))) {
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xFF159B63)).padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = { page = "home" }) {
+                Icon(Icons.Rounded.Menu, contentDescription = "Open connections", tint = Color.White)
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Ray-X", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(if (connectedName.isNotBlank()) "Connected • $connectedName" else "Transfer files between devices", color = Color.White.copy(alpha = 0.88f), style = MaterialTheme.typography.labelSmall)
+            }
+            IconButton(onClick = { page = "history" }) {
+                Icon(Icons.Rounded.History, contentDescription = "Transfer history", tint = Color.White)
+            }
+            IconButton(onClick = { page = "settings" }) {
+                Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = Color.White)
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xFF202328)).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf(
+                Triple("history", "History", Icons.Rounded.History),
+                Triple("apps", "Apps", Icons.Rounded.Apps),
+                Triple("photos", "Photos", Icons.Rounded.Image),
+                Triple("videos", "Videos", Icons.Rounded.Image),
+                Triple("music", "Music", Icons.Rounded.MusicNote),
+                Triple("files", "Files", Icons.Rounded.FolderOpen)
+            ).forEach { (target, label, icon) ->
+                val selected = when (target) {
+                    "photos" -> page == "media" && mediaCategory == "Images"
+                    "videos" -> page == "media" && mediaCategory == "Videos"
+                    "music" -> page == "media" && mediaCategory == "Audio"
+                    "files" -> page == "folders"
+                    else -> page == target
+                }
+                Surface(
+                    Modifier.clip(RoundedCornerShape(22.dp)).clickable {
+                        when (target) {
+                            "photos" -> { page = "media"; mediaCategory = "Images" }
+                            "videos" -> { page = "media"; mediaCategory = "Videos" }
+                            "music" -> { page = "media"; mediaCategory = "Audio" }
+                            "files" -> page = "folders"
+                            else -> page = target
+                        }
+                    },
+                    color = if (selected) Color(0xFF159B63) else Color.Transparent,
+                    shape = RoundedCornerShape(22.dp)
+                ) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(icon, contentDescription = null, tint = if (selected) Color.White else Color(0xFFB8BEC5), modifier = Modifier.size(16.dp))
+                        Text(label, color = if (selected) Color.White else Color(0xFFB8BEC5), style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                    }
                 }
             }
         }
-        Surface(Modifier.weight(1f).fillMaxHeight(), color = Ink) {
-        Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = 16.dp, top = 18.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Surface(Modifier.weight(1f).fillMaxWidth(), color = Color(0xFF17191D)) {
+        Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 104.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             if (page == "settings") {
             var red by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 16) and 0xFF).toFloat()) }
             var green by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 8) and 0xFF).toFloat()) }
