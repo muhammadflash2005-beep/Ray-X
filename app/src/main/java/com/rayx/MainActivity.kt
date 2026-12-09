@@ -267,6 +267,9 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var updateStatus by remember { mutableStateOf("Checking for updates keeps Ray-X current.") }
     var latestUpdate by remember { mutableStateOf<RayXUpdate?>(null) }
     val scope = rememberCoroutineScope()
+    val hotspotPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        hotspotStatus = if (results.values.all { it }) "Permission granted. Tap Create Wi-Fi Hotspot again." else "Nearby Wi-Fi permission is required. Allow it in Android settings to create a hotspot."
+    }
     val qrCameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) { cameraPermissionDenied = false; showQrScanner = true }
         else { cameraPermissionDenied = true; showQrScanner = false }
@@ -1218,24 +1221,29 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             OutlinedButton(
                                 onClick = {
                                     if (hotspotInfo == null && !hotspotBusy) {
-                                        hotspotBusy = true
-                                        hotspotStatus = "Asking Android to create a temporary Wi-Fi network…"
-                                        hotspotController.start(
-                                            onReady = { info ->
-                                                hotspotInfo = info
-                                                hotspotBusy = false
-                                                hotspotStatus = "Hotspot ready. Connect the other device to this network, then use the address below."
-                                            },
-                                            onStopped = {
-                                                hotspotInfo = null
-                                                hotspotBusy = false
-                                                hotspotStatus = "Hotspot stopped."
-                                            },
-                                            onError = { message ->
-                                                hotspotBusy = false
-                                                hotspotStatus = message
-                                            }
-                                        )
+                                        val requiredPermission = if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION
+                                        if (androidx.core.content.ContextCompat.checkSelfPermission(context, requiredPermission) != PackageManager.PERMISSION_GRANTED) {
+                                            hotspotPermissionLauncher.launch(arrayOf(requiredPermission))
+                                        } else {
+                                            hotspotBusy = true
+                                            hotspotStatus = "Asking Android to create a temporary Wi-Fi network…"
+                                            hotspotController.start(
+                                                onReady = { info ->
+                                                    hotspotInfo = info
+                                                    hotspotBusy = false
+                                                    hotspotStatus = "Hotspot ready. Connect the other device to this network, then use the address below."
+                                                },
+                                                onStopped = {
+                                                    hotspotInfo = null
+                                                    hotspotBusy = false
+                                                    hotspotStatus = "Hotspot stopped."
+                                                },
+                                                onError = { message ->
+                                                    hotspotBusy = false
+                                                    hotspotStatus = message
+                                                }
+                                            )
+                                        }
                                     } else if (hotspotInfo != null) {
                                         hotspotController.stop()
                                         hotspotInfo = null
