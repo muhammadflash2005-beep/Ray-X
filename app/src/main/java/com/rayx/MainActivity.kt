@@ -241,6 +241,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var activePlayerItem by remember { mutableStateOf<MediaItemInfo?>(null) }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedTransferItems by remember { mutableStateOf<Map<String, SelectedTransferItem>>(emptyMap()) }
+    var selectedTotalBytes by remember { mutableLongStateOf(0L) }
     var playbackPosition by remember { mutableLongStateOf(0L) }
     var playbackDuration by remember { mutableLongStateOf(0L) }
     var playbackPlaying by remember { mutableStateOf(false) }
@@ -337,6 +338,11 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
         if (next.containsKey(item.key)) next.remove(item.key) else next[item.key] = item
         selectedTransferItems = next
         selectionMode = true
+    }
+    LaunchedEffect(selectedTransferItems) {
+        selectedTotalBytes = withContext(Dispatchers.IO) {
+            selectedTransferItems.values.sumOf { selectedTransferItemSize(context, it.uri) }
+        }
     }
     val uninstallLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         val nextIndex = uninstallIndex + 1
@@ -1283,6 +1289,18 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }
                         }, enabled = !appsLoading) { Text(if (appsLoading) "SCANNING…" else "SCAN APPS") }
                         Text("${installedApps.size} apps found", color = Accent, style = MaterialTheme.typography.labelSmall)
+                        OutlinedButton(onClick = {
+                            val next = selectedTransferItems.toMutableMap()
+                            installedApps.forEach { app ->
+                                val apk = File(app.apkPath)
+                                if (apk.exists()) {
+                                    val key = "app:" + app.packageName
+                                    next[key] = SelectedTransferItem(key, app.label + ".apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits)
+                                }
+                            }
+                            selectedTransferItems = next
+                            selectionMode = true
+                        }, enabled = installedApps.isNotEmpty() && !busy, modifier = Modifier.fillMaxWidth()) { Text("SELECT ALL APPS") }
                         if (appsLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Accent)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("INSTALLED APPS", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
@@ -1440,6 +1458,15 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Text(mediaStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                         BrowserTools(query = browserQuery, onQuery = { browserQuery = it }, sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = browserGrid, onGrid = { browserGrid = it }, accent = Accent)
                         val visibleMedia = mediaItems.filter { it.name.contains(browserQuery, true) || it.mime.contains(browserQuery, true) }.let { list -> when (browserSort) { "Size" -> list.sortedBy { it.size }; "Date" -> list.sortedBy { it.modified }; else -> list.sortedBy { it.name.lowercase() } }.let { if (browserAscending) it else it.reversed() } }
+                        OutlinedButton(onClick = {
+                            val next = selectedTransferItems.toMutableMap()
+                            visibleMedia.forEach { item ->
+                                val key = "media:${item.uri}"
+                                next[key] = SelectedTransferItem(key, item.name, item.uri)
+                            }
+                            selectedTransferItems = next
+                            selectionMode = true
+                        }, enabled = visibleMedia.isNotEmpty() && !busy, modifier = Modifier.fillMaxWidth()) { Text("SELECT ALL VISIBLE ${mediaCategory.uppercase()}") }
                         if (mediaCategory == "Audio") {
                             visibleMedia.forEach { item ->
                                 val key = "media:${item.uri}"
@@ -1514,6 +1541,15 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Text(folderStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                         BrowserTools(query = browserQuery, onQuery = { browserQuery = it }, sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = false, onGrid = { }, accent = Accent, showView = false)
                         val shownFiles = folderItems.filter { it.name.contains(browserQuery, true) }.let { list -> when (browserSort) { "Size" -> list.sortedBy { it.size }; "Date" -> list.sortedBy { it.modified }; else -> list.sortedBy { it.name.lowercase() } }.let { if (browserAscending) it else it.reversed() } }
+                        OutlinedButton(onClick = {
+                            val next = selectedTransferItems.toMutableMap()
+                            shownFiles.forEach { item ->
+                                val key = "folder:" + item.uri.toString()
+                                next[key] = SelectedTransferItem(key, item.name, item.uri)
+                            }
+                            selectedTransferItems = next
+                            selectionMode = true
+                        }, enabled = shownFiles.isNotEmpty() && !busy, modifier = Modifier.fillMaxWidth()) { Text("SELECT ALL VISIBLE FILES") }
                         shownFiles.forEach { item ->
                             val key = "folder:" + item.uri.toString()
                             val chosen = selectedTransferItems.containsKey(key)
@@ -1782,7 +1818,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text("${selectedTransferItems.size} ITEMS SELECTED", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            Text("Tap selected items again to remove them", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                            Text("Total size: ${formatBytes(selectedTotalBytes)} • Tap selected items again to remove them", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 selectedTransferItems.values.take(5).forEach { item ->
                                     TransferItemIcon(context, item.name, uri = item.uri, modifier = Modifier.size(28.dp), accent = Accent)
