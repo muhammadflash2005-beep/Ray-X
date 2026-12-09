@@ -234,7 +234,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             }
         } else { qrPayload = null; qrSecondsRemaining = 60 }
     }
-    var page by remember { mutableStateOf("home") }
+    var page by remember { mutableStateOf("apps") }
     var sharedFiles by remember { mutableStateOf(emptyList<SharedRayXFile>()) }
     LaunchedEffect(incomingSharedUris) {
         if (incomingSharedUris.isNotEmpty()) {
@@ -506,8 +506,15 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             delay(1200)
         }
     }
-    Column(Modifier.fillMaxSize()) {
-        Surface(Modifier.weight(1f).fillMaxWidth(), color = Ink) {
+    Row(Modifier.fillMaxSize()) {
+        Column(Modifier.width(56.dp).fillMaxHeight().background(Panel).padding(horizontal = 4.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            listOf(Triple("apps", Icons.Rounded.Apps, "Apps"), Triple("media", Icons.Rounded.Image, "Media"), Triple("folders", Icons.Rounded.FolderOpen, "Files"), Triple("history", Icons.Rounded.History, "History"), Triple("home", Icons.Rounded.Router, "Connections"), Triple("settings", Icons.Rounded.Settings, "Settings")).forEach { (target, icon, label) ->
+                Surface(Modifier.size(44.dp).clip(MaterialTheme.shapes.large).clickable { page = target; if (target == "media") mediaCategory = "Images" }, color = if (page == target) Accent.copy(alpha = 0.22f) else Color.Transparent, shape = MaterialTheme.shapes.large) {
+                    Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, tint = if (page == target) Accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(23.dp)) }
+                }
+            }
+        }
+        Surface(Modifier.weight(1f).fillMaxHeight(), color = Ink) {
         Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = 16.dp, top = 18.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             if (page == "settings") {
             var red by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 16) and 0xFF).toFloat()) }
@@ -1511,27 +1518,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = Accent, contentColor = Color(0xFF07110F))
                 ) { Icon(Icons.Rounded.SwapVert, contentDescription = "Toggle Send and Receive bar") }
             }
-        }
-        if (page != "share") {
-            val activeDestination = when (page) {
-                "home" -> "home"
-                "history" -> "history"
-                "settings" -> "me"
-                else -> "files"
-            }
-            RayXBottomNavigation(
-                selectedDestination = activeDestination,
-                onDestinationSelected = { destination ->
-                    page = when (destination) {
-                        "home" -> "home"
-                        "files" -> "files"
-                        "history" -> "history"
-                        else -> "settings"
-                    }
-                    if (destination == "files") scope.launch { screenScrollState.scrollTo(0) }
-                    if (destination == "files") mediaCategory = "Images"
-                }
-            )
         }
     }
 }
