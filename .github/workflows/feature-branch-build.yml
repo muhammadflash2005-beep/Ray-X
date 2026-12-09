@@ -8,6 +8,7 @@ on:
       - feature/ten-color-themes
       - feature/solo-leveling-system
       - feature/transfer-item-icons
+      - feature/remaining-platform-features
   workflow_dispatch:
 
 permissions:
