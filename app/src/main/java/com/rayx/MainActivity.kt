@@ -293,6 +293,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     val hotspotController = remember(context) { RayXHotspotController(context) }
     val wifiJoinController = remember(context) { RayXWifiJoinController(context) }
     var hotspotWifiJoined by remember { mutableStateOf(false) }
+    var hotspotInfo by remember { mutableStateOf<RayXHotspotInfo?>(null) }
+    var scannedHotspot by remember { mutableStateOf<RayXHotspotInfo?>(null) }
     val wifiJoinPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val pending = scannedHotspot
         if (granted && pending != null) {
@@ -304,8 +306,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             )
         } else if (!granted) status = "Nearby Wi-Fi permission is required to join the receiver hotspot."
     }
-    var hotspotInfo by remember { mutableStateOf<RayXHotspotInfo?>(null) }
-    var scannedHotspot by remember { mutableStateOf<RayXHotspotInfo?>(null) }
     var hotspotStatus by remember { mutableStateOf("Create a temporary Ray-X Wi-Fi network for a nearby device.") }
     var hotspotBusy by remember { mutableStateOf(false) }
     val hotspotPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
