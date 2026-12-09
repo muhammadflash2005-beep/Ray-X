@@ -109,8 +109,8 @@ class ReceiveService : Service() {
                     response.flush(); return
                 }
                 val transferMode = when (token) {
-                    "RAYX2", "RAYX2_LOCAL", "RAYX3" -> ConnectionMode.LOCAL
-                    "RAYX2_ZT", "RAYX3_ZT" -> ConnectionMode.ZEROTIER
+                    "RAYX2", "RAYX2_LOCAL", "RAYX3", "RAYX4" -> ConnectionMode.LOCAL
+                    "RAYX2_ZT", "RAYX3_ZT", "RAYX4_ZT" -> ConnectionMode.ZEROTIER
                     else -> {
                         response.writeUTF("Unsupported transfer version. Update both Ray-X apps.")
                         response.flush(); return
@@ -124,7 +124,8 @@ class ReceiveService : Service() {
                 }
                 val name = input.readUTF().replace(Regex("[^A-Za-z0-9._ -]"), "_").take(120).ifBlank { "received_file" }
                 val size = input.readLong()
-                val expectedSha256 = if (token == "RAYX3" || token == "RAYX3_ZT") input.readUTF().lowercase() else null
+                val resumable = token == "RAYX4" || token == "RAYX4_ZT"
+                val expectedSha256 = if (token == "RAYX3" || token == "RAYX3_ZT" || resumable) input.readUTF().lowercase() else null
                 if (expectedSha256 != null && !expectedSha256.matches(Regex("[0-9a-f]{64}"))) {
                     response.writeUTF("ERROR: Invalid SHA-256 checksum header."); response.flush(); return
                 }
@@ -133,15 +134,20 @@ class ReceiveService : Service() {
                 if (!dir.exists() && !dir.mkdirs()) throw java.io.IOException("Cannot create Received folder")
                 var outputFile = uniqueFile(dir, name)
                 val tempFile = File(dir, outputFile.name + ".part")
-                publishState(0f, "Receiving " + name + " • 0%")
-                updateNotification("Receiving " + name, 0, size)
-                val digest = if (expectedSha256 != null) MessageDigest.getInstance("SHA-256") else null
-                FileOutputStream(tempFile).use { fileOut ->
+                if (!resumable && tempFile.exists()) tempFile.delete()
+                val resumeOffset = if (resumable && tempFile.isFile && tempFile.length() <= size) tempFile.length() else {
+                    if (tempFile.exists()) tempFile.delete()
+                    0L
+                }
+                if (resumable) { response.writeLong(resumeOffset); response.flush() }
+                publishState(if (size > 0L) resumeOffset.toFloat() / size.toFloat() else 0f, "Receiving " + name + " • " + if (size > 0L) ((resumeOffset * 100L) / size).toInt() else 0 + "%")
+                updateNotification("Receiving " + name, resumeOffset, size)
+                FileOutputStream(tempFile, resumable && resumeOffset > 0L).use { fileOut ->
                     BufferedOutputStream(fileOut, 256 * 1024).use { out ->
                         val buffer = ByteArray(256 * 1024)
-                        var remaining = size
-                        var received = 0L
-                        var lastUiBytes = 0L
+                        var remaining = size - resumeOffset
+                        var received = resumeOffset
+                        var lastUiBytes = resumeOffset
                         var lastNotificationBytes = 0L
                         var lastUiNanos = System.nanoTime()
                         var lastNotificationNanos = lastUiNanos
@@ -149,7 +155,6 @@ class ReceiveService : Service() {
                             val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
                             if (count < 0) throw java.io.EOFException("Sender disconnected before completion")
                             out.write(buffer, 0, count)
-                            digest?.update(buffer, 0, count)
                             remaining -= count
                             received += count
                             val now = System.nanoTime()
@@ -172,7 +177,16 @@ class ReceiveService : Service() {
                     }
                 }
                 if (expectedSha256 != null) {
-                    val actual = digest?.digest()?.joinToString("") { "%02x".format(it) }
+                    val verifier = MessageDigest.getInstance("SHA-256")
+                    tempFile.inputStream().buffered(256 * 1024).use { verifyInput ->
+                        val verifyBuffer = ByteArray(256 * 1024)
+                        while (true) {
+                            val count = verifyInput.read(verifyBuffer)
+                            if (count < 0) break
+                            verifier.update(verifyBuffer, 0, count)
+                        }
+                    }
+                    val actual = verifier.digest().joinToString("") { "%02x".format(it) }
                     if (actual != expectedSha256) {
                         tempFile.delete()
                         throw java.io.IOException("SHA-256 verification failed. The received file was discarded.")
