@@ -6,6 +6,7 @@ on:
       - ui/charcoal-horizontal-tabs
       - feature/ten-color-themes
       - feature/solo-leveling-system
+      - feature/transfer-item-icons
   workflow_dispatch:
 
 permissions:
