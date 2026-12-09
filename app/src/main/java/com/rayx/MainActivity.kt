@@ -69,6 +69,7 @@ import androidx.compose.material3.*
 import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.painterResource
 import android.webkit.MimeTypeMap
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -739,7 +740,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             }
         }
         Surface(Modifier.weight(1f).fillMaxWidth(), color = palette.background) {
-        Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 92.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = if (page == "apps") 8.dp else 16.dp, top = 16.dp, end = if (page == "apps") 8.dp else 16.dp, bottom = 92.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             filePendingDelete?.let { file ->
                 AlertDialog(
                     onDismissRequest = { filePendingDelete = null },
@@ -1506,7 +1507,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             }
             if (page == "apps") {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.padding(horizontal = 8.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("APPS", color = Accent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             TextButton(onClick = { selectionMode = !selectionMode }) { Text(if (selectionMode) "DONE" else "SELECT") }
@@ -1936,7 +1937,12 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         context.getSharedPreferences("rayx_transfer_history", android.content.Context.MODE_PRIVATE).edit().remove("sent").apply()
                         RayXTransferHistory.clear(context, "sent")
                     }) { Text("CLEAR SENT HISTORY", color = Accent) }
-                    sentHistory.forEach { entry -> Text(entry, style = MaterialTheme.typography.bodySmall) }
+                    sentHistory.forEach { entry ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Image(painter = painterResource(id = R.drawable.rayx_icon), contentDescription = "Ray-X", modifier = Modifier.size(34.dp))
+                            Text(entry, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        }
+                    }
                     HorizontalDivider(color = Accent.copy(alpha = 0.2f))
                     Text("INVENTORY • RECEIVED (${receivedFiles.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
                     if (selectedReceivedFiles.isNotEmpty()) {
@@ -1979,6 +1985,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             if (isApk) Checkbox(checked = chosen, onCheckedChange = { checked ->
                                 selectedReceivedFiles = if (checked) selectedReceivedFiles + file.absolutePath else selectedReceivedFiles - file.absolutePath
                             })
+                            Image(painter = painterResource(id = R.drawable.rayx_icon), contentDescription = "Ray-X", modifier = Modifier.size(34.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(apkLabel, maxLines = 1, fontWeight = FontWeight.Medium)
                             }
