@@ -69,7 +69,6 @@ import androidx.compose.material3.*
 import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.res.painterResource
 import android.webkit.MimeTypeMap
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -1938,8 +1937,11 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         RayXTransferHistory.clear(context, "sent")
                     }) { Text("CLEAR SENT HISTORY", color = Accent) }
                     sentHistory.forEach { entry ->
+                        val sentAppName = entry.substringAfter("Sent app: ", "").substringBefore(" •").removeSuffix(".apk").trim()
+                        val sentApp = installedApps.firstOrNull { it.label.equals(sentAppName, ignoreCase = true) }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Image(painter = painterResource(id = R.drawable.rayx_icon), contentDescription = "Ray-X", modifier = Modifier.size(34.dp))
+                            if (sentApp != null) TransferItemIcon(context, sentAppName + ".apk", file = File(sentApp.apkPath), modifier = Modifier.size(34.dp), accent = Accent)
+                            else TransferItemIcon(context, entry.substringAfter(": ").substringBefore(" •").trim(), modifier = Modifier.size(34.dp), accent = Accent)
                             Text(entry, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         }
                     }
@@ -1985,7 +1987,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             if (isApk) Checkbox(checked = chosen, onCheckedChange = { checked ->
                                 selectedReceivedFiles = if (checked) selectedReceivedFiles + file.absolutePath else selectedReceivedFiles - file.absolutePath
                             })
-                            Image(painter = painterResource(id = R.drawable.rayx_icon), contentDescription = "Ray-X", modifier = Modifier.size(34.dp))
+                            if (isApk) TransferItemIcon(context, file.name, file = file, modifier = Modifier.size(34.dp), accent = Accent)
+                            else TransferItemIcon(context, file.name, file = file, modifier = Modifier.size(34.dp), accent = Accent)
                             Column(Modifier.weight(1f)) {
                                 Text(apkLabel, maxLines = 1, fontWeight = FontWeight.Medium)
                             }
