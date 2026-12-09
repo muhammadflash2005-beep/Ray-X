@@ -1,5 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
@@ -34,6 +38,7 @@
             <intent-filter><action android:name="android.service.chooser.ChooserTargetService" /></intent-filter>
         </service>
         <service android:name=".ReceiveService" android:exported="false" android:foregroundServiceType="dataSync"/>
+        <service android:name=".OutgoingTransferService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <receiver android:name=".PackageChangeReceiver" android:enabled="true" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.PACKAGE_ADDED" />

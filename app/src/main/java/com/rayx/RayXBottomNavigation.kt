@@ -13,7 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -38,7 +38,7 @@ fun RayXBottomNavigation(
         Triple("home", "Home", Icons.Rounded.Home),
         Triple("files", "Files", Icons.Rounded.FolderOpen),
         Triple("history", "History", Icons.Rounded.History),
-        Triple("me", "Me", Icons.Rounded.Person)
+        Triple("me", "Settings", Icons.Rounded.Settings)
     )
     Surface(
         color = MaterialTheme.colorScheme.surface,
