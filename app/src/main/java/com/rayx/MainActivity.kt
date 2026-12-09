@@ -288,6 +288,32 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
         } else { qrPayload = null; qrSecondsRemaining = 60 }
     }
     var page by remember { mutableStateOf("apps") }
+    val pcServer = remember(context) { PcTransferServer(context) }
+    var pcPin by remember { mutableStateOf("") }
+    var pcUrl by remember { mutableStateOf("") }
+    var pcServerError by remember { mutableStateOf("") }
+    LaunchedEffect(page) {
+        if (page == "pc") {
+            val newPin = (100000 + kotlin.random.Random.nextInt(900000)).toString()
+            pcPin = newPin
+            pcServerError = ""
+            try {
+                val address = withContext(Dispatchers.IO) {
+                    pcServer.start(newPin)
+                    pcServer.localAddress()
+                }
+                pcUrl = if (address.isNullOrBlank()) "" else "http://$address:${PcTransferServer.PORT}/?pin=$newPin"
+                if (address.isNullOrBlank()) pcServerError = "PC Connect is running, but Ray-X could not detect your Wi-Fi IP. Check that both devices are on the same network."
+            } catch (error: Exception) {
+                pcUrl = ""
+                pcServerError = error.message ?: "Could not start the PC connection server."
+            }
+        } else {
+            pcServer.stop()
+            pcUrl = ""
+        }
+    }
+    DisposableEffect(pcServer) { onDispose { pcServer.stop() } }
     var sharedFiles by remember { mutableStateOf(emptyList<SharedRayXFile>()) }
     LaunchedEffect(incomingSharedUris) {
         if (incomingSharedUris.isNotEmpty()) {
@@ -672,6 +698,43 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 }
             }
             }
+            if (page == "pc") {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("CONNECT TO PC", color = Accent, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { page = "home" }) { Text("CLOSE") }
+                    }
+                    Text("Your phone and computer must be connected to the same Wi-Fi network. A phone hotspot also works if the computer joins it.", color = palette.mutedText, style = MaterialTheme.typography.bodyMedium)
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (pcUrl.isNotBlank()) {
+                                val pcQr = remember(pcUrl) { createQrBitmap(pcUrl) }
+                                if (pcQr != null) Image(bitmap = pcQr.asImageBitmap(), contentDescription = "Ray-X PC connection QR", modifier = Modifier.size(220.dp).clip(RoundedCornerShape(18.dp)).background(Color.White).padding(8.dp))
+                                Text("SCAN THIS CODE ON YOUR COMPUTER", color = Accent, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                                Text(pcUrl.substringBefore("/?"), color = palette.text, style = MaterialTheme.typography.titleMedium)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("PIN", color = palette.mutedText, fontWeight = FontWeight.Bold)
+                                    Text(pcPin, color = palette.text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                                }
+                                Text("Enter the address in your computer browser and use the PIN, or scan the QR code.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                            } else {
+                                CircularProgressIndicator(color = Accent)
+                                Text(if (pcServerError.isBlank()) "Starting PC Connect…" else pcServerError, color = if (pcServerError.isBlank()) palette.mutedText else Accent, textAlign = TextAlign.Center)
+                            }
+                            if (pcServerError.isNotBlank()) {
+                                OutlinedButton(onClick = { page = "home"; scope.launch { delay(150); page = "pc" } }) { Text("TRY AGAIN") }
+                            }
+                        }
+                    }
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("WHAT YOU CAN DO", color = Accent, fontWeight = FontWeight.Bold)
+                            Text("• Upload files from your computer to the phone's Ray-X Received folder.\n• Browse and download files already received by Ray-X.\n• Multiple files can be uploaded in one selection.")
+                            Text("Keep Ray-X open on this screen while transferring. Closing this screen stops the server and invalidates the PIN.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
             if (page == "home") {
                 val storage = remember(context) { android.os.StatFs(context.filesDir.absolutePath) }
                 val freeStorage = storage.availableBytes
@@ -701,6 +764,17 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             Column { Text("RECEIVED", color = palette.mutedText, style = MaterialTheme.typography.labelSmall); Text(receivedFiles.size.toString(), color = palette.text, fontWeight = FontWeight.Bold) }
                             Column { Text("DEVICE SPACE", color = palette.mutedText, style = MaterialTheme.typography.labelSmall); Text(formatBytes(freeStorage), color = palette.text, fontWeight = FontWeight.Bold) }
                         }
+                    }
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().clickable { page = "pc" }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Router, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("CONNECT TO PC", color = palette.text, fontWeight = FontWeight.Bold)
+                            Text("Transfer files between Ray-X and a computer on the same Wi-Fi.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("OPEN", color = Accent, fontWeight = FontWeight.Bold)
                     }
                 }
                 val haptics = LocalHapticFeedback.current
