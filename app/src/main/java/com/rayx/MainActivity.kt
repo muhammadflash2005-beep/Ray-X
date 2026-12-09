@@ -1355,6 +1355,11 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 if (chosen) Text("✓", color = Accent)
                             }
                         }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { folderPicker.launch(null) }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.FolderOpen, null); Spacer(Modifier.width(6.dp)); Text("CHOOSE FOLDER") }
+                            OutlinedButton(onClick = { folderCategory = "Downloads"; folderPicker.launch(null) }, modifier = Modifier.weight(1f)) { Text("DOWNLOADS") }
+                        }
+                        Text(if (selectedFolderUri == null) "No shared folder selected yet." else "Shared folder is active and refreshes automatically.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                         Text("Browse your phone storage with Android's file browser. Choose any file and Ray-X will send it to your connected device.", style = MaterialTheme.typography.bodySmall)
                         Button(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                             Icon(Icons.Rounded.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text("BROWSE INTERNAL STORAGE")
