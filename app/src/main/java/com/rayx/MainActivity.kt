@@ -1,6 +1,7 @@
 package com.rayx
 
 import android.content.Intent
+import android.provider.ContactsContract
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -99,6 +100,7 @@ import org.json.JSONObject
 
 private data class RayXUpdate(val version: String, val apkUrl: String)
 private data class MediaItemInfo(val name: String, val uri: Uri, val size: Long, val mime: String, val modified: Long, val durationMs: Long = 0L)
+private data class RayXContact(val id: String, val name: String, val phone: String, val uri: Uri)
 private data class SelectedTransferItem(val key: String, val name: String, val uri: Uri, val hasSplits: Boolean = false)
 private data class InstalledAppItem(val label: String, val packageName: String, val version: String, val versionCode: Long, val apkPath: String, val apkSize: Long, val hasSplits: Boolean, val isSystem: Boolean, val permissions: List<String>, val icon: android.graphics.Bitmap)
 
@@ -111,8 +113,9 @@ class MainActivity : ComponentActivity() {
         shareIntentUris = extractRayXSharedUris(intent)
         directShareIp = intent.getStringExtra(EXTRA_DIRECT_SHARE_IP).orEmpty()
         val prefs = getSharedPreferences("rayx_theme", android.content.Context.MODE_PRIVATE)
-        val initial = prefs.getInt("background_rgb", RayXThemeTokens.ClassicLightBackground)
-        val initialAccent = prefs.getInt("accent_rgb", RayXThemeTokens.ClassicLightAccent)
+        val initial = RayXThemeTokens.DarkBackground
+        val initialAccent = RayXThemeTokens.DarkAccent
+        prefs.edit().putInt("background_rgb", initial).putInt("accent_rgb", initialAccent).apply()
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 9001)
@@ -145,12 +148,54 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+private fun BrowserTools(query: String, onQuery: (String) -> Unit, sort: String, onSort: (String) -> Unit, ascending: Boolean, onAscending: (Boolean) -> Unit, grid: Boolean, onGrid: (Boolean) -> Unit, accent: Color, showView: Boolean = true) {
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        OutlinedTextField(value = query, onValueChange = onQuery, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search…") })
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf("Name", "Size", "Date").forEach { option ->
+                FilterChip(selected = sort == option, onClick = { onSort(option) }, label = { Text(option) })
+            }
+            IconButton(onClick = { onAscending(!ascending) }) { Text(if (ascending) "↑" else "↓", color = accent) }
+            if (showView) {
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = { onGrid(true) }) { Icon(Icons.Rounded.Apps, "Grid", tint = if (grid) accent else Color.LightGray) }
+                IconButton(onClick = { onGrid(false) }) { Icon(Icons.Rounded.Menu, "List", tint = if (!grid) accent else Color.LightGray) }
+            }
+        }
+    }
+}
+
+private fun queryRayXContacts(context: android.content.Context): List<RayXContact> {
+    val output = mutableListOf<RayXContact>()
+    val resolver = context.contentResolver
+    val columns = arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME, ContactsContract.Contacts.HAS_PHONE_NUMBER)
+    resolver.query(ContactsContract.Contacts.CONTENT_URI, columns, null, null, ContactsContract.Contacts.DISPLAY_NAME + " COLLATE NOCASE ASC")?.use { cursor ->
+        val idIndex = cursor.getColumnIndexOrThrow(ContactsContract.Contacts._ID)
+        val lookupIndex = cursor.getColumnIndexOrThrow(ContactsContract.Contacts.LOOKUP_KEY)
+        val nameIndex = cursor.getColumnIndexOrThrow(ContactsContract.Contacts.DISPLAY_NAME)
+        val phoneIndex = cursor.getColumnIndexOrThrow(ContactsContract.Contacts.HAS_PHONE_NUMBER)
+        while (cursor.moveToNext()) {
+            val id = cursor.getString(idIndex) ?: continue
+            val lookup = cursor.getString(lookupIndex) ?: continue
+            var phone = ""
+            if (cursor.getInt(phoneIndex) > 0) {
+                resolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER), ContactsContract.CommonDataKinds.Phone.CONTACT_ID + "=?", arrayOf(id), null)?.use { phones ->
+                    if (phones.moveToFirst()) phone = phones.getString(0).orEmpty()
+                }
+            }
+            output.add(RayXContact(id, cursor.getString(nameIndex).orEmpty(), phone, Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_VCARD_URI, lookup)))
+        }
+    }
+    return output
+}
+
+@Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: List<Uri>, incomingDirectShareIp: String, onBackgroundRgbChange: (Int) -> Unit, onAccentRgbChange: (Int) -> Unit) {
     val palette = LocalRayXPalette.current
-    val Ink = palette.background
-    val Panel = palette.panel
-    val Accent = palette.accent
+    val Ink = Color(0xFF17191D)
+    val Panel = Color(0xFF252A30)
+    val Accent = Color(0xFF19B66F)
     val context = LocalContext.current
     val localPeerPrefs = remember { context.getSharedPreferences("rayx_local_peer", android.content.Context.MODE_PRIVATE) }
     val zeroTierPeerPrefs = remember { context.getSharedPreferences("rayx_zerotier_peer", android.content.Context.MODE_PRIVATE) }
@@ -202,6 +247,13 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     val mediaPlayer = remember(context) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build() }
     DisposableEffect(mediaPlayer) { onDispose { mediaPlayer.release() } }
     var mediaCategory by remember { mutableStateOf("Images") }
+    var browserQuery by remember { mutableStateOf("") }
+    var browserSort by remember { mutableStateOf("Name") }
+    var browserAscending by remember { mutableStateOf(true) }
+    var browserGrid by remember { mutableStateOf(true) }
+    var contacts by remember { mutableStateOf(emptyList<RayXContact>()) }
+    var contactsGranted by remember { mutableStateOf(false) }
+    var contactsStatus by remember { mutableStateOf("Allow contacts access to browse and share contacts.") }
     var mediaItems by remember { mutableStateOf(emptyList<MediaItemInfo>()) }
     var mediaAccessGranted by remember { mutableStateOf(false) }
     var mediaStatus by remember { mutableStateOf("Grant media access to scan your library.") }
@@ -339,6 +391,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
         }
     }
     LaunchedEffect(page) {
+        if (page == "contacts" && contactsGranted) { contacts = withContext(Dispatchers.IO) { queryRayXContacts(context) }; contactsStatus = contacts.size.toString() + " contacts found." }
         if (page == "apps" && installedApps.isEmpty() && !appsLoading) {
             appsLoading = true
             installedApps = withContext(Dispatchers.IO) { loadInstalledAppsCached(context, false) }
@@ -353,6 +406,11 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             selectedFolderUri = uri
             folderStatus = folderCategory + " folder selected. Scanning…"
         }
+    }
+    val contactsPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        contactsGranted = granted
+        if (granted) scope.launch { contacts = withContext(Dispatchers.IO) { queryRayXContacts(context) }; contactsStatus = contacts.size.toString() + " contacts found." }
+        else contactsStatus = "Contacts permission was not granted."
     }
     val mediaPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         mediaAccessGranted = hasMediaPermission(context, mediaCategory)
@@ -506,16 +564,70 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             delay(1200)
         }
     }
-    Row(Modifier.fillMaxSize()) {
-        Column(Modifier.width(56.dp).fillMaxHeight().background(Panel).padding(horizontal = 4.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            listOf(Triple("apps", Icons.Rounded.Apps, "Apps"), Triple("media", Icons.Rounded.Image, "Media"), Triple("folders", Icons.Rounded.FolderOpen, "Files"), Triple("history", Icons.Rounded.History, "History"), Triple("home", Icons.Rounded.Router, "Connections"), Triple("settings", Icons.Rounded.Settings, "Settings")).forEach { (target, icon, label) ->
-                Surface(Modifier.size(44.dp).clip(MaterialTheme.shapes.large).clickable { page = target; if (target == "media") mediaCategory = "Images" }, color = if (page == target) Accent.copy(alpha = 0.22f) else Color.Transparent, shape = MaterialTheme.shapes.large) {
-                    Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, tint = if (page == target) Accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(23.dp)) }
+    Column(Modifier.fillMaxSize().background(Color(0xFF17191D))) {
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xFF159B63)).padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = { page = "home" }) {
+                Icon(Icons.Rounded.Menu, contentDescription = "Open connections", tint = Color.White)
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Ray-X", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(if (connectedName.isNotBlank()) "Connected • $connectedName" else "Transfer files between devices", color = Color.White.copy(alpha = 0.88f), style = MaterialTheme.typography.labelSmall)
+            }
+            IconButton(onClick = { page = "history" }) {
+                Icon(Icons.Rounded.History, contentDescription = "Transfer history", tint = Color.White)
+            }
+            IconButton(onClick = { page = "settings" }) {
+                Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = Color.White)
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xFF202328)).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf(
+                Triple("history", "History", Icons.Rounded.History),
+                Triple("apps", "Apps", Icons.Rounded.Apps),
+                Triple("photos", "Photos", Icons.Rounded.Image),
+                Triple("videos", "Videos", Icons.Rounded.Image),
+                Triple("music", "Music", Icons.Rounded.MusicNote),
+                Triple("files", "Files", Icons.Rounded.FolderOpen),
+                Triple("contacts", "Contacts", Icons.Rounded.Smartphone)
+            ).forEach { (target, label, icon) ->
+                val selected = when (target) {
+                    "photos" -> page == "media" && mediaCategory == "Images"
+                    "videos" -> page == "media" && mediaCategory == "Videos"
+                    "music" -> page == "media" && mediaCategory == "Audio"
+                    "files" -> page == "folders"
+                    "contacts" -> page == "contacts"
+                    else -> page == target
+                }
+                Surface(
+                    Modifier.clip(RoundedCornerShape(22.dp)).clickable {
+                        when (target) {
+                            "photos" -> { page = "media"; mediaCategory = "Images" }
+                            "videos" -> { page = "media"; mediaCategory = "Videos" }
+                            "music" -> { page = "media"; mediaCategory = "Audio" }
+                            "files" -> page = "folders"
+                            "contacts" -> page = "contacts"
+                            else -> page = target
+                        }
+                    },
+                    color = if (selected) Color(0xFF159B63) else Color.Transparent,
+                    shape = RoundedCornerShape(22.dp)
+                ) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(icon, contentDescription = null, tint = if (selected) Color.White else Color(0xFFB8BEC5), modifier = Modifier.size(16.dp))
+                        Text(label, color = if (selected) Color.White else Color(0xFFB8BEC5), style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                    }
                 }
             }
         }
-        Surface(Modifier.weight(1f).fillMaxHeight(), color = Ink) {
-        Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = 16.dp, top = 18.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Surface(Modifier.weight(1f).fillMaxWidth(), color = Color(0xFF17191D)) {
+        Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 104.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             if (page == "settings") {
             var red by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 16) and 0xFF).toFloat()) }
             var green by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 8) and 0xFF).toFloat()) }
@@ -1011,8 +1123,20 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Text("INSTALLED APPS", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                         Text("Tap to select • Long press for info", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                     }
-                        val userApps = installedApps.filter { !it.isSystem }
-                        userApps.chunked(3).forEach { appRow ->
+                        BrowserTools(query = browserQuery, onQuery = { browserQuery = it }, sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = browserGrid, onGrid = { browserGrid = it }, accent = Accent)
+                        val userApps = installedApps.filter { !it.isSystem }.filter { it.label.contains(browserQuery, true) || it.packageName.contains(browserQuery, true) }.let { list -> if (browserSort == "Size") list.sortedBy { it.apkSize }.let { if (browserAscending) it else it.reversed() } else list.sortedBy { it.label.lowercase() }.let { if (browserAscending) it else it.reversed() } }
+                        if (!browserGrid) {
+                            userApps.forEach { app ->
+                                val key = "app:" + app.packageName
+                                val chosen = selectedTransferItems.containsKey(key)
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (chosen) Accent.copy(alpha = 0.16f) else Panel).combinedClickable(onClick = { val apk = File(app.apkPath); if (apk.exists()) toggleSelection(SelectedTransferItem(key, app.label + ".apk", FileProvider.getUriForFile(context, context.packageName + ".fileprovider", apk), app.hasSplits)) else status = "Cached APK missing. Scan apps again." }, onLongClick = { selectedAppInfo = app }).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(42.dp))
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) { Text(app.label, maxLines = 1); Text(formatBytes(app.apkSize), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
+                                    if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        } else userApps.chunked(3).forEach { appRow ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 appRow.forEach { app ->
                                     val key = "app:${app.packageName}"
@@ -1099,6 +1223,31 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         } }, confirmButton = { TextButton(onClick = { selectedAppInfo = null }) { Text("CLOSE") } })
                 }
             }
+            if (page == "contacts") {
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("CONTACTS", color = Accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        if (!contactsGranted) {
+                            Text("Ray-X needs contacts permission to show names and phone numbers.")
+                            Button(onClick = { contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS) }) { Text("ALLOW CONTACTS ACCESS") }
+                        } else {
+                            Text(contactsStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                            BrowserTools(query = browserQuery, onQuery = { browserQuery = it }, sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = false, onGrid = { }, accent = Accent, showView = false)
+                            val shown = contacts.filter { it.name.contains(browserQuery, true) || it.phone.contains(browserQuery, true) }.let { list -> if (browserSort == "Date") list else list.sortedBy { it.name.lowercase() }.let { if (browserAscending) it else it.reversed() } }
+                            shown.forEach { contact ->
+                                val key = "contact:" + contact.id
+                                val chosen = selectedTransferItems.containsKey(key)
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (chosen) Accent.copy(alpha = 0.16f) else Panel).clickable { toggleSelection(SelectedTransferItem(key, contact.name + ".vcf", contact.uri)) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.Smartphone, null, tint = Accent, modifier = Modifier.size(30.dp))
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) { Text(contact.name, maxLines = 1); Text(contact.phone.ifBlank { "No phone number" }, color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
+                                    if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if (page == "media") {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1124,8 +1273,10 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }, modifier = Modifier.fillMaxWidth()) { Text("GRANT MEDIA ACCESS") }
                         }
                         Text(mediaStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        BrowserTools(query = browserQuery, onQuery = { browserQuery = it }, sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = browserGrid, onGrid = { browserGrid = it }, accent = Accent)
+                        val visibleMedia = mediaItems.filter { it.name.contains(browserQuery, true) || it.mime.contains(browserQuery, true) }.let { list -> when (browserSort) { "Size" -> list.sortedBy { it.size }; "Date" -> list.sortedBy { it.modified }; else -> list.sortedBy { it.name.lowercase() } }.let { if (browserAscending) it else it.reversed() } }
                         if (mediaCategory == "Audio") {
-                            mediaItems.forEach { item ->
+                            visibleMedia.forEach { item ->
                                 val key = "media:${item.uri}"
                                 val chosen = selectedTransferItems.containsKey(key)
                                 Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
@@ -1146,7 +1297,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         } else {
                             val todayKey = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault()).format(java.util.Date())
                             val monthKey = java.text.SimpleDateFormat("yyyyMM", java.util.Locale.getDefault()).format(java.util.Date())
-                            val grouped = mediaItems.groupBy { item ->
+                            val grouped = visibleMedia.groupBy { item ->
                                 val date = java.util.Date(item.modified * 1000L)
                                 val key = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault()).format(date)
                                 when {
@@ -1157,7 +1308,21 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }
                             grouped.forEach { (groupName, groupItems) ->
                                 Text(groupName, color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                groupItems.chunked(3).forEach { mediaRow ->
+                                if (!browserGrid) {
+                                    groupItems.forEach { item ->
+                                        val key = "media:${item.uri}"
+                                        val chosen = selectedTransferItems.containsKey(key)
+                                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (chosen) Accent.copy(alpha = 0.16f) else Panel).clickable {
+                                            if (selectionMode) toggleSelection(SelectedTransferItem(key, item.name, item.uri))
+                                            else if (mediaCategory == "Images") selectedImagePreview = item else activePlayerItem = item
+                                        }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(if (mediaCategory == "Videos") Icons.Rounded.Image else Icons.Rounded.Image, null, tint = Accent, modifier = Modifier.size(38.dp))
+                                            Spacer(Modifier.width(10.dp))
+                                            Column(Modifier.weight(1f)) { Text(item.name, maxLines = 1); Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
+                                            if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                } else groupItems.chunked(3).forEach { mediaRow ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                         mediaRow.forEach { item ->
                                             val key = "media:${item.uri}"
@@ -1181,6 +1346,24 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("INTERNAL STORAGE", color = Accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(folderStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        BrowserTools(query = browserQuery, onQuery = { browserQuery = it }, sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = false, onGrid = { }, accent = Accent, showView = false)
+                        val shownFiles = folderItems.filter { it.name.contains(browserQuery, true) }.let { list -> when (browserSort) { "Size" -> list.sortedBy { it.size }; "Date" -> list.sortedBy { it.modified }; else -> list.sortedBy { it.name.lowercase() } }.let { if (browserAscending) it else it.reversed() } }
+                        shownFiles.forEach { item ->
+                            val key = "folder:" + item.uri.toString()
+                            val chosen = selectedTransferItems.containsKey(key)
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (chosen) Accent.copy(alpha = 0.16f) else Panel).clickable { toggleSelection(SelectedTransferItem(key, item.name, item.uri)) }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.FolderOpen, null, tint = Accent)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) { Text(item.name, maxLines = 1); Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
+                                if (chosen) Text("✓", color = Accent)
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { folderPicker.launch(null) }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.FolderOpen, null); Spacer(Modifier.width(6.dp)); Text("CHOOSE FOLDER") }
+                            OutlinedButton(onClick = { folderCategory = "Downloads"; folderPicker.launch(null) }, modifier = Modifier.weight(1f)) { Text("DOWNLOADS") }
+                        }
+                        Text(if (selectedFolderUri == null) "No shared folder selected yet." else "Shared folder is active and refreshes automatically.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                         Text("Browse your phone storage with Android's file browser. Choose any file and Ray-X will send it to your connected device.", style = MaterialTheme.typography.bodySmall)
                         Button(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                             Icon(Icons.Rounded.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text("BROWSE INTERNAL STORAGE")
