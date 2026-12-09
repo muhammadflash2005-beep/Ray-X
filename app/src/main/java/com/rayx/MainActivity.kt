@@ -230,6 +230,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var receiveProgress by remember { mutableFloatStateOf(0f) }
     var receiveProgressText by remember { mutableStateOf("") }
     var receivedFiles by remember { mutableStateOf(listOf<File>()) }
+    var filePendingDelete by remember { mutableStateOf<File?>(null) }
     var sentHistory by remember { mutableStateOf(emptyList<String>()) }
     var installedApps by remember { mutableStateOf(emptyList<InstalledAppItem>()) }
     var appsLoading by remember { mutableStateOf(false) }
@@ -241,6 +242,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var activePlayerItem by remember { mutableStateOf<MediaItemInfo?>(null) }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedTransferItems by remember { mutableStateOf<Map<String, SelectedTransferItem>>(emptyMap()) }
+    var selectedTotalBytes by remember { mutableLongStateOf(0L) }
     var playbackPosition by remember { mutableLongStateOf(0L) }
     var playbackDuration by remember { mutableLongStateOf(0L) }
     var playbackPlaying by remember { mutableStateOf(false) }
@@ -288,6 +290,54 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
         } else { qrPayload = null; qrSecondsRemaining = 60 }
     }
     var page by remember { mutableStateOf("apps") }
+    val hotspotController = remember(context) { RayXHotspotController(context) }
+    val wifiJoinController = remember(context) { RayXWifiJoinController(context) }
+    var hotspotWifiJoined by remember { mutableStateOf(false) }
+    var hotspotInfo by remember { mutableStateOf<RayXHotspotInfo?>(null) }
+    var scannedHotspot by remember { mutableStateOf<RayXHotspotInfo?>(null) }
+    val wifiJoinPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val pending = scannedHotspot
+        if (granted && pending != null) {
+            wifiJoinController.join(
+                pending,
+                onConnecting = { status = "Approve Android's Wi-Fi prompt to join ${pending.ssid}…" },
+                onConnected = { hotspotWifiJoined = true; status = "Joined receiver Wi-Fi. Tap Connect to request receiver approval." },
+                onError = { message -> status = message; hotspotWifiJoined = false }
+            )
+        } else if (!granted) status = "Nearby Wi-Fi permission is required to join the receiver hotspot."
+    }
+    var hotspotStatus by remember { mutableStateOf("Create a temporary Ray-X Wi-Fi network for a nearby device.") }
+    var hotspotBusy by remember { mutableStateOf(false) }
+    val hotspotPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        hotspotStatus = if (results.values.all { it }) "Permission granted. Tap Create Wi-Fi Hotspot again." else "Nearby Wi-Fi permission is required. Allow it in Android settings to create a hotspot."
+    }
+    DisposableEffect(hotspotController, wifiJoinController) { onDispose { hotspotController.stop(); wifiJoinController.release() } }
+    val pcServer = remember(context) { PcTransferServer(context) }
+    var pcPin by remember { mutableStateOf("") }
+    var pcUrl by remember { mutableStateOf("") }
+    var pcServerError by remember { mutableStateOf("") }
+    LaunchedEffect(page) {
+        if (page == "pc") {
+            val newPin = (100000 + kotlin.random.Random.nextInt(900000)).toString()
+            pcPin = newPin
+            pcServerError = ""
+            try {
+                val address = withContext(Dispatchers.IO) {
+                    pcServer.start(newPin)
+                    pcServer.localAddress()
+                }
+                pcUrl = if (address.isNullOrBlank()) "" else "http://$address:${PcTransferServer.PORT}/?pin=$newPin"
+                if (address.isNullOrBlank()) pcServerError = "PC Connect is running, but Ray-X could not detect your Wi-Fi IP. Check that both devices are on the same network."
+            } catch (error: Exception) {
+                pcUrl = ""
+                pcServerError = error.message ?: "Could not start the PC connection server."
+            }
+        } else {
+            pcServer.stop()
+            pcUrl = ""
+        }
+    }
+    DisposableEffect(pcServer) { onDispose { pcServer.stop() } }
     var sharedFiles by remember { mutableStateOf(emptyList<SharedRayXFile>()) }
     LaunchedEffect(incomingSharedUris) {
         if (incomingSharedUris.isNotEmpty()) {
@@ -311,6 +361,11 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
         if (next.containsKey(item.key)) next.remove(item.key) else next[item.key] = item
         selectedTransferItems = next
         selectionMode = true
+    }
+    LaunchedEffect(selectedTransferItems) {
+        selectedTotalBytes = withContext(Dispatchers.IO) {
+            selectedTransferItems.values.sumOf { selectedTransferItemSize(context, it.uri) }
+        }
     }
     val uninstallLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         val nextIndex = uninstallIndex + 1
@@ -369,7 +424,34 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
         val recentPeers = (loadSavedPeers(localPeerPrefs, ConnectionMode.LOCAL) + loadSavedPeers(zeroTierPeerPrefs, ConnectionMode.ZEROTIER)).distinctBy { it.ip }.take(4)
         refreshRayXDirectShareShortcuts(context, recentPeers)
     }
-    LaunchedEffect(Unit) { sentHistory = readSentHistory(context) }
+    LaunchedEffect(busy) {
+        while (busy) {
+            val prefs = context.getSharedPreferences(OutgoingTransferService.PREFS, android.content.Context.MODE_PRIVATE)
+            val active = prefs.getBoolean("active", false)
+            val progress = prefs.getFloat("progress", 0f)
+            val message = prefs.getString("message", "") ?: ""
+            sendProgress = progress
+            if (message.isNotBlank()) sendProgressText = message
+            if (!active) {
+                if (message.isNotBlank()) status = message
+                sentHistory = withContext(Dispatchers.IO) {
+                    try { RayXTransferHistory.read(context, "sent") } catch (_: Exception) { readSentHistory(context) }
+                }
+                busy = false
+            } else if (message.isNotBlank()) status = message
+            delay(300)
+        }
+    }
+    LaunchedEffect(Unit) {
+        sentHistory = withContext(Dispatchers.IO) {
+            val stored = try { RayXTransferHistory.read(context, "sent") } catch (_: Exception) { emptyList() }
+            if (stored.isNotEmpty()) stored else {
+                val legacy = readSentHistory(context)
+                legacy.forEach { RayXTransferHistory.record(context, "sent", it) }
+                legacy
+            }
+        }
+    }
     LaunchedEffect(activePlayerItem?.uri) {
         val item = activePlayerItem
         if (item == null) {
@@ -527,7 +609,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             while (true) {
                 isScanning = true
                 try {
-                    val found = withContext(Dispatchers.IO) { if (connectionMode == ConnectionMode.LOCAL) DeviceDiscovery.scanLocal() else DeviceDiscovery.scanZeroTier() }
+                    val found = withContext(Dispatchers.IO) { if (connectionMode == ConnectionMode.LOCAL) DeviceDiscovery.scanLocal(context) else DeviceDiscovery.scanZeroTier() }
                     discoveredDevices = found
                     scanStatus = if (found.isEmpty()) if (connectionMode == ConnectionMode.LOCAL) "No local Ray-X devices found. Connect both phones to the same Wi-Fi or hotspot." else "No ZeroTier peers found. Confirm both phones are on the same ZeroTier network, or enter the peer IP manually." else "${found.size} Ray-X device(s) detected"
                 } finally {
@@ -632,6 +714,23 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
         }
         Surface(Modifier.weight(1f).fillMaxWidth(), color = palette.background) {
         Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 92.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            filePendingDelete?.let { file ->
+                AlertDialog(
+                    onDismissRequest = { filePendingDelete = null },
+                    title = { Text("Delete received file?") },
+                    text = { Text("Delete ${file.name} from Ray-X storage? This cannot be undone.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val deleted = file.delete()
+                            val publicDeleted = ReceivedStorage.deletePublished(context, file)
+                            if (deleted) receivedFiles = receivedFiles.filterNot { it == file }
+                            status = if (deleted) "Deleted ${file.name}." else if (publicDeleted > 0) "Deleted the public copy of ${file.name}; Ray-X's private copy could not be removed." else "Could not delete ${file.name}."
+                            filePendingDelete = null
+                        }) { Text("DELETE", color = Color(0xFFFF7777)) }
+                    },
+                    dismissButton = { TextButton(onClick = { filePendingDelete = null }) { Text("CANCEL") } }
+                )
+            }
             if (page == "settings") {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -672,6 +771,88 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 }
             }
             }
+            if (page == "pc") {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("CONNECT TO PC", color = Accent, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { page = "home" }) { Text("CLOSE") }
+                    }
+                    Text("Your phone and computer must be connected to the same Wi-Fi network. A phone hotspot also works if the computer joins it.", color = palette.mutedText, style = MaterialTheme.typography.bodyMedium)
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (pcUrl.isNotBlank()) {
+                                val pcQr = remember(pcUrl) { createQrBitmap(pcUrl) }
+                                if (pcQr != null) Image(bitmap = pcQr.asImageBitmap(), contentDescription = "Ray-X PC connection QR", modifier = Modifier.size(220.dp).clip(RoundedCornerShape(18.dp)).background(Color.White).padding(8.dp))
+                                Text("SCAN THIS CODE ON YOUR COMPUTER", color = Accent, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                                Text(pcUrl.substringBefore("/?"), color = palette.text, style = MaterialTheme.typography.titleMedium)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("PIN", color = palette.mutedText, fontWeight = FontWeight.Bold)
+                                    Text(pcPin, color = palette.text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                                }
+                                Text("Enter the address in your computer browser and use the PIN, or scan the QR code.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                            } else {
+                                CircularProgressIndicator(color = Accent)
+                                Text(if (pcServerError.isBlank()) "Starting PC Connect…" else pcServerError, color = if (pcServerError.isBlank()) palette.mutedText else Accent, textAlign = TextAlign.Center)
+                            }
+                            if (pcServerError.isNotBlank()) {
+                                OutlinedButton(onClick = { page = "home"; scope.launch { delay(150); page = "pc" } }) { Text("TRY AGAIN") }
+                            }
+                        }
+                    }
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("WHAT YOU CAN DO", color = Accent, fontWeight = FontWeight.Bold)
+                            Text("• Upload files from your computer to the phone's Ray-X Received folder.\n• Browse and download files already received by Ray-X.\n• Multiple files can be uploaded in one selection.")
+                            Text("Keep Ray-X open on this screen while transferring. Closing this screen stops the server and invalidates the PIN.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            if (page == "replicate") {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("PHONE REPLICATE", color = Accent, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text("Build one transfer queue from several categories. Your selections stay selected as you move between sections.", color = palette.mutedText, style = MaterialTheme.typography.bodyMedium)
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("MIGRATION QUEUE", color = Accent, fontWeight = FontWeight.Bold)
+                            Text("${selectedTransferItems.size} selected • ${formatBytes(selectedTotalBytes)}", color = palette.text, style = MaterialTheme.typography.titleMedium)
+                            LinearProgressIndicator(progress = { if (selectedTransferItems.isEmpty()) 0f else 1f }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Accent.copy(alpha = 0.16f))
+                            Text("Choose a category below, select multiple items (or Select All where available), then use the SEND bar at the bottom.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("CHOOSE WHAT TO MOVE", color = Accent, fontWeight = FontWeight.Bold)
+                            listOf(
+                                Triple("PHOTOS", "Images from your gallery", "Images"),
+                                Triple("VIDEOS", "Video clips", "Videos"),
+                                Triple("MUSIC", "Audio and music files", "Audio")
+                            ).forEach { item ->
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { mediaCategory = item.third; page = "media" }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.Image, null, tint = Accent)
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) { Text(item.first, fontWeight = FontWeight.SemiBold); Text(item.second, color = palette.mutedText, style = MaterialTheme.typography.bodySmall) }
+                                    Text("OPEN", color = Accent, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            HorizontalDivider(color = Accent.copy(alpha = 0.16f))
+                            listOf(
+                                Triple("APPS", "Share installable APKs (not private app data)", "apps"),
+                                Triple("FILES", "Browse documents and folders", "files"),
+                                Triple("CONTACTS", "Share contacts as vCard files", "contacts")
+                            ).forEach { item ->
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { page = item.third }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.FolderOpen, null, tint = Accent)
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) { Text(item.first, fontWeight = FontWeight.SemiBold); Text(item.second, color = palette.mutedText, style = MaterialTheme.typography.bodySmall) }
+                                    Text("OPEN", color = Accent, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+                    Text("Important: Android does not allow Ray-X to copy another app's private data or recreate accounts. App migration sends APK installers only; some apps require split APK support or a fresh sign-in.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                }
+            }
             if (page == "home") {
                 val storage = remember(context) { android.os.StatFs(context.filesDir.absolutePath) }
                 val freeStorage = storage.availableBytes
@@ -701,6 +882,28 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             Column { Text("RECEIVED", color = palette.mutedText, style = MaterialTheme.typography.labelSmall); Text(receivedFiles.size.toString(), color = palette.text, fontWeight = FontWeight.Bold) }
                             Column { Text("DEVICE SPACE", color = palette.mutedText, style = MaterialTheme.typography.labelSmall); Text(formatBytes(freeStorage), color = palette.text, fontWeight = FontWeight.Bold) }
                         }
+                    }
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().clickable { page = "pc" }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Router, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("CONNECT TO PC", color = palette.text, fontWeight = FontWeight.Bold)
+                            Text("Transfer files between Ray-X and a computer on the same Wi-Fi.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("OPEN", color = Accent, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().clickable { page = "replicate" }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.SwapVert, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("PHONE REPLICATE", color = palette.text, fontWeight = FontWeight.Bold)
+                            Text("Prepare a multi-category move to another Ray-X phone.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("OPEN", color = Accent, fontWeight = FontWeight.Bold)
                     }
                 }
                 val haptics = LocalHapticFeedback.current
@@ -858,6 +1061,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 }
                                 TextButton(onClick = {
                                     peerPrefs.edit().remove("ip").remove("name").putBoolean("session_active", false).apply()
+                                    wifiJoinController.release()
+                                    hotspotWifiJoined = false
                                     ip = ""; connectedName = ""; status = "Disconnected."
                                 }) { Text("DISCONNECT", color = Accent) }
                             }
@@ -971,6 +1176,24 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 if (showQrScanner) {
                     QrScannerDialog(accent = Accent, onDismiss = { showQrScanner = false }, onScanned = { raw ->
                         showQrScanner = false
+                        val hotspotPairing = parseRayXHotspotPayload(raw)
+                        if (hotspotPairing != null) {
+                            scannedHotspot = hotspotPairing
+                            hotspotWifiJoined = false
+                            connectionMode = ConnectionMode.LOCAL
+                            ip = hotspotPairing.ip
+                            val requiredPermission = if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION
+                            if (androidx.core.content.ContextCompat.checkSelfPermission(context, requiredPermission) != PackageManager.PERMISSION_GRANTED) {
+                                wifiJoinPermissionLauncher.launch(requiredPermission)
+                            } else {
+                                wifiJoinController.join(
+                                    hotspotPairing,
+                                    onConnecting = { status = "Approve Android's Wi-Fi prompt to join ${hotspotPairing.ssid}…" },
+                                    onConnected = { hotspotWifiJoined = true; status = "Joined receiver Wi-Fi. Tap Connect to request receiver approval." },
+                                    onError = { message -> status = message; hotspotWifiJoined = false }
+                                )
+                            }
+                        } else {
                         val pairing = parseRayXPairingPayload(raw)
                         if (pairing == null) status = "That QR code is not a valid Ray-X pairing code."
                         else if (pairing.expiresAt <= System.currentTimeMillis()) status = "That pairing code has expired. Ask the other phone to show a new QR code."
@@ -992,6 +1215,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 } else { connectedName = ""; status = result.message }
                                 connectingIp = ""
                             }
+                        }
                         }
                     })
                 }
@@ -1039,6 +1263,23 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 }
             )
         }
+                scannedHotspot?.let { hotspot ->
+                    AlertDialog(
+                        onDismissRequest = { scannedHotspot = null },
+                        title = { Text("Join receiver Wi-Fi") },
+                        text = { Text(if (hotspotWifiJoined) "Connected to ${hotspot.ssid}. Ray-X is ready to request approval from ${hotspot.ip}. Close this message and tap Connect." else "Network: ${hotspot.ssid}\nPassword: ${hotspot.password}\n\n${status}\n\nIf automatic joining is unavailable, open Wi-Fi settings and join manually. Receiver address: ${hotspot.ip}.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                scannedHotspot = null
+                                if (!hotspotWifiJoined) {
+                                    try { context.startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)) }
+                                    catch (_: Exception) { status = "Open Wi-Fi settings and join ${hotspot.ssid} manually." }
+                                }
+                            }) { Text(if (hotspotWifiJoined) "CONTINUE" else "OPEN WI-FI SETTINGS") }
+                        },
+                        dismissButton = { TextButton(onClick = { scannedHotspot = null }) { Text("CLOSE") } }
+                    )
+                }
                 if (cameraPermissionDenied) {
                     AlertDialog(onDismissRequest = { cameraPermissionDenied = false }, title = { Text("Camera permission needed") },
                         text = { Text("Ray-X uses the camera only to scan another device's pairing QR. You can still connect by entering the receiver IP manually below.") },
@@ -1130,6 +1371,52 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             Button(onClick = { showMyQrSheet = true }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
                                 Text("SHOW CONNECTION QR")
                             }
+                            OutlinedButton(
+                                onClick = {
+                                    if (hotspotInfo == null && !hotspotBusy) {
+                                        val requiredPermission = if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION
+                                        if (androidx.core.content.ContextCompat.checkSelfPermission(context, requiredPermission) != PackageManager.PERMISSION_GRANTED) {
+                                            hotspotPermissionLauncher.launch(arrayOf(requiredPermission))
+                                        } else {
+                                            hotspotBusy = true
+                                            hotspotStatus = "Asking Android to create a temporary Wi-Fi network…"
+                                            hotspotController.start(
+                                                onReady = { info ->
+                                                    hotspotInfo = info
+                                                    hotspotBusy = false
+                                                    hotspotStatus = "Hotspot ready. Connect the other device to this network, then use the address below."
+                                                },
+                                                onStopped = {
+                                                    hotspotInfo = null
+                                                    hotspotBusy = false
+                                                    hotspotStatus = "Hotspot stopped."
+                                                },
+                                                onError = { message ->
+                                                    hotspotBusy = false
+                                                    hotspotStatus = message
+                                                }
+                                            )
+                                        }
+                                    } else if (hotspotInfo != null) {
+                                        hotspotController.stop()
+                                        hotspotInfo = null
+                                        hotspotStatus = "Hotspot stopped."
+                                    }
+                                },
+                                enabled = !hotspotBusy,
+                                modifier = Modifier.fillMaxWidth().height(48.dp)
+                            ) {
+                                Text(if (hotspotInfo != null) "STOP RAY-X HOTSPOT" else if (hotspotBusy) "STARTING HOTSPOT…" else "CREATE WI-FI HOTSPOT")
+                            }
+                            Text(hotspotStatus, color = palette.mutedText, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                            hotspotInfo?.let { info ->
+                                val hotspotQr = remember(info) { createQrBitmap(info.qrPayload(android.os.Build.MODEL ?: "Android device")) }
+                                if (hotspotQr != null) Image(bitmap = hotspotQr.asImageBitmap(), contentDescription = "Ray-X hotspot Wi-Fi QR", modifier = Modifier.size(190.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(8.dp))
+                                Text("NETWORK: ${info.ssid}", color = Accent, fontWeight = FontWeight.Bold)
+                                Text("PASSWORD: ${info.password}", color = palette.text, style = MaterialTheme.typography.bodySmall)
+                                Text("RAY-X ADDRESS: ${info.ip}:${info.port}", color = palette.text, style = MaterialTheme.typography.bodySmall)
+                                Text("Scan the QR to read the Wi-Fi details, join this network in Android Wi-Fi settings, then connect using the Ray-X address above. Android requires the joining device to approve the Wi-Fi connection.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                            }
                             Text("The sender must scan your code or enter your address, then you approve the connection.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                         }
                     }
@@ -1209,6 +1496,18 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }
                         }, enabled = !appsLoading) { Text(if (appsLoading) "SCANNING…" else "SCAN APPS") }
                         Text("${installedApps.size} apps found", color = Accent, style = MaterialTheme.typography.labelSmall)
+                        OutlinedButton(onClick = {
+                            val next = selectedTransferItems.toMutableMap()
+                            installedApps.forEach { app ->
+                                val apk = File(app.apkPath)
+                                if (apk.exists()) {
+                                    val key = "app:" + app.packageName
+                                    next[key] = SelectedTransferItem(key, app.label + ".apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits)
+                                }
+                            }
+                            selectedTransferItems = next
+                            selectionMode = true
+                        }, enabled = installedApps.isNotEmpty() && !busy, modifier = Modifier.fillMaxWidth()) { Text("SELECT ALL APPS") }
                         if (appsLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Accent)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("INSTALLED APPS", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
@@ -1366,6 +1665,15 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Text(mediaStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                         BrowserTools(query = browserQuery, onQuery = { browserQuery = it }, sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = browserGrid, onGrid = { browserGrid = it }, accent = Accent)
                         val visibleMedia = mediaItems.filter { it.name.contains(browserQuery, true) || it.mime.contains(browserQuery, true) }.let { list -> when (browserSort) { "Size" -> list.sortedBy { it.size }; "Date" -> list.sortedBy { it.modified }; else -> list.sortedBy { it.name.lowercase() } }.let { if (browserAscending) it else it.reversed() } }
+                        OutlinedButton(onClick = {
+                            val next = selectedTransferItems.toMutableMap()
+                            visibleMedia.forEach { item ->
+                                val key = "media:${item.uri}"
+                                next[key] = SelectedTransferItem(key, item.name, item.uri)
+                            }
+                            selectedTransferItems = next
+                            selectionMode = true
+                        }, enabled = visibleMedia.isNotEmpty() && !busy, modifier = Modifier.fillMaxWidth()) { Text("SELECT ALL VISIBLE ${mediaCategory.uppercase()}") }
                         if (mediaCategory == "Audio") {
                             visibleMedia.forEach { item ->
                                 val key = "media:${item.uri}"
@@ -1440,6 +1748,15 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Text(folderStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                         BrowserTools(query = browserQuery, onQuery = { browserQuery = it }, sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = false, onGrid = { }, accent = Accent, showView = false)
                         val shownFiles = folderItems.filter { it.name.contains(browserQuery, true) }.let { list -> when (browserSort) { "Size" -> list.sortedBy { it.size }; "Date" -> list.sortedBy { it.modified }; else -> list.sortedBy { it.name.lowercase() } }.let { if (browserAscending) it else it.reversed() } }
+                        OutlinedButton(onClick = {
+                            val next = selectedTransferItems.toMutableMap()
+                            shownFiles.forEach { item ->
+                                val key = "folder:" + item.uri.toString()
+                                next[key] = SelectedTransferItem(key, item.name, item.uri)
+                            }
+                            selectedTransferItems = next
+                            selectionMode = true
+                        }, enabled = shownFiles.isNotEmpty() && !busy, modifier = Modifier.fillMaxWidth()) { Text("SELECT ALL VISIBLE FILES") }
                         shownFiles.forEach { item ->
                             val key = "folder:" + item.uri.toString()
                             val chosen = selectedTransferItems.containsKey(key)
@@ -1596,12 +1913,17 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("HUNTER STATISTICS • SENT (${sentHistory.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
                     if (sentHistory.isEmpty()) Text("Files you send will appear here.", color = Color.LightGray)
+                    else TextButton(onClick = {
+                        sentHistory = emptyList()
+                        context.getSharedPreferences("rayx_transfer_history", android.content.Context.MODE_PRIVATE).edit().remove("sent").apply()
+                        RayXTransferHistory.clear(context, "sent")
+                    }) { Text("CLEAR SENT HISTORY", color = Accent) }
                     sentHistory.forEach { entry -> Text(entry, style = MaterialTheme.typography.bodySmall) }
                     HorizontalDivider(color = Accent.copy(alpha = 0.2f))
                     Text("INVENTORY • RECEIVED (${receivedFiles.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
                     if (receivedFiles.isEmpty()) Text("Your received files will appear here.", color = Color.LightGray)
                     receivedFiles.forEach { file ->
-                        Row(Modifier.fillMaxWidth().clickable {
+                        Row(Modifier.fillMaxWidth().combinedClickable(onClick = {
                             try {
                                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                                 val ext = file.extension.lowercase()
@@ -1609,7 +1931,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 context.startActivity(Intent.createChooser(view, "Open ${file.name}"))
                             } catch (_: Exception) { status = "No app found to open ${file.name}" }
-                        }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        }, onLongClick = { filePendingDelete = file }).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             TransferItemIcon(context, file.name, file = file, modifier = Modifier.size(42.dp), accent = Accent, completed = true)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
@@ -1708,7 +2030,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text("${selectedTransferItems.size} ITEMS SELECTED", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            Text("Tap selected items again to remove them", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                            Text("Total size: ${formatBytes(selectedTotalBytes)} • Tap selected items again to remove them", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 selectedTransferItems.values.take(5).forEach { item ->
                                     TransferItemIcon(context, item.name, uri = item.uri, modifier = Modifier.size(28.dp), accent = Accent)
@@ -1721,34 +2043,27 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Button(onClick = {
                             val queue = selectedTransferItems.values.toList()
                             if (ip.isBlank()) { page = "home"; status = "Connect to a recipient before sending the selected items." }
-                            else if (!busy && queue.isNotEmpty()) scope.launch {
-                                busy = true
-                                sendProgress = 0f
-                                val results = withContext(Dispatchers.IO) {
-                                    queue.mapIndexed { index, item ->
-                                        val result = sendFile(context, ip.trim(), item.uri, connectionMode) { done, total ->
-                                            val fraction = if (total > 0L) done.toFloat() / total.toFloat() else 0f
-                                            scope.launch {
-                                                activeTransferName = item.name
-                                                activeTransferUri = item.uri
-                                                sendProgress = ((index + fraction) / queue.size.toFloat()).coerceIn(0f, 1f)
-                                                sendProgressText = "Sending ${index + 1}/${queue.size}: ${item.name} • ${formatBytes(done)} / ${formatBytes(total)}"
-                                            }
-                                        }
-                                        item to result
-                                    }
+                            else if (!busy && queue.isNotEmpty()) {
+                                try {
+                                    context.getSharedPreferences(OutgoingTransferService.PREFS, android.content.Context.MODE_PRIVATE)
+                                        .edit().putBoolean("active", true).putFloat("progress", 0f).putString("message", "Preparing selected files…").apply()
+                                    val intent = Intent(context, OutgoingTransferService::class.java)
+                                        .setAction(OutgoingTransferService.ACTION_START)
+                                        .putExtra(OutgoingTransferService.EXTRA_HOST, ip.trim())
+                                        .putExtra(OutgoingTransferService.EXTRA_MODE, connectionMode.id)
+                                        .putStringArrayListExtra(OutgoingTransferService.EXTRA_URIS, ArrayList(queue.map { it.uri.toString() }))
+                                        .putStringArrayListExtra(OutgoingTransferService.EXTRA_NAMES, ArrayList(queue.map { it.name }))
+                                    androidx.core.content.ContextCompat.startForegroundService(context, intent)
+                                    busy = true
+                                    status = "Background transfer started."
+                                    sendProgress = 0f
+                                    sendProgressText = "Preparing " + queue.size + " selected items…"
+                                    selectedTransferItems = emptyMap()
+                                    selectionMode = false
+                                } catch (error: Exception) {
+                                    context.getSharedPreferences(OutgoingTransferService.PREFS, android.content.Context.MODE_PRIVATE).edit().putBoolean("active", false).apply()
+                                    status = "Could not start background transfer: " + (error.message ?: "unknown error")
                                 }
-                                results.forEach { (item, result) ->
-                                    val note = if (item.hasSplits) "${result} Split APK: base APK only; additional split files may be required." else result
-                                    sentHistory = recordSentHistory(context, "Sent: ${item.name} • ${note}")
-                                }
-                                val succeeded = results.count { it.second.startsWith("Sent ") }
-                                status = "Sent ${succeeded} of ${queue.size} selected items."
-                                sendProgress = if (queue.isEmpty()) 0f else succeeded.toFloat() / queue.size.toFloat()
-                                sendProgressText = status
-                                selectedTransferItems = emptyMap()
-                                selectionMode = false
-                                busy = false
                             }
                         }, enabled = !busy && ip.isNotBlank()) { Text(if (busy) "SENDING…" else "SEND") }
                     }
@@ -1991,6 +2306,7 @@ private fun recordSentHistory(context: android.content.Context, entry: String): 
     val prefs = context.getSharedPreferences("rayx_transfer_history", android.content.Context.MODE_PRIVATE)
     val updated = (listOf(entry) + readSentHistory(context)).take(100)
     prefs.edit().putString("sent", updated.joinToString("\n")).apply()
+    RayXTransferHistory.record(context, "sent", entry)
     return updated
 }
 
@@ -2117,7 +2433,7 @@ private fun isNewerVersion(latest: String, current: String): Boolean {
 
 private fun formatPlayerTime(ms: Long): String { val seconds = ms.coerceAtLeast(0L) / 1000L; return "%d:%02d".format(seconds / 60L, seconds % 60L) }
 
-private fun sendFile(context: android.content.Context, host: String, uri: Uri, mode: ConnectionMode, onProgress: (Long, Long) -> Unit): String {
+internal fun sendFile(context: android.content.Context, host: String, uri: Uri, mode: ConnectionMode, shouldStop: () -> String? = { null }, onProgress: (Long, Long) -> Unit): String {
     return try {
         val resolver = context.contentResolver
         val name = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
@@ -2129,23 +2445,49 @@ private fun sendFile(context: android.content.Context, host: String, uri: Uri, m
         val targetHost = host.trim().substringBefore('/').trim()
         if (targetHost.isBlank()) return if (mode == ConnectionMode.LOCAL) "Enter the recipient's local IP address." else "Enter the recipient's ZeroTier IP address."
         val bufferSize = 256 * 1024
+        val sha256 = java.security.MessageDigest.getInstance("SHA-256")
+        resolver.openInputStream(uri)?.buffered(bufferSize)?.use { digestInput ->
+            val digestBuffer = ByteArray(bufferSize)
+            while (true) {
+                shouldStop()?.let { return if (it == "pause") "Transfer paused." else "Transfer cancelled." }
+                val count = digestInput.read(digestBuffer)
+                if (count < 0) break
+                sha256.update(digestBuffer, 0, count)
+            }
+        } ?: return "Could not open the selected file."
+        val digestHex = sha256.digest().joinToString("") { "%02x".format(it) }
         Socket().use { socket ->
             socket.sendBufferSize = 1024 * 1024
             socket.receiveBufferSize = 1024 * 1024
             socket.connect(InetSocketAddress(targetHost, ReceiveService.PORT), 12_000)
             socket.soTimeout = 30_000
             val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream(), bufferSize))
-            output.writeUTF(if (mode == ConnectionMode.LOCAL) "RAYX2" else "RAYX2_ZT")
+            output.writeUTF(if (mode == ConnectionMode.LOCAL) "RAYX4" else "RAYX4_ZT")
             output.writeUTF(name)
             output.writeLong(size)
+            output.writeUTF(digestHex)
             output.flush()
-            var sent = 0L
-            var lastReportedBytes = 0L
+            val controlInput = java.io.DataInputStream(socket.getInputStream())
+            val resumeOffset = controlInput.readLong()
+            if (resumeOffset < 0L || resumeOffset > size) return "Receiver requested an invalid resume offset."
+            var sent = resumeOffset
+            var lastReportedBytes = sent
             var lastReportNanos = System.nanoTime()
-            onProgress(0L, size)
+            onProgress(sent, size)
             resolver.openInputStream(uri)?.buffered(bufferSize)?.use { input ->
                 val buffer = ByteArray(bufferSize)
+                var toSkip = resumeOffset
+                while (toSkip > 0L) {
+                    val skipped = input.skip(toSkip)
+                    if (skipped > 0L) toSkip -= skipped
+                    else {
+                        val discarded = input.read(buffer, 0, minOf(buffer.size.toLong(), toSkip).toInt())
+                        if (discarded < 0) throw java.io.EOFException("Selected file changed before resume.")
+                        toSkip -= discarded
+                    }
+                }
                 while (true) {
+                    shouldStop()?.let { return if (it == "pause") "Transfer paused." else "Transfer cancelled." }
                     val count = input.read(buffer)
                     if (count < 0) break
                     output.write(buffer, 0, count)
@@ -2160,7 +2502,7 @@ private fun sendFile(context: android.content.Context, host: String, uri: Uri, m
             } ?: return "Could not open the selected file."
             output.flush()
             onProgress(sent, size)
-            val ack = java.io.DataInputStream(socket.getInputStream()).readUTF()
+            val ack = controlInput.readUTF()
             if (ack != "OK") return "Receiver could not save the file: $ack"
         }
         "Sent $name successfully. Receiver confirmed it was saved."
@@ -2238,4 +2580,22 @@ private fun formatBytes(bytes: Long): String = when {
     bytes < 1024 * 1024 -> "%.1f KB".format(bytes / 1024.0)
     bytes < 1024L * 1024 * 1024 -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
     else -> "%.2f GB".format(bytes / (1024.0 * 1024.0 * 1024.0))
+}
+
+
+private fun selectedTransferItemSize(context: android.content.Context, uri: Uri): Long {
+    return try {
+        val fromQuery = context.contentResolver.query(
+            uri,
+            arrayOf(android.provider.OpenableColumns.SIZE),
+            null, null, null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                if (index >= 0 && !cursor.isNull(index)) cursor.getLong(index) else -1L
+            } else -1L
+        } ?: -1L
+        if (fromQuery >= 0L) fromQuery
+        else context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }?.coerceAtLeast(0L) ?: 0L
+    } catch (_: Exception) { 0L }
 }
