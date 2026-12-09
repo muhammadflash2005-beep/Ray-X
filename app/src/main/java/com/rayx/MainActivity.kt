@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.animation.AnimatedVisibility
@@ -113,8 +114,12 @@ class MainActivity : ComponentActivity() {
         shareIntentUris = extractRayXSharedUris(intent)
         directShareIp = intent.getStringExtra(EXTRA_DIRECT_SHARE_IP).orEmpty()
         val prefs = getSharedPreferences("rayx_theme", android.content.Context.MODE_PRIVATE)
-        val initial = prefs.getInt("background_rgb", RayXThemeTokens.LightThemes.first().background)
-        val initialAccent = prefs.getInt("accent_rgb", RayXThemeTokens.LightThemes.first().accent)
+        val storedBackground = prefs.getInt("background_rgb", Int.MIN_VALUE)
+        val storedAccent = prefs.getInt("accent_rgb", Int.MIN_VALUE)
+        val legacyDefault = storedBackground == RayXThemeTokens.LightThemes.first().background && storedAccent == RayXThemeTokens.LightThemes.first().accent
+        val initial = if (storedBackground == Int.MIN_VALUE || legacyDefault) RayXThemeTokens.DarkThemes.first().background else storedBackground
+        val initialAccent = if (storedAccent == Int.MIN_VALUE || legacyDefault) RayXThemeTokens.DarkThemes.first().accent else storedAccent
+        if (legacyDefault || storedBackground == Int.MIN_VALUE) prefs.edit().putInt("background_rgb", initial).putInt("accent_rgb", initialAccent).apply()
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 9001)
@@ -124,7 +129,7 @@ class MainActivity : ComponentActivity() {
             var accentRgb by remember { mutableIntStateOf(initialAccent) }
             val palette = remember(backgroundRgb, accentRgb) { buildRayXPalette(backgroundRgb, accentRgb) }
             CompositionLocalProvider(LocalRayXPalette provides palette) {
-                val scheme = if (palette.text == Color.White) darkColorScheme(primary = palette.accent, background = palette.background, surface = palette.panel, onBackground = palette.text, onSurface = palette.text) else lightColorScheme(primary = palette.accent, background = palette.background, surface = palette.panel, onBackground = palette.text, onSurface = palette.text)
+                val scheme = if (palette.isDark) darkColorScheme(primary = palette.accent, background = palette.background, surface = palette.panel, onBackground = palette.text, onSurface = palette.text) else lightColorScheme(primary = palette.accent, background = palette.background, surface = palette.panel, onBackground = palette.text, onSurface = palette.text)
                 MaterialTheme(colorScheme = scheme) {
                     RayXScreen(backgroundRgb = backgroundRgb, accentRgb = accentRgb, incomingSharedUris = shareIntentUris, incomingDirectShareIp = directShareIp, onBackgroundRgbChange = {
                         backgroundRgb = it
@@ -650,9 +655,28 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             delay(1200)
         }
     }
-    Column(Modifier.fillMaxSize().background(palette.background)) {
+    Column(
+        Modifier.fillMaxSize()
+            .background(if (palette.isDark) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF120D20), palette.background)) else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(palette.background, palette.panel)))
+            .drawBehind {
+                val gridStep = 36.dp.toPx()
+                val gridColor = Accent.copy(alpha = 0.045f)
+                var gridX = 0f
+                while (gridX <= size.width) {
+                    drawLine(gridColor, Offset(gridX, 0f), Offset(gridX, size.height), 0.7.dp.toPx())
+                    gridX += gridStep
+                }
+                var gridY = 0f
+                while (gridY <= size.height) {
+                    drawLine(gridColor, Offset(0f, gridY), Offset(size.width, gridY), 0.7.dp.toPx())
+                    gridY += gridStep
+                }
+                drawCircle(Accent.copy(alpha = 0.045f), size.minDimension * 0.34f, Offset(size.width * 0.94f, size.height * 0.13f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
+                drawCircle(Accent.copy(alpha = 0.028f), size.minDimension * 0.46f, Offset(size.width * 0.94f, size.height * 0.13f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
+            }
+    ) {
         Row(
-            Modifier.fillMaxWidth().background(Panel).padding(horizontal = 10.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Panel, palette.background, Panel))).padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = { page = "home" }) {
@@ -735,7 +759,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("APPEARANCE", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    Text("Choose one of ten colour themes. Your choice is saved automatically.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Choose one of eleven colour themes. Your choice is saved automatically.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("DARK THEMES", color = Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     RayXThemeTokens.DarkThemes.chunked(2).forEach { rowThemes ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -860,13 +884,11 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("WELCOME TO RAY-X", color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                Text("Share files.", color = palette.text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                                Text("Fast, simple transfers between your devices.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                                Text("RAY-X // TRANSFER CORE", color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Text("Move data. Instantly.", color = palette.text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                                Text("A secure, direct link between your devices.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                             }
-                            Box(Modifier.size(66.dp).clip(RoundedCornerShape(20.dp)).background(Accent.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
-                                Text("✦", color = Accent, style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Black)
-                            }
+                            RayXCoreGlyph(Modifier.size(96.dp), Accent)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                             Button(onClick = { page = "files" }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(14.dp)) {
@@ -919,7 +941,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }
                             IconButton(onClick = { showConnectionHelp = true }) { Icon(Icons.Rounded.HelpOutline, "Connection help", tint = Accent) }
                         }
-                        BoxWithConstraints(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(50)).background(Color(0xFF0C121B)).padding(4.dp)) {
+                        BoxWithConstraints(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(50)).background(Color(0xFF100B1D)).padding(4.dp)) {
                             val segmentWidth = maxWidth / 2
                             val offset by animateDpAsState(
                                 if (connectionMode == ConnectionMode.LOCAL) 0.dp else segmentWidth,

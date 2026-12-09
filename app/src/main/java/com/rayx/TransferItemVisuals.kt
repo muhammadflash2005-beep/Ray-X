@@ -100,7 +100,7 @@ fun TransferItemIcon(
     mime: String? = null,
     progress: Float? = null,
     completed: Boolean = false,
-    accent: Color = Color(0xFF16D6B0)
+    accent: Color = Color(0xFFB58CFF)
 ) {
     val key = transferCacheKey(file, uri, name)
     val bitmapState = produceState<Bitmap?>(initialValue = transferBitmapCache.get(key), key1 = key) {

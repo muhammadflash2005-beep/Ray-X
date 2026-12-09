@@ -6,9 +6,10 @@ import androidx.compose.ui.graphics.lerp
 
 data class RayXThemePreset(val name: String, val background: Int, val accent: Int)
 
-/** Ten curated appearance presets: five dark and five light. */
+/** Eleven curated appearance presets: six dark and five light. */
 object RayXThemeTokens {
     val DarkThemes = listOf(
+        RayXThemePreset("Violet Singularity", 0xFF080611.toInt(), 0xFFB58CFF.toInt()),
         RayXThemePreset("Shadow Monarch", 0xFF10090D.toInt(), 0xFFE53950.toInt()),
         RayXThemePreset("Obsidian Mint", 0xFF080B12.toInt(), 0xFF55E6D0.toInt()),
         RayXThemePreset("Midnight Blue", 0xFF091321.toInt(), 0xFF4C9BFF.toInt()),
@@ -31,10 +32,10 @@ object RayXThemeTokens {
     val LightPanel = Color(0xFFF5F7FA)
     val LightText = Color(0xFF182230)
     val LightMutedText = Color(0xFF475467)
-    val NearbyGradientStart = Color(0xFF1769E0)
-    val NearbyGradientEnd = Color(0xFF12A6A6)
-    val InternetGradientStart = Color(0xFF6554C0)
-    val InternetGradientEnd = Color(0xFF12A6A6)
+    val NearbyGradientStart = Color(0xFF7650C7)
+    val NearbyGradientEnd = Color(0xFF30204E)
+    val InternetGradientStart = Color(0xFF9A67FF)
+    val InternetGradientEnd = Color(0xFF3D4C9C)
 
     const val SpacingUnitDp = 8
     const val CardRadiusDp = 16
@@ -56,11 +57,11 @@ fun buildRayXPalette(backgroundRgb: Int, accentRgb: Int): RayXPalette {
     val background = Color(backgroundRgb)
     val luminance = 0.2126f * background.red + 0.7152f * background.green + 0.0722f * background.blue
     val dark = luminance < 0.48f
-    val panel = if (dark) lerp(background, Color.White, 0.085f) else lerp(background, Color.Black, 0.025f)
+    val panel = if (dark) lerp(background, Color(0xFF9B72FF), 0.105f) else lerp(background, Color.Black, 0.025f)
     val accent = Color(accentRgb)
     return if (dark) {
-        RayXPalette(background, panel, accent, Color.White, Color(0xFFB8C2D1),
-            Color(0xFF101A2B), Color(0xFF123D48), true)
+        RayXPalette(background, panel, accent, Color(0xFFF7F3FF), Color(0xFFC4B8D9),
+            Color(0xFF251443), Color(0xFF111A35), true)
     } else {
         RayXPalette(background, panel, accent, RayXThemeTokens.LightText,
             RayXThemeTokens.LightMutedText, RayXThemeTokens.NearbyGradientStart,
