@@ -41,6 +41,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -603,37 +604,49 @@ private fun RayXScreen(backgroundRgb: Int, incomingSharedUris: List<Uri>, incomi
                             }
                             if (isScanning) CircularProgressIndicator(Modifier.size(20.dp), color = Accent, strokeWidth = 2.dp)
                         }
-                        if (isScanning || discoveredDevices.isEmpty()) {
-                            ConnectionRadarDisplay(isScanning, Accent)
-                            if (discoveredDevices.isEmpty() && !isScanning) RayMascot(Accent, "Ray is looking for nearby devices")
-                        }
-                        AnimatedVisibility(savedPeers.isNotEmpty(), enter = if (reduceMotion) fadeIn() else fadeIn() + slideInVertically(initialOffsetY = { it / 3 })) {
+                        if (savedPeers.isNotEmpty()) {
                             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text("SAVED PEERS", color = Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                savedPeers.forEach { peer ->
-                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF0C121B))
-                                        .combinedClickable(
-                                            onClick = {
-                                                ip = peer.ip; connectedName = ""
-                                                status = "Selected saved peer " + peer.nickname.ifBlank { peer.name } + ". Tap Connect to request approval."
-                                            },
-                                            onLongClick = {
-                                                peerBeingEdited = peer
-                                                peerNicknameDraft = peer.nickname
-                                                peerAvatarDraft = peer.avatarColor
-                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            }
-                                        ).padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        DeviceAvatar(peer.nickname.ifBlank { peer.name }, if (peer.avatarColor != 0) Color(peer.avatarColor) else Accent)
-                                        Spacer(Modifier.width(10.dp))
-                                        Column(Modifier.weight(1f)) {
-                                            Text(peer.nickname.ifBlank { peer.name }, fontWeight = FontWeight.SemiBold)
-                                            Text(peer.ip, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                Text("FAVORITES", color = Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    savedPeers.forEach { peer ->
+                                        Column(
+                                            Modifier.width(76.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF0C121B))
+                                                .combinedClickable(
+                                                    onClick = {
+                                                        if (connectingIp.isBlank()) scope.launch {
+                                                            connectingIp = peer.ip
+                                                            status = "Requesting approval from " + peer.nickname.ifBlank { peer.name } + "…"
+                                                            val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(peer.ip, connectionMode) }
+                                                            if (result.accepted) {
+                                                                ip = result.peerIp
+                                                                connectedName = result.name.ifBlank { peer.nickname.ifBlank { peer.name } }
+                                                                peerPrefs.edit().putString("ip", result.peerIp).putString("name", connectedName).putBoolean("session_active", true).apply()
+                                                                savedPeers = savePeer(peerPrefs, connectionMode, result.peerIp, connectedName)
+                                                                status = "Connected to " + connectedName + ". Both devices can now send and receive files."
+                                                            } else status = result.message
+                                                            connectingIp = ""
+                                                        }
+                                                    },
+                                                    onLongClick = {
+                                                        peerBeingEdited = peer
+                                                        peerNicknameDraft = peer.nickname
+                                                        peerAvatarDraft = peer.avatarColor
+                                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    }
+                                                ).padding(9.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            DeviceAvatar(peer.nickname.ifBlank { peer.name }, if (peer.avatarColor != 0) Color(peer.avatarColor) else Accent)
+                                            Text(peer.nickname.ifBlank { peer.name }, maxLines = 2, minLines = 1, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                                         }
-                                        Text("USE", color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
+                        }
+                        if (isScanning || discoveredDevices.isEmpty()) {
+                            ConnectionRadarDisplay(isScanning, Accent)
+                            if (discoveredDevices.isEmpty() && !isScanning) RayMascot(Accent, "Ray is looking for nearby devices")
                         }
                         AnimatedVisibility(discoveredDevices.isNotEmpty(), enter = if (reduceMotion) fadeIn() else fadeIn() + slideInVertically(initialOffsetY = { it / 3 })) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1651,7 +1664,8 @@ private fun updateSavedPeer(prefs: android.content.SharedPreferences, mode: Conn
 
 private fun savePeer(prefs: android.content.SharedPreferences, mode: ConnectionMode, ip: String, name: String): List<DiscoveredDevice> {
     val current = loadSavedPeers(prefs, mode)
-    val updated = (listOf(DiscoveredDevice(name, ip, BuildConfig.VERSION_NAME, mode)) + current.filterNot { it.ip == ip }).take(30)
+    val previous = current.firstOrNull { it.ip == ip }
+    val updated = (listOf(DiscoveredDevice(name, ip, BuildConfig.VERSION_NAME, mode, previous?.nickname.orEmpty(), previous?.avatarColor ?: 0)) + current.filterNot { it.ip == ip }).take(30)
     val array = org.json.JSONArray()
     updated.forEach { peer ->
         array.put(org.json.JSONObject().put("name", peer.name).put("ip", peer.ip).put("version", peer.version).put("nickname", peer.nickname).put("avatarColor", peer.avatarColor))
