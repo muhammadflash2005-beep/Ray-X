@@ -148,7 +148,6 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun BrowserTools(query: String, onQuery: (String) -> Unit, sort: String, onSort: (String) -> Unit, ascending: Boolean, onAscending: (Boolean) -> Unit, grid: Boolean, onGrid: (Boolean) -> Unit, accent: Color, showView: Boolean = true) {
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -191,6 +190,8 @@ private fun queryRayXContacts(context: android.content.Context): List<RayXContac
     return output
 }
 
+@Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: List<Uri>, incomingDirectShareIp: String, onBackgroundRgbChange: (Int) -> Unit, onAccentRgbChange: (Int) -> Unit) {
     val palette = LocalRayXPalette.current
     val Ink = Color(0xFF17191D)
