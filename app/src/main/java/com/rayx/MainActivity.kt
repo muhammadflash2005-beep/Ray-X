@@ -676,24 +676,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             }
     ) {
         Row(
-            Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Panel, palette.background, Panel))).padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = { page = "home" }) {
-                Icon(Icons.Rounded.Menu, contentDescription = "Open connections", tint = Accent)
-            }
-            Column(Modifier.weight(1f)) {
-                Text("Ray-X", color = palette.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(if (connectedName.isNotBlank()) "Connected to $connectedName" else "Ready to share files", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
-            }
-            IconButton(onClick = { page = "history" }) {
-                Icon(Icons.Rounded.History, contentDescription = "Transfer history", tint = Accent)
-            }
-            IconButton(onClick = { page = "settings" }) {
-                Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = Accent)
-            }
-        }
-        Row(
             Modifier.fillMaxWidth().background(Panel).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
