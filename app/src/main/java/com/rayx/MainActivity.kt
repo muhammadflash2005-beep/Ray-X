@@ -13,6 +13,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -46,6 +53,10 @@ import androidx.compose.material.icons.rounded.CallReceived
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Router
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.*
 import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
@@ -58,6 +69,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -135,6 +149,8 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     var savedPeers by remember { mutableStateOf(emptyList<DiscoveredDevice>()) }
     var scanStatus by remember { mutableStateOf("Looking for Ray-X devices…") }
     var isScanning by remember { mutableStateOf(false) }
+    var showConnectionHelp by remember { mutableStateOf(false) }
+    var ipInvalid by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Choose Local or ZeroTier connection mode to begin.") }
     var busy by remember { mutableStateOf(false) }
     var updateBusy by remember { mutableStateOf(false) }
@@ -473,132 +489,216 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
             }
             }
             if (page == "home") {
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("CONNECTION TYPE", color = Accent, style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(onClick = { connectionMode = ConnectionMode.LOCAL }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (connectionMode == ConnectionMode.LOCAL) Accent else Panel, contentColor = if (connectionMode == ConnectionMode.LOCAL) Color.Black else MaterialTheme.colorScheme.onSurface)) { Text("LOCAL") }
-                        Button(onClick = { connectionMode = ConnectionMode.ZEROTIER }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (connectionMode == ConnectionMode.ZEROTIER) Accent else Panel, contentColor = if (connectionMode == ConnectionMode.ZEROTIER) Color.Black else MaterialTheme.colorScheme.onSurface)) { Text("ZEROTIER") }
-                    }
-                    Text(if (connectionMode == ConnectionMode.LOCAL) "Same Wi-Fi or mobile hotspot. This mode does not use ZeroTier." else "Uses the ZeroTier network already connected on this phone. Built-in ZeroTier is not included yet.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                val haptics = LocalHapticFeedback.current
+                val reduceMotion = remember {
+                    android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
                 }
-            }
-            Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(if (connectionMode == ConnectionMode.LOCAL) "LOCAL NETWORK CHECK" else "ZEROTIER NETWORK CHECK", color = Accent, style = MaterialTheme.typography.labelLarge)
-                    Text(if (connectionMode == ConnectionMode.LOCAL) "1. Connect both phones to the same Wi-Fi or hotspot.\n2. Keep Ray-X open on both phones.\n3. Select a discovered device or enter its local IP." else "1. Connect both phones to the same ZeroTier network.\n2. Confirm both devices are authorized.\n3. Select a discovered peer or enter its ZeroTier IP.")
-                }
-            }
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (connectionMode == ConnectionMode.LOCAL) "LOCAL DEVICES" else "ZEROTIER PEERS", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                        if (isScanning) Text("SCANNING…", color = Accent, style = MaterialTheme.typography.labelSmall)
-                    }
-                    if (savedPeers.isNotEmpty()) {
-                        Text("SAVED ${if (connectionMode == ConnectionMode.LOCAL) "LOCAL" else "ZEROTIER"} PEERS", color = Accent, style = MaterialTheme.typography.labelMedium)
-                        savedPeers.forEach { peer ->
-                            Row(Modifier.fillMaxWidth().clickable {
-                                ip = peer.ip
-                                connectedName = ""
-                                status = "Selected saved peer ${peer.name}. Tap Connect to request approval."
-                            }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Router, null, tint = Accent)
-                                Spacer(Modifier.width(8.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(peer.name, fontWeight = FontWeight.SemiBold)
-                                    Text(peer.ip, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("CONNECTION", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                Text("Choose how Ray-X reaches the other device", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                            }
+                            IconButton(onClick = { showConnectionHelp = true }) { Icon(Icons.Rounded.HelpOutline, "Connection help", tint = Accent) }
+                        }
+                        BoxWithConstraints(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(50)).background(Color(0xFF0C121B)).padding(4.dp)) {
+                            val segmentWidth = maxWidth / 2
+                            val offset by animateDpAsState(
+                                if (connectionMode == ConnectionMode.LOCAL) 0.dp else segmentWidth,
+                                if (reduceMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 360f),
+                                label = "connectionModePill"
+                            )
+                            Surface(Modifier.offset(x = offset).width(segmentWidth).fillMaxHeight(), shape = RoundedCornerShape(50), color = Accent) {}
+                            Row(Modifier.fillMaxSize()) {
+                                Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).clickable {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    connectionMode = ConnectionMode.LOCAL
+                                }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.Wifi, null, tint = if (connectionMode == ConnectionMode.LOCAL) Color(0xFF07110F) else Color.LightGray, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("Local Wi-Fi", color = if (connectionMode == ConnectionMode.LOCAL) Color(0xFF07110F) else Color.LightGray, fontWeight = FontWeight.SemiBold)
                                 }
-                                Text("USE", color = Accent, style = MaterialTheme.typography.labelSmall)
+                                Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).clickable {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    connectionMode = ConnectionMode.ZEROTIER
+                                }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.Public, null, tint = if (connectionMode == ConnectionMode.ZEROTIER) Color(0xFF07110F) else Color.LightGray, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("ZeroTier", color = if (connectionMode == ConnectionMode.ZEROTIER) Color(0xFF07110F) else Color.LightGray, fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
+                        Text(if (connectionMode == ConnectionMode.LOCAL) "Direct transfer over the same Wi-Fi or mobile hotspot." else "Connect both phones to the same authorized ZeroTier network.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     }
-                    if (isScanning) RadarDisplay(devices = discoveredDevices, scanStatus = "Scanning nearby devices…")
-                    if (discoveredDevices.isEmpty() && !isScanning) {
-                        Text(scanStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        discoveredDevices.forEach { device ->
-                            Row(Modifier.fillMaxWidth().clickable(enabled = connectingIp.isBlank()) {
-                                scope.launch {
-                                    connectingIp = device.ip
-                                    status = "Connecting to " + device.name + "…"
-                                    val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(device.ip, connectionMode) }
-                                    if (result.accepted) {
-                                        ip = result.peerIp
-                                        connectedName = result.name.ifBlank { device.name }
-                                        peerPrefs.edit().putString("ip", result.peerIp).putString("name", connectedName).putBoolean("session_active", true).apply()
-                                        savedPeers = savePeer(peerPrefs, connectionMode, result.peerIp, connectedName)
-                                        status = "Connected to " + connectedName + ". Both devices can now send and receive files."
-                                    } else {
-                                        connectedName = ""; ip = ""; peerPrefs.edit().remove("ip").remove("name").putBoolean("session_active", false).apply()
-                                        status = result.message
+                }
+                Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(if (connectionMode == ConnectionMode.LOCAL) "NEARBY DEVICES" else "ZEROTIER PEERS", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                Text(if (isScanning) "Searching for available Ray-X devices…" else scanStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (isScanning) CircularProgressIndicator(Modifier.size(20.dp), color = Accent, strokeWidth = 2.dp)
+                        }
+                        if (isScanning || discoveredDevices.isEmpty()) {
+                            ConnectionRadarDisplay(isScanning, Accent)
+                            if (discoveredDevices.isEmpty() && !isScanning) RayMascot(Accent, "Ray is looking for nearby devices")
+                        }
+                        AnimatedVisibility(savedPeers.isNotEmpty(), enter = if (reduceMotion) fadeIn() else fadeIn() + slideInVertically(initialOffsetY = { it / 3 })) {
+                            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text("SAVED PEERS", color = Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                savedPeers.forEach { peer ->
+                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF0C121B)).clickable {
+                                        ip = peer.ip; connectedName = ""
+                                        status = "Selected saved peer ${peer.name}. Tap Connect to request approval."
+                                    }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        DeviceAvatar(peer.name, Accent)
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(peer.name, fontWeight = FontWeight.SemiBold)
+                                            Text(peer.ip, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        Text("USE", color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                     }
-                                    connectingIp = ""
                                 }
-                            }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Router, null, tint = Accent)
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(device.name, fontWeight = FontWeight.SemiBold)
-                                    Text("${device.ip} • Ray-X ${device.version}", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        AnimatedVisibility(discoveredDevices.isNotEmpty(), enter = if (reduceMotion) fadeIn() else fadeIn() + slideInVertically(initialOffsetY = { it / 3 })) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                discoveredDevices.forEach { device ->
+                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                                        .background(if (ip == device.ip && connectedName.isNotBlank()) Accent.copy(alpha = 0.13f) else Color(0xFF0C121B))
+                                        .clickable(enabled = connectingIp.isBlank()) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            scope.launch {
+                                                connectingIp = device.ip
+                                                status = "Connecting to " + device.name + "…"
+                                                val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(device.ip, connectionMode) }
+                                                if (result.accepted) {
+                                                    ip = result.peerIp
+                                                    connectedName = result.name.ifBlank { device.name }
+                                                    peerPrefs.edit().putString("ip", result.peerIp).putString("name", connectedName).putBoolean("session_active", true).apply()
+                                                    savedPeers = savePeer(peerPrefs, connectionMode, result.peerIp, connectedName)
+                                                    status = "Connected to " + connectedName + ". Both devices can now send and receive files."
+                                                } else {
+                                                    connectedName = ""; ip = ""
+                                                    peerPrefs.edit().remove("ip").remove("name").putBoolean("session_active", false).apply()
+                                                    status = result.message
+                                                }
+                                                connectingIp = ""
+                                            }
+                                        }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        DeviceAvatar(device.name, Accent)
+                                        Spacer(Modifier.width(11.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(device.name, fontWeight = FontWeight.SemiBold)
+                                            Text("${device.ip} • Ray-X ${device.version}", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        Text(if (connectingIp == device.ip) "WAITING…" else if (ip == device.ip && connectedName.isNotBlank()) "CONNECTED" else "CONNECT", color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                    }
                                 }
-                                Text(if (connectingIp == device.ip) "CONNECTING…" else if (ip == device.ip && connectedName.isNotBlank()) "CONNECTED" else "CONNECT", color = Accent, style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
                 }
-            }
-            Text("SEND TO DEVICE", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            if (connectedName.isNotBlank()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("CONNECTED • " + connectedName + " • " + ip, color = Accent, modifier = Modifier.weight(1f))
-                    TextButton(onClick = {
-                        peerPrefs.edit().remove("ip").remove("name").putBoolean("session_active", false).apply()
-                        ip = ""; connectedName = ""
-                        status = "Disconnected."
-                    }) { Text("DISCONNECT") }
-                }
-            } else {
-                Text("Choose a detected device or enter its IP. The receiver must approve every connection request.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(value = ip, onValueChange = { ip = it; connectedName = "" }, modifier = Modifier.fillMaxWidth(), label = { Text("Receiver IP address") }, placeholder = { Text(if (connectionMode == ConnectionMode.LOCAL) "e.g. 192.168.1.20" else "e.g. 10.147.20.8") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                Button(onClick = {
-                    val target = ip.trim()
-                    scope.launch {
-                        connectingIp = target; status = "Requesting permission from " + target + "…"
-                        val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(target, connectionMode) }
-                        if (result.accepted) {
-                            ip = result.peerIp; connectedName = result.name
-                            peerPrefs.edit().putString("ip", result.peerIp).putString("name", result.name).putBoolean("session_active", true).apply()
-                            savedPeers = savePeer(peerPrefs, connectionMode, result.peerIp, result.name)
-                            status = "Connected to " + result.name + ". Both devices can now send and receive files."
-                        } else {
-                            connectedName = ""; peerPrefs.edit().remove("ip").remove("name").putBoolean("session_active", false).apply(); status = result.message
+                Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("SEND TO DEVICE", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                Text(if (connectedName.isNotBlank()) "Secure session established" else "Connect to a receiver to begin", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (connectedName.isNotBlank()) Surface(shape = RoundedCornerShape(50), color = Accent.copy(alpha = 0.16f)) {
+                                Text("CONNECTED", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            }
                         }
-                        connectingIp = ""
+                        if (connectedName.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Smartphone, null, tint = Accent)
+                                Spacer(Modifier.width(9.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(connectedName, fontWeight = FontWeight.SemiBold)
+                                    Text(ip, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                }
+                                TextButton(onClick = {
+                                    peerPrefs.edit().remove("ip").remove("name").putBoolean("session_active", false).apply()
+                                    ip = ""; connectedName = ""; status = "Disconnected."
+                                }) { Text("DISCONNECT", color = Accent) }
+                            }
+                        } else {
+                            Text("The receiver must approve every connection request.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                            val shake by animateFloatAsState(
+                                targetValue = if (ipInvalid) 1f else 0f,
+                                animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.45f, stiffness = 700f),
+                                label = "invalidIpShake"
+                            )
+                            OutlinedTextField(
+                                value = ip,
+                                onValueChange = { ip = it; connectedName = ""; ipInvalid = false },
+                                modifier = Modifier.fillMaxWidth().graphicsLayer { translationX = kotlin.math.sin(shake * Math.PI * 6.0).toFloat() * 9.dp.toPx() },
+                                label = { Text("Receiver IP address") },
+                                placeholder = { Text(if (connectionMode == ConnectionMode.LOCAL) "192.168.1.20" else "10.147.20.8") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                isError = ipInvalid
+                            )
+                            Button(onClick = {
+                                if (ip.isBlank()) {
+                                    ipInvalid = true
+                                    scope.launch { delay(420); ipInvalid = false }
+                                } else {
+                                    val target = ip.trim()
+                                    scope.launch {
+                                        connectingIp = target; status = "Requesting permission from " + target + "…"
+                                        val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(target, connectionMode) }
+                                        if (result.accepted) {
+                                            ip = result.peerIp; connectedName = result.name
+                                            peerPrefs.edit().putString("ip", result.peerIp).putString("name", result.name).putBoolean("session_active", true).apply()
+                                            savedPeers = savePeer(peerPrefs, connectionMode, result.peerIp, result.name)
+                                            status = "Connected to " + result.name + ". Both devices can now send and receive files."
+                                        } else {
+                                            connectedName = ""
+                                            peerPrefs.edit().remove("ip").remove("name").putBoolean("session_active", false).apply()
+                                            status = result.message
+                                        }
+                                        connectingIp = ""
+                                    }
+                                }
+                            }, enabled = connectingIp.isBlank(), modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(50)) {
+                                Text(if (connectingIp.isNotBlank()) "WAITING FOR APPROVAL…" else "CONNECT")
+                            }
+                        }
+                        Button(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy && ip.isNotBlank(), modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(50)) {
+                            Icon(Icons.Rounded.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text(if (busy) "TRANSFERRING…" else "CHOOSE FILE & SEND")
+                        }
+                        if (busy || sendProgressText.isNotBlank()) {
+                            LinearProgressIndicator(progress = { sendProgress }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Accent.copy(alpha = 0.18f))
+                            Text(sendProgressText, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
-                }, enabled = ip.isNotBlank() && connectingIp.isBlank(), modifier = Modifier.fillMaxWidth()) {
-                    Text(if (connectingIp.isNotBlank()) "WAITING FOR APPROVAL…" else "CONNECT")
                 }
-            }
-            Button(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy && ip.isNotBlank(), modifier = Modifier.fillMaxWidth().height(54.dp)) {
-                Icon(Icons.Rounded.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text(if (busy) "TRANSFERRING…" else "CHOOSE FILE & SEND")
-            }
-            if (busy || sendProgressText.isNotBlank()) {
-                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("SENDING", color = Accent, style = MaterialTheme.typography.labelLarge)
-                        LinearProgressIndicator(progress = { sendProgress }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Accent.copy(alpha = 0.18f))
-                        Text(sendProgressText)
+                        Text("RECEIVING", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        LinearProgressIndicator(progress = { receiveProgress }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Accent.copy(alpha = 0.18f))
+                        Text(receiveProgressText, style = MaterialTheme.typography.bodySmall)
+                        Text("Incoming requests appear here. Approve the sender on this device.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     }
                 }
-            }
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("RECEIVING", color = Accent, style = MaterialTheme.typography.labelLarge)
-                    LinearProgressIndicator(progress = { receiveProgress }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Accent.copy(alpha = 0.18f))
-                    Text(receiveProgressText)
+                if (showConnectionHelp) {
+                    ModalBottomSheet(onDismissRequest = { showConnectionHelp = false }, containerColor = Panel) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 30.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("CONNECTING WITH RAY-X", color = Accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("LOCAL WI-FI", fontWeight = FontWeight.Bold)
+                            Text("1. Connect both phones to the same Wi-Fi or hotspot.\n2. Keep Ray-X open on both phones.\n3. Choose the discovered phone, or enter its local IP.")
+                            HorizontalDivider(color = Accent.copy(alpha = 0.2f))
+                            Text("ZEROTIER", fontWeight = FontWeight.Bold)
+                            Text("1. Connect both phones to the same ZeroTier network.\n2. Confirm both devices are authorized.\n3. Choose a discovered peer, or enter its ZeroTier IP.")
+                            Text("The receiver always gets a connection request and must approve it before the session starts.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                 }
-            }
             }
             if (page == "apps") {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
@@ -1164,36 +1264,45 @@ private fun formatDuration(durationMs: Long): String {
 }
 
 @Composable
-private fun RadarDisplay(devices: List<DiscoveredDevice>, scanStatus: String) {
-    val Accent = LocalRayXPalette.current.accent
-    val transition = rememberInfiniteTransition(label = "rayxRadar")
-    val sweep = transition.animateFloat(
-        initialValue = 0f, targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
-        label = "radarSweep"
+private fun ConnectionRadarDisplay(isScanning: Boolean, accent: Color) {
+    val context = LocalContext.current
+    val reduceMotion = remember {
+        android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+    val pulse by animateFloatAsState(
+        targetValue = if (isScanning) 1f else 0.42f,
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.62f, stiffness = 90f),
+        label = "radarPulse"
     )
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        Canvas(Modifier.size(220.dp)) {
-            val center = Offset(size.width / 2f, size.height / 2f)
-            val radius = size.minDimension * 0.46f
-            for (fraction in listOf(1f, 0.72f, 0.44f)) {
-                drawCircle(Accent.copy(alpha = 0.35f), radius * fraction, center, style = Stroke(1.dp.toPx()))
-            }
-            drawLine(Accent.copy(alpha = 0.22f), Offset(center.x - radius, center.y), Offset(center.x + radius, center.y), 1.dp.toPx())
-            drawLine(Accent.copy(alpha = 0.22f), Offset(center.x, center.y - radius), Offset(center.x, center.y + radius), 1.dp.toPx())
-            rotate(sweep.value, center) {
-                drawLine(Accent.copy(alpha = 0.9f), center, Offset(center.x, center.y - radius), 3.dp.toPx())
-            }
-            devices.take(8).forEachIndexed { index, _ ->
-                val angle = Math.toRadians(index * 137.5 - 90.0)
-                val distance = radius * (0.42f + (index % 3) * 0.16f)
-                val point = Offset(center.x + kotlin.math.cos(angle).toFloat() * distance, center.y + kotlin.math.sin(angle).toFloat() * distance)
-                drawCircle(Accent.copy(alpha = 0.22f), 11.dp.toPx(), point)
-                drawCircle(Accent, 5.dp.toPx(), point)
-            }
-            drawCircle(Accent, 4.dp.toPx(), center)
+    Canvas(Modifier.fillMaxWidth().height(174.dp)) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val radius = 66.dp.toPx()
+        for (index in 0..2) {
+            val scale = 0.48f + index * 0.26f + pulse * 0.12f
+            drawCircle(accent.copy(alpha = 0.20f - index * 0.035f), radius * scale, center, style = Stroke(1.5.dp.toPx()))
         }
-        Text(scanStatus, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+        drawCircle(accent.copy(alpha = 0.10f), 23.dp.toPx(), center)
+        drawCircle(accent, 7.dp.toPx(), center)
+    }
+}
+
+@Composable
+private fun DeviceAvatar(name: String, accent: Color) {
+    Surface(Modifier.size(42.dp), shape = RoundedCornerShape(15.dp), color = accent.copy(alpha = 0.16f)) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(name.firstOrNull()?.uppercase() ?: "R", color = accent, fontWeight = FontWeight.Black)
+        }
+    }
+}
+
+@Composable
+private fun RayMascot(accent: Color, message: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Surface(Modifier.size(34.dp), shape = RoundedCornerShape(12.dp), color = accent.copy(alpha = 0.16f)) {
+            Box(contentAlignment = Alignment.Center) { Text("✦", color = accent, fontWeight = FontWeight.Black) }
+        }
+        Spacer(Modifier.width(9.dp))
+        Text(message, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
     }
 }
 
