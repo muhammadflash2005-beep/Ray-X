@@ -9,14 +9,14 @@ data class RayXThemePreset(val name: String, val background: Int, val accent: In
 /** Ten curated appearance presets: five dark and five light. */
 object RayXThemeTokens {
     val DarkThemes = listOf(
-        RayXThemePreset("Shadow Crimson", 0xFF10090D.toInt(), 0xFFE53950.toInt()),
+        RayXThemePreset("Shadow Monarch", 0xFF10090D.toInt(), 0xFFE53950.toInt()),
         RayXThemePreset("Obsidian Mint", 0xFF080B12.toInt(), 0xFF55E6D0.toInt()),
         RayXThemePreset("Midnight Blue", 0xFF091321.toInt(), 0xFF4C9BFF.toInt()),
         RayXThemePreset("Graphite Amber", 0xFF171717.toInt(), 0xFFFFB547.toInt()),
         RayXThemePreset("Forest Emerald", 0xFF0B1712.toInt(), 0xFF45C987.toInt())
     )
     val LightThemes = listOf(
-        RayXThemePreset("Snow Crimson", 0xFFFFFFFF.toInt(), 0xFFD7263D.toInt()),
+        RayXThemePreset("Hunter White", 0xFFFFFFFF.toInt(), 0xFFD7263D.toInt()),
         RayXThemePreset("Arctic Blue", 0xFFF4F8FF.toInt(), 0xFF2868C7.toInt()),
         RayXThemePreset("Pearl Teal", 0xFFF2FAF8.toInt(), 0xFF168C83.toInt()),
         RayXThemePreset("Ivory Amber", 0xFFFFF8EC.toInt(), 0xFFB87516.toInt()),
