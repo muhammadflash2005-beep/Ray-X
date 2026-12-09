@@ -1,5 +1,6 @@
 package com.rayx
 
+import android.content.Context
 import android.os.Build
 import java.net.Inet4Address
 import java.net.InetSocketAddress
@@ -49,7 +50,7 @@ object DeviceDiscovery {
     }
 
     fun scan(): List<DiscoveredDevice> = scanLocal()
-    fun scanLocal(): List<DiscoveredDevice> = scan(ConnectionMode.LOCAL)
+    fun scanLocal(context: Context): List<DiscoveredDevice> = (RayXNsdAdvertiser.discover(context) + scan(ConnectionMode.LOCAL)).distinctBy { it.ip }
     fun scanZeroTier(): List<DiscoveredDevice> = scan(ConnectionMode.ZEROTIER)
 
     private fun scan(mode: ConnectionMode): List<DiscoveredDevice> {
