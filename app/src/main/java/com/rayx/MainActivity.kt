@@ -1530,7 +1530,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                     if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
                                 }
                             }
-                        } else userApps.chunked(3).forEach { appRow ->
+                        } else userApps.chunked(5).forEach { appRow ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 appRow.forEach { app ->
                                     val key = "app:${app.packageName}"
@@ -1542,26 +1542,26 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                             if (apk.exists()) toggleSelection(SelectedTransferItem(key, "${app.label}.apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits))
                                             else status = "Cached APK missing. Scan apps again."
                                         }, onLongClick = { selectedAppInfo = app })
-                                        .padding(vertical = 10.dp), contentAlignment = Alignment.TopEnd) {
+                                        .padding(vertical = 6.dp), contentAlignment = Alignment.TopEnd) {
                                         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                             Surface(shape = MaterialTheme.shapes.large, color = Color.Black.copy(alpha = 0.16f), shadowElevation = 9.dp, modifier = Modifier.graphicsLayer(rotationX = 7f, rotationY = -7f, cameraDistance = 18f)) {
-                                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(52.dp).padding(5.dp))
+                                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(36.dp).padding(3.dp))
                                             }
-                                            Spacer(Modifier.height(8.dp))
-                                            Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelSmall)
                                             Text(formatBytes(app.apkSize), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                                         }
-                                        if (chosen) Surface(color = Accent, shape = androidx.compose.foundation.shape.CircleShape, shadowElevation = 6.dp, modifier = Modifier.padding(5.dp).size(23.dp)) {
+                                        if (chosen) Surface(color = Accent, shape = androidx.compose.foundation.shape.CircleShape, shadowElevation = 6.dp, modifier = Modifier.padding(3.dp).size(18.dp)) {
                                             Box(contentAlignment = Alignment.Center) { Text("✓", color = Color.Black, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium) }
                                         }
                                     }
                                 }
-                                repeat(3 - appRow.size) { Spacer(Modifier.weight(1f)) }
+                                repeat(5 - appRow.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                         Text("SYSTEM APPS", color = Accent, style = MaterialTheme.typography.labelLarge)
                         val systemApps = installedApps.filter { it.isSystem }
-                        systemApps.chunked(3).forEach { appRow ->
+                        systemApps.chunked(5).forEach { appRow ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 appRow.forEach { app ->
                                     val key = "app:${app.packageName}"
