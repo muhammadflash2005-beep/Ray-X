@@ -36,7 +36,10 @@ fun RayXBottomNavigation(
     selectedDestination: String,
     onDestinationSelected: (String) -> Unit
 ) {
-    val accent = LocalRayXPalette.current.accent
+    val palette = LocalRayXPalette.current
+    val accent = palette.accent
+    val navSurface = if (palette.isDark) Color(0xF20D0A17) else Color(0xF2FFFFFF)
+    val inactive = if (palette.isDark) Color(0xFF9D93AD) else Color(0xFF687386)
     val destinations = listOf(
         Triple("home", "Home", Icons.Rounded.Home),
         Triple("files", "Files", Icons.Rounded.FolderOpen),
@@ -45,8 +48,8 @@ fun RayXBottomNavigation(
     )
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-        color = Color(0xF20D0A17),
-        contentColor = Color(0xFFF7F3FF),
+        color = navSurface,
+        contentColor = palette.text,
         shape = RoundedCornerShape(25.dp),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.42f)),
         shadowElevation = 16.dp
@@ -59,7 +62,7 @@ fun RayXBottomNavigation(
             destinations.forEach { (destination, label, icon) ->
                 val selected = selectedDestination == destination
                 val tint by animateColorAsState(
-                    targetValue = if (selected) accent else Color(0xFF9D93AD),
+                    targetValue = if (selected) accent else inactive,
                     animationSpec = spring(stiffness = 500f),
                     label = "rayXNavIcon"
                 )
