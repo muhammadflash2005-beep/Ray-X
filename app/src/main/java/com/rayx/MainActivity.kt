@@ -129,7 +129,7 @@ class MainActivity : ComponentActivity() {
             var accentRgb by remember { mutableIntStateOf(initialAccent) }
             val palette = remember(backgroundRgb, accentRgb) { buildRayXPalette(backgroundRgb, accentRgb) }
             CompositionLocalProvider(LocalRayXPalette provides palette) {
-                val scheme = if (palette.text == Color.White) darkColorScheme(primary = palette.accent, background = palette.background, surface = palette.panel, onBackground = palette.text, onSurface = palette.text) else lightColorScheme(primary = palette.accent, background = palette.background, surface = palette.panel, onBackground = palette.text, onSurface = palette.text)
+                val scheme = if (palette.isDark) darkColorScheme(primary = palette.accent, background = palette.background, surface = palette.panel, onBackground = palette.text, onSurface = palette.text) else lightColorScheme(primary = palette.accent, background = palette.background, surface = palette.panel, onBackground = palette.text, onSurface = palette.text)
                 MaterialTheme(colorScheme = scheme) {
                     RayXScreen(backgroundRgb = backgroundRgb, accentRgb = accentRgb, incomingSharedUris = shareIntentUris, incomingDirectShareIp = directShareIp, onBackgroundRgbChange = {
                         backgroundRgb = it
