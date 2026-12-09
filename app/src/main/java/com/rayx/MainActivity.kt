@@ -1,6 +1,7 @@
 package com.rayx
 
 import android.content.Intent
+import android.provider.ContactsContract
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -99,6 +100,7 @@ import org.json.JSONObject
 
 private data class RayXUpdate(val version: String, val apkUrl: String)
 private data class MediaItemInfo(val name: String, val uri: Uri, val size: Long, val mime: String, val modified: Long, val durationMs: Long = 0L)
+private data class RayXContact(val id: String, val name: String, val phone: String, val uri: Uri)
 private data class SelectedTransferItem(val key: String, val name: String, val uri: Uri, val hasSplits: Boolean = false)
 private data class InstalledAppItem(val label: String, val packageName: String, val version: String, val versionCode: Long, val apkPath: String, val apkSize: Long, val hasSplits: Boolean, val isSystem: Boolean, val permissions: List<String>, val icon: android.graphics.Bitmap)
 
@@ -203,6 +205,13 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     val mediaPlayer = remember(context) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build() }
     DisposableEffect(mediaPlayer) { onDispose { mediaPlayer.release() } }
     var mediaCategory by remember { mutableStateOf("Images") }
+    var browserQuery by remember { mutableStateOf("") }
+    var browserSort by remember { mutableStateOf("Name") }
+    var browserAscending by remember { mutableStateOf(true) }
+    var browserGrid by remember { mutableStateOf(true) }
+    var contacts by remember { mutableStateOf(emptyList<RayXContact>()) }
+    var contactsGranted by remember { mutableStateOf(false) }
+    var contactsStatus by remember { mutableStateOf("Allow contacts access to browse and share contacts.") }
     var mediaItems by remember { mutableStateOf(emptyList<MediaItemInfo>()) }
     var mediaAccessGranted by remember { mutableStateOf(false) }
     var mediaStatus by remember { mutableStateOf("Grant media access to scan your library.") }
@@ -340,7 +349,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
         }
     }
     LaunchedEffect(page) {
-        if (page == "apps" && installedApps.isEmpty() && !appsLoading) {
+        if (page == "contacts" && contactsGranted) { contacts = withContext(Dispatchers.IO) { queryRayXContacts(context) }; contactsStatus = contacts.size.toString() + " contacts found." }\n        if (page == "apps" && installedApps.isEmpty() && !appsLoading) {
             appsLoading = true
             installedApps = withContext(Dispatchers.IO) { loadInstalledAppsCached(context, false) }
             appsLoading = false
@@ -354,6 +363,11 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             selectedFolderUri = uri
             folderStatus = folderCategory + " folder selected. Scanning…"
         }
+    }
+    val contactsPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        contactsGranted = granted
+        if (granted) scope.launch { contacts = withContext(Dispatchers.IO) { queryRayXContacts(context) }; contactsStatus = contacts.size.toString() + " contacts found." }
+        else contactsStatus = "Contacts permission was not granted."
     }
     val mediaPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         mediaAccessGranted = hasMediaPermission(context, mediaCategory)
@@ -537,13 +551,13 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 Triple("photos", "Photos", Icons.Rounded.Image),
                 Triple("videos", "Videos", Icons.Rounded.Image),
                 Triple("music", "Music", Icons.Rounded.MusicNote),
-                Triple("files", "Files", Icons.Rounded.FolderOpen)
+                Triple("files", "Files", Icons.Rounded.FolderOpen),\n                Triple("contacts", "Contacts", Icons.Rounded.Smartphone)
             ).forEach { (target, label, icon) ->
                 val selected = when (target) {
                     "photos" -> page == "media" && mediaCategory == "Images"
                     "videos" -> page == "media" && mediaCategory == "Videos"
                     "music" -> page == "media" && mediaCategory == "Audio"
-                    "files" -> page == "folders"
+                    "files" -> page == "folders"\n                    "contacts" -> page == "contacts"
                     else -> page == target
                 }
                 Surface(
@@ -552,7 +566,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             "photos" -> { page = "media"; mediaCategory = "Images" }
                             "videos" -> { page = "media"; mediaCategory = "Videos" }
                             "music" -> { page = "media"; mediaCategory = "Audio" }
-                            "files" -> page = "folders"
+                            "files" -> page = "folders"\n                            "contacts" -> page = "contacts"
                             else -> page = target
                         }
                     },
@@ -1063,8 +1077,20 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Text("INSTALLED APPS", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                         Text("Tap to select • Long press for info", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                     }
-                        val userApps = installedApps.filter { !it.isSystem }
-                        userApps.chunked(3).forEach { appRow ->
+                        BrowserTools(query = browserQuery, onQuery = { browserQuery = it }, sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = browserGrid, onGrid = { browserGrid = it }, accent = Accent)
+                        val userApps = installedApps.filter { !it.isSystem }.filter { it.label.contains(browserQuery, true) || it.packageName.contains(browserQuery, true) }.let { list -> if (browserSort == "Size") list.sortedBy { it.apkSize }.let { if (browserAscending) it else it.reversed() } else list.sortedBy { it.label.lowercase() }.let { if (browserAscending) it else it.reversed() } }
+                        if (!browserGrid) {
+                            userApps.forEach { app ->
+                                val key = "app:" + app.packageName
+                                val chosen = selectedTransferItems.containsKey(key)
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (chosen) Accent.copy(alpha = 0.16f) else Panel).combinedClickable(onClick = { val apk = File(app.apkPath); if (apk.exists()) toggleSelection(SelectedTransferItem(key, app.label + ".apk", FileProvider.getUriForFile(context, context.packageName + ".fileprovider", apk), app.hasSplits)) else status = "Cached APK missing. Scan apps again." }, onLongClick = { selectedAppInfo = app }).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(42.dp))
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) { Text(app.label, maxLines = 1); Text(formatBytes(app.apkSize), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
+                                    if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        } else userApps.chunked(3).forEach { appRow ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 appRow.forEach { app ->
                                     val key = "app:${app.packageName}"
