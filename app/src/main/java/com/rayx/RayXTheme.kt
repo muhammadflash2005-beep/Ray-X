@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.lerp
 
 data class RayXThemePreset(val name: String, val background: Int, val accent: Int)
 
-/** Ten curated appearance presets: five dark and five light. */
+/** Eleven curated appearance presets: six dark and five light. */
 object RayXThemeTokens {
     val DarkThemes = listOf(
         RayXThemePreset("Violet Singularity", 0xFF080611.toInt(), 0xFFB58CFF.toInt()),
