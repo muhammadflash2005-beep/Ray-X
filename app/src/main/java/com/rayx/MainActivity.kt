@@ -61,6 +61,7 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.*
 import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
@@ -1019,10 +1020,10 @@ private fun RayXScreen(backgroundRgb: Int, incomingSharedUris: List<Uri>, incomi
                                     .background(if (chosen) Accent.copy(alpha = 0.16f) else Color.Transparent)
                                     .clickable { if (selectionMode) toggleSelection(SelectedTransferItem(key, item.name, item.uri)) else activePlayerItem = item }
                                     .padding(vertical = 10.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.FolderOpen, null, tint = Accent, modifier = Modifier.size(34.dp))
+                                    Icon(Icons.Rounded.MusicNote, contentDescription = "Audio file", tint = Accent, modifier = Modifier.size(34.dp))
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text(item.name, maxLines = 1)
+                                        Text(item.name, maxLines = 2)
                                         Text(formatBytes(item.size) + " • " + item.mime, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                                     }
                                     Text(if (chosen) "✓" else if (selectionMode) "SELECT" else "PLAY", color = Accent, style = MaterialTheme.typography.labelSmall)

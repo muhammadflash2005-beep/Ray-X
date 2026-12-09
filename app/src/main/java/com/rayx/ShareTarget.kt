@@ -14,7 +14,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Movie
@@ -149,7 +149,7 @@ private fun ShareFileChip(file: SharedRayXFile, accent: Color, panel: Color) {
                     val icon = when {
                         file.mime.startsWith("image/") -> Icons.Rounded.Image
                         file.mime.startsWith("video/") -> Icons.Rounded.Movie
-                        file.mime.startsWith("audio/") -> Icons.Rounded.AudioFile
+                        file.mime.startsWith("audio/") -> Icons.Rounded.MusicNote
                         file.mime == "application/vnd.android.package-archive" -> Icons.Rounded.Apps
                         else -> Icons.Rounded.Description
                     }
