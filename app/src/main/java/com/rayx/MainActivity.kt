@@ -234,7 +234,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             }
         } else { qrPayload = null; qrSecondsRemaining = 60 }
     }
-    var page by remember { mutableStateOf("apps") }
+    var page by remember { mutableStateOf("home") }
     var sharedFiles by remember { mutableStateOf(emptyList<SharedRayXFile>()) }
     LaunchedEffect(incomingSharedUris) {
         if (incomingSharedUris.isNotEmpty()) {
@@ -506,16 +506,9 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             delay(1200)
         }
     }
-    Row(Modifier.fillMaxSize()) {
-        Column(Modifier.width(56.dp).fillMaxHeight().background(Panel).padding(horizontal = 4.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            listOf(Triple("apps", Icons.Rounded.Apps, "Apps"), Triple("media", Icons.Rounded.Image, "Media"), Triple("folders", Icons.Rounded.FolderOpen, "Files"), Triple("history", Icons.Rounded.History, "History"), Triple("home", Icons.Rounded.Router, "Connections"), Triple("settings", Icons.Rounded.Settings, "Settings")).forEach { (target, icon, label) ->
-                Surface(Modifier.size(44.dp).clip(MaterialTheme.shapes.large).clickable { page = target; if (target == "media") mediaCategory = "Images" }, color = if (page == target) Accent.copy(alpha = 0.22f) else Color.Transparent, shape = MaterialTheme.shapes.large) {
-                    Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, tint = if (page == target) Accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(23.dp)) }
-                }
-            }
-        }
-        Surface(Modifier.weight(1f).fillMaxHeight(), color = Ink) {
-        Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = 14.dp, top = 18.dp, end = 14.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(Modifier.fillMaxSize()) {
+        Surface(Modifier.weight(1f).fillMaxWidth(), color = Ink) {
+        Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = 16.dp, top = 18.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             if (page == "settings") {
             var red by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 16) and 0xFF).toFloat()) }
             var green by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 8) and 0xFF).toFloat()) }
@@ -958,6 +951,36 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }
                         }
                     )
+                }
+            }
+            if (page == "files") {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("YOUR FILES", color = Accent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Choose what you want to browse or share from this device.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { page = "media"; mediaCategory = "Images" }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Image, null, tint = Accent, modifier = Modifier.size(26.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) { Text("Photos & media", fontWeight = FontWeight.SemiBold); Text("Images, videos and music", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+                                Icon(Icons.Rounded.FolderOpen, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { page = "apps" }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Apps, null, tint = Accent, modifier = Modifier.size(26.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) { Text("Installed apps", fontWeight = FontWeight.SemiBold); Text("Select and share APK files", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+                                Icon(Icons.Rounded.FolderOpen, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { page = "folders" }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.FolderOpen, null, tint = Accent, modifier = Modifier.size(26.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) { Text("Shared folders", fontWeight = FontWeight.SemiBold); Text("Browse Downloads and selected folders", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+                                Icon(Icons.Rounded.FolderOpen, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
                 }
             }
             if (page == "apps") {
@@ -1489,7 +1512,27 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 ) { Icon(Icons.Rounded.SwapVert, contentDescription = "Toggle Send and Receive bar") }
             }
         }
-    }
+        if (page != "share") {
+            val activeDestination = when (page) {
+                "home" -> "home"
+                "history" -> "history"
+                "settings" -> "me"
+                else -> "files"
+            }
+            RayXBottomNavigation(
+                selectedDestination = activeDestination,
+                onDestinationSelected = { destination ->
+                    page = when (destination) {
+                        "home" -> "home"
+                        "files" -> "files"
+                        "history" -> "history"
+                        else -> "settings"
+                    }
+                    if (destination == "files") screenScrollState.scrollTo(0)
+                    if (destination == "files") mediaCategory = "Images"
+                }
+            )
+        }
     }
 }
 
