@@ -8,7 +8,7 @@ Ray-X is a native Android file-transfer app built with Kotlin and Jetpack Compos
 - **Pairing:** expiring one-time Ray-X QR codes, manual IP entry, receiver approval, and saved peers.
 - **Local discovery:** subnet scanning plus mDNS service discovery on the local network.
 - **Temporary receiver hotspot:** create an Android LocalOnlyHotspot, display its Wi-Fi details in a QR code, and let the sender request the network through Android's system Wi-Fi approval flow.
-- **Transfer integrity and recovery:** SHA-256 verification and resumable partial transfers when the receiver retains its partial file.
+- **Transfer integrity and recovery:** SHA-256 verification, resumable partial transfers, and a foreground bulk-send queue with notification pause, resume and cancel controls.
 - **File library:** Apps, Photos, Videos, Music, Files and Contacts; multi-selection, select-all actions where supported, and selected-size totals.
 - **Phone Replicate:** multi-category selection hub. App migration transfers APK installers only; Android does not permit copying another app's private data.
 - **PC Connect:** PIN-protected local HTTP page for uploading files from a computer and downloading files already received by Ray-X.
