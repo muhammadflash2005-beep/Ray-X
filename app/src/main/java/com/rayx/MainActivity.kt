@@ -71,6 +71,12 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import android.webkit.MimeTypeMap
 import java.io.File
+import java.util.concurrent.TimeUnit
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -103,7 +109,19 @@ private data class RayXUpdate(val version: String, val apkUrl: String)
 private data class MediaItemInfo(val name: String, val uri: Uri, val size: Long, val mime: String, val modified: Long, val durationMs: Long = 0L)
 private data class RayXContact(val id: String, val name: String, val phone: String, val uri: Uri)
 private data class SelectedTransferItem(val key: String, val name: String, val uri: Uri, val hasSplits: Boolean = false)
-private data class InstalledAppItem(val label: String, val packageName: String, val version: String, val versionCode: Long, val apkPath: String, val apkSize: Long, val hasSplits: Boolean, val isSystem: Boolean, val permissions: List<String>, val icon: android.graphics.Bitmap)
+private data class InstalledAppItem(val label: String, val packageName: String, val version: String, val versionCode: Long, val apkPath: String, val apkSize: Long, val hasSplits: Boolean, val isSystem: Boolean, val permissions: List<String>, val icon: android.graphics.Bitmap, val lastUpdated: Long)
+
+class RayXAppScanWorker(context: android.content.Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = try {
+        withContext(Dispatchers.IO) { loadInstalledAppsCached(applicationContext, true) }
+        Result.success()
+    } catch (_: Exception) { Result.retry() }
+}
+
+private fun scheduleRayXAppAutoScan(context: android.content.Context) {
+    val request = PeriodicWorkRequestBuilder<RayXAppScanWorker>(2, TimeUnit.HOURS).build()
+    WorkManager.getInstance(context).enqueueUniquePeriodicWork("rayx_app_auto_scan_2h", ExistingPeriodicWorkPolicy.KEEP, request)
+}
 
 class MainActivity : ComponentActivity() {
     private var shareIntentUris by mutableStateOf(emptyList<Uri>())
@@ -111,6 +129,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        scheduleRayXAppAutoScan(this)
         shareIntentUris = extractRayXSharedUris(intent)
         directShareIp = intent.getStringExtra(EXTRA_DIRECT_SHARE_IP).orEmpty()
         val prefs = getSharedPreferences("rayx_theme", android.content.Context.MODE_PRIVATE)
@@ -1491,16 +1510,10 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             Text("APPS", color = Accent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             TextButton(onClick = { selectionMode = !selectionMode }) { Text(if (selectionMode) "DONE" else "SELECT") }
                         }
-                        Text("Tap SELECT, then tap as many apps as you want. Tap again to remove one from the selection.", style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = {
-                            appsLoading = true
-                            scope.launch {
-                                installedApps = withContext(Dispatchers.IO) { loadInstalledAppsCached(context, true) }
-                                appsLoading = false
-                            }
-                        }, enabled = !appsLoading) { Text(if (appsLoading) "SCANNING…" else "SCAN APPS") }
-                        Text("${installedApps.size} apps found", color = Accent, style = MaterialTheme.typography.labelSmall)
-                        OutlinedButton(onClick = {
+                        Text("Apps refresh automatically every 2 hours.", style = MaterialTheme.typography.bodySmall, color = palette.mutedText)
+                        val lastAppScan = context.getSharedPreferences("rayx_app_library", android.content.Context.MODE_PRIVATE).getLong("last_scan_at", 0L)
+                        Text(if (lastAppScan > 0L) "${installedApps.size} apps • Last scan: " + java.text.SimpleDateFormat("dd MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(lastAppScan)) else "${installedApps.size} apps • First scan pending", color = Accent, style = MaterialTheme.typography.labelSmall)
+                        if (selectedTransferItems.keys.any { it.startsWith("app:") }) OutlinedButton(onClick = {
                             val next = selectedTransferItems.toMutableMap()
                             installedApps.forEach { app ->
                                 val apk = File(app.apkPath)
@@ -1526,7 +1539,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (chosen) Accent.copy(alpha = 0.16f) else Panel).combinedClickable(onClick = { val apk = File(app.apkPath); if (apk.exists()) toggleSelection(SelectedTransferItem(key, app.label + ".apk", FileProvider.getUriForFile(context, context.packageName + ".fileprovider", apk), app.hasSplits)) else status = "Cached APK missing. Scan apps again." }, onLongClick = { selectedAppInfo = app }).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(42.dp))
                                     Spacer(Modifier.width(10.dp))
-                                    Column(Modifier.weight(1f)) { Text(app.label, maxLines = 1); Text(formatBytes(app.apkSize), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
+                                    Column(Modifier.weight(1f)) { Text(app.label, maxLines = 1); Text(formatBytes(app.apkSize) + " • " + java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(app.lastUpdated)), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
                                     if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
                                 }
                             }
@@ -1576,7 +1589,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                         .padding(vertical = 10.dp), contentAlignment = Alignment.TopEnd) {
                                         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                             Surface(shape = MaterialTheme.shapes.large, color = Color.Black.copy(alpha = 0.16f), shadowElevation = 9.dp, modifier = Modifier.graphicsLayer(rotationX = 7f, rotationY = -7f, cameraDistance = 18f)) {
-                                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(52.dp).padding(5.dp))
+                                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(36.dp).padding(3.dp))
                                             }
                                             Spacer(Modifier.height(8.dp))
                                             Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
@@ -1587,7 +1600,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                         }
                                     }
                                 }
-                                repeat(3 - appRow.size) { Spacer(Modifier.weight(1f)) }
+                                repeat(5 - appRow.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -2633,10 +2646,11 @@ private fun loadInstalledAppsCached(context: android.content.Context, forceResca
                 pm.getApplicationLabel(info).toString(), info.packageName, pkg.versionName ?: "Unknown",
                 pkg.versionCode.toLong(), apk.absolutePath, apk.length(), !info.splitSourceDirs.isNullOrEmpty(),
                 (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0,
-                pkg.requestedPermissions?.toList() ?: emptyList(), info.loadIcon(pm).toBitmap(64, 64)
+                pkg.requestedPermissions?.toList() ?: emptyList(), info.loadIcon(pm).toBitmap(64, 64), pkg.lastUpdateTime
             )
         } catch (_: Exception) { null }
     }.sortedBy { it.label.lowercase() }
+    prefs.edit().putLong("last_scan_at", System.currentTimeMillis()).apply()
     if (!sameSnapshot) {
         val array = org.json.JSONArray()
         result.forEach { app ->
