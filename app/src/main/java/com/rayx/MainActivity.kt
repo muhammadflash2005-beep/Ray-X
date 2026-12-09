@@ -309,7 +309,10 @@ private fun RayXScreen(backgroundRgb: Int, incomingSharedUris: List<Uri>, incomi
             previous = current
         }
     }
-    LaunchedEffect(savedPeers) { refreshRayXDirectShareShortcuts(context, savedPeers) }
+    LaunchedEffect(savedPeers, localPeerPrefs, zeroTierPeerPrefs) {
+        val recentPeers = (loadSavedPeers(localPeerPrefs, ConnectionMode.LOCAL) + loadSavedPeers(zeroTierPeerPrefs, ConnectionMode.ZEROTIER)).distinctBy { it.ip }.take(4)
+        refreshRayXDirectShareShortcuts(context, recentPeers)
+    }
     LaunchedEffect(Unit) { sentHistory = readSentHistory(context) }
     LaunchedEffect(activePlayerItem?.uri) {
         val item = activePlayerItem
