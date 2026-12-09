@@ -34,5 +34,5 @@ fun refreshRayXDirectShareShortcuts(context: Context, peers: List<DiscoveredDevi
         if (Build.VERSION.SDK_INT >= 30) builder.setLongLived(true)
         builder.build()
     }
-    manager.dynamicShortcuts = shortcuts
+    manager.setDynamicShortcuts(shortcuts)
 }
