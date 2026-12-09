@@ -1262,7 +1262,21 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }
                             grouped.forEach { (groupName, groupItems) ->
                                 Text(groupName, color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                groupItems.chunked(3).forEach { mediaRow ->
+                                if (!browserGrid) {
+                                    groupItems.forEach { item ->
+                                        val key = "media:${item.uri}"
+                                        val chosen = selectedTransferItems.containsKey(key)
+                                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (chosen) Accent.copy(alpha = 0.16f) else Panel).clickable {
+                                            if (selectionMode) toggleSelection(SelectedTransferItem(key, item.name, item.uri))
+                                            else if (mediaCategory == "Images") selectedImagePreview = item else activePlayerItem = item
+                                        }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(if (mediaCategory == "Videos") Icons.Rounded.Image else Icons.Rounded.Image, null, tint = Accent, modifier = Modifier.size(38.dp))
+                                            Spacer(Modifier.width(10.dp))
+                                            Column(Modifier.weight(1f)) { Text(item.name, maxLines = 1); Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
+                                            if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                } else groupItems.chunked(3).forEach { mediaRow ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                         mediaRow.forEach { item ->
                                             val key = "media:${item.uri}"
