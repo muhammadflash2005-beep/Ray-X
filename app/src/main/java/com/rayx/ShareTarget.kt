@@ -81,12 +81,13 @@ fun ShareToScreen(
     files: List<SharedRayXFile>,
     favorites: List<DiscoveredDevice>,
     nearby: List<DiscoveredDevice>,
+    preferredDeviceIp: String = "",
     accent: Color,
     panel: Color,
     onSend: (DiscoveredDevice) -> Unit,
     onCancel: () -> Unit
 ) {
-    val devices = (favorites + nearby).distinctBy { it.ip }
+    val devices = (favorites + nearby).distinctBy { it.ip }.sortedBy { if (it.ip == preferredDeviceIp) 0 else 1 }
     val total = files.filter { it.size >= 0 }.sumOf { it.size }
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -111,10 +111,12 @@ private data class InstalledAppItem(val label: String, val packageName: String, 
 
 class MainActivity : ComponentActivity() {
     private var shareIntentUris by mutableStateOf(emptyList<Uri>())
+    private var directShareIp by mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         shareIntentUris = extractRayXSharedUris(intent)
+        directShareIp = intent.getStringExtra(EXTRA_DIRECT_SHARE_IP).orEmpty()
         val prefs = getSharedPreferences("rayx_theme", android.content.Context.MODE_PRIVATE)
         val initial = prefs.getInt("background_rgb", android.graphics.Color.rgb(8, 11, 18))
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
@@ -127,7 +129,7 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalRayXPalette provides palette) {
                 val scheme = if (palette.text == Color.White) darkColorScheme(primary = palette.accent, background = palette.background, surface = palette.panel, onBackground = palette.text, onSurface = palette.text) else lightColorScheme(primary = palette.accent, background = palette.background, surface = palette.panel, onBackground = palette.text, onSurface = palette.text)
                 MaterialTheme(colorScheme = scheme) {
-                    RayXScreen(backgroundRgb = backgroundRgb, incomingSharedUris = shareIntentUris, onBackgroundRgbChange = {
+                    RayXScreen(backgroundRgb = backgroundRgb, incomingSharedUris = shareIntentUris, incomingDirectShareIp = directShareIp, onBackgroundRgbChange = {
                         backgroundRgb = it
                         prefs.edit().putInt("background_rgb", it).apply()
                     })
@@ -140,12 +142,13 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         shareIntentUris = extractRayXSharedUris(intent)
+        directShareIp = intent.getStringExtra(EXTRA_DIRECT_SHARE_IP).orEmpty()
     }
 }
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
-private fun RayXScreen(backgroundRgb: Int, incomingSharedUris: List<Uri>, onBackgroundRgbChange: (Int) -> Unit) {
+private fun RayXScreen(backgroundRgb: Int, incomingSharedUris: List<Uri>, incomingDirectShareIp: String, onBackgroundRgbChange: (Int) -> Unit) {
     val palette = LocalRayXPalette.current
     val Ink = palette.background
     val Panel = palette.panel
@@ -305,6 +308,7 @@ private fun RayXScreen(backgroundRgb: Int, incomingSharedUris: List<Uri>, onBack
             previous = current
         }
     }
+    LaunchedEffect(savedPeers) { refreshRayXDirectShareShortcuts(context, savedPeers) }
     LaunchedEffect(Unit) { sentHistory = readSentHistory(context) }
     LaunchedEffect(activePlayerItem?.uri) {
         val item = activePlayerItem
@@ -818,6 +822,7 @@ private fun RayXScreen(backgroundRgb: Int, incomingSharedUris: List<Uri>, onBack
                         files = sharedFiles,
                         favorites = savedPeers,
                         nearby = discoveredDevices,
+                        preferredDeviceIp = incomingDirectShareIp,
                         accent = Accent,
                         panel = Panel,
                         onCancel = { page = "home"; sharedFiles = emptyList() },
