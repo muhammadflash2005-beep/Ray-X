@@ -1,5 +1,5 @@
 {
-  "version": "0.7.0",
-  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.7.0/app-release.apk",
-  "notes": "Ray-X v0.7.0 merges the latest platform and interface work into the main release. Includes the Solo Leveling-inspired Hunter System home interface, ARISE panel, crimson system styling, Dungeon Gateway connection screen, Hunter White default theme, and retained Local Wi-Fi, ZeroTier, QR pairing, file browsing, transfers, history, and in-app updater."
+  "version": "0.8.0",
+  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.8.0/app-release.apk",
+  "notes": "Ray-X v0.8.0 introduces the Futuristic Sci-Fi Violet redesign: a deep-space violet interface, animated orbital transfer core, subtle technical grid, illuminated panels, and a floating system navigation bar. Existing Local Wi-Fi, ZeroTier, QR pairing, PC connection, file and media browsing, multi-select, transfer engine, history, storage, and in-app updates are preserved."
 }
