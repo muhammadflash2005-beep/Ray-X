@@ -289,6 +289,11 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
         } else { qrPayload = null; qrSecondsRemaining = 60 }
     }
     var page by remember { mutableStateOf("apps") }
+    val hotspotController = remember(context) { RayXHotspotController(context) }
+    var hotspotInfo by remember { mutableStateOf<RayXHotspotInfo?>(null) }
+    var hotspotStatus by remember { mutableStateOf("Create a temporary Ray-X Wi-Fi network for a nearby device.") }
+    var hotspotBusy by remember { mutableStateOf(false) }
+    DisposableEffect(hotspotController) { onDispose { hotspotController.stop() } }
     val pcServer = remember(context) { PcTransferServer(context) }
     var pcPin by remember { mutableStateOf("") }
     var pcUrl by remember { mutableStateOf("") }
@@ -1209,6 +1214,47 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             Text("Connection mode: ${if (connectionMode == ConnectionMode.LOCAL) "Local Wi-Fi" else "ZeroTier"}", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                             Button(onClick = { showMyQrSheet = true }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
                                 Text("SHOW CONNECTION QR")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    if (hotspotInfo == null && !hotspotBusy) {
+                                        hotspotBusy = true
+                                        hotspotStatus = "Asking Android to create a temporary Wi-Fi network…"
+                                        hotspotController.start(
+                                            onReady = { info ->
+                                                hotspotInfo = info
+                                                hotspotBusy = false
+                                                hotspotStatus = "Hotspot ready. Connect the other device to this network, then use the address below."
+                                            },
+                                            onStopped = {
+                                                hotspotInfo = null
+                                                hotspotBusy = false
+                                                hotspotStatus = "Hotspot stopped."
+                                            },
+                                            onError = { message ->
+                                                hotspotBusy = false
+                                                hotspotStatus = message
+                                            }
+                                        )
+                                    } else if (hotspotInfo != null) {
+                                        hotspotController.stop()
+                                        hotspotInfo = null
+                                        hotspotStatus = "Hotspot stopped."
+                                    }
+                                },
+                                enabled = !hotspotBusy,
+                                modifier = Modifier.fillMaxWidth().height(48.dp)
+                            ) {
+                                Text(if (hotspotInfo != null) "STOP RAY-X HOTSPOT" else if (hotspotBusy) "STARTING HOTSPOT…" else "CREATE WI-FI HOTSPOT")
+                            }
+                            Text(hotspotStatus, color = palette.mutedText, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                            hotspotInfo?.let { info ->
+                                val hotspotQr = remember(info) { createQrBitmap(info.qrPayload(android.os.Build.MODEL ?: "Android device")) }
+                                if (hotspotQr != null) Image(bitmap = hotspotQr.asImageBitmap(), contentDescription = "Ray-X hotspot Wi-Fi QR", modifier = Modifier.size(190.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(8.dp))
+                                Text("NETWORK: ${info.ssid}", color = Accent, fontWeight = FontWeight.Bold)
+                                Text("PASSWORD: ${info.password}", color = palette.text, style = MaterialTheme.typography.bodySmall)
+                                Text("RAY-X ADDRESS: ${info.ip}:${info.port}", color = palette.text, style = MaterialTheme.typography.bodySmall)
+                                Text("Scan the QR to read the Wi-Fi details, join this network in Android Wi-Fi settings, then connect using the Ray-X address above. Android requires the joining device to approve the Wi-Fi connection.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                             }
                             Text("The sender must scan your code or enter your address, then you approve the connection.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                         }
