@@ -30,7 +30,7 @@ fun refreshRayXDirectShareShortcuts(context: Context, peers: List<DiscoveredDevi
             .setIcon(Icon.createWithResource(context, R.drawable.rayx_icon))
             .setIntent(intent)
             .setCategories(setOf(RAYX_SHARE_CATEGORY))
-        if (Build.VERSION.SDK_INT >= 29) builder.setPerson(android.app.Person.Builder().setName(peer.name).build())
+        if (Build.VERSION.SDK_INT >= 29) builder.setPersons(arrayOf(android.app.Person.Builder().setName(peer.name).build()))
         if (Build.VERSION.SDK_INT >= 30) builder.setLongLived(true)
         builder.build()
     }
