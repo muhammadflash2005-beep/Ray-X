@@ -131,7 +131,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit) {
     val palette = LocalRayXPalette.current
     val Ink = palette.background
