@@ -38,49 +38,46 @@ jobs:
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/rayx-release.jks" >> "$GITHUB_ENV"
           echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
-      - name: Build signed release APK (retry transient repository errors)
+      - name: Read release version and notes
         shell: bash
         run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)"
+          if [[ -z "$VERSION" ]]; then echo "Could not read versionName"; exit 1; fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=v$VERSION" >> "$GITHUB_ENV"
+          echo "NOTES<<EOF" >> "$GITHUB_ENV"
+          jq -r '.notes' update.json >> "$GITHUB_ENV"
+          echo "EOF" >> "$GITHUB_ENV"
+      - name: Build signed release APK
+        shell: bash
+        run: |
+          set -euo pipefail
           for attempt in 1 2 3 4; do
             echo "Gradle build attempt $attempt of 4"
-            if gradle --no-daemon --max-workers=2 assembleRelease; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 4 ]; then
-              delay=$((attempt * 30))
-              echo "Build failed; waiting ${delay}s before retrying."
-              sleep "$delay"
-            fi
+            if gradle --no-daemon --max-workers=2 assembleRelease; then exit 0; fi
+            if [ "$attempt" -lt 4 ]; then sleep $((attempt * 30)); fi
           done
-          echo "Build failed after 4 attempts."
           exit 1
       - name: Verify APK signature
         shell: bash
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
-          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          if [[ ! -x "$APKSIGNER" ]]; then
-            echo "Android SDK apksigner was not found at: $APKSIGNER"
-            ls -la "$ANDROID_HOME/build-tools/35.0.0" || true
-            exit 1
-          fi
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
-      - name: Publish signed APK as GitHub Release
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+      - name: Publish signed APK to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
-          TAG="v0.6.6"
           APK="app/build/outputs/apk/release/app-release.apk"
-          NOTES="Ray-X v0.6.6 updates the app navigation and file browsing experience, with the four-tab bottom navigation and scroll behavior fixes. Includes the QR pairing and connection improvements from v0.6.4 and v0.6.3."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK#app-release.apk" --clobber
           else
-            gh release create "$TAG" "$APK#app-release.apk" --title "Ray-X v0.6.6" --notes "$NOTES"
+            gh release create "$TAG" "$APK#app-release.apk" --title "Ray-X $TAG" --notes "$NOTES"
           fi
-      - name: Upload signed APK
+      - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Ray-X-signed-release-apk
