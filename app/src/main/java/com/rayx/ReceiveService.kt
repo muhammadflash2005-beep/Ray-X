@@ -11,6 +11,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
@@ -108,8 +109,8 @@ class ReceiveService : Service() {
                     response.flush(); return
                 }
                 val transferMode = when (token) {
-                    "RAYX2", "RAYX2_LOCAL" -> ConnectionMode.LOCAL
-                    "RAYX2_ZT" -> ConnectionMode.ZEROTIER
+                    "RAYX2", "RAYX2_LOCAL", "RAYX3" -> ConnectionMode.LOCAL
+                    "RAYX2_ZT", "RAYX3_ZT" -> ConnectionMode.ZEROTIER
                     else -> {
                         response.writeUTF("Unsupported transfer version. Update both Ray-X apps.")
                         response.flush(); return
@@ -123,6 +124,10 @@ class ReceiveService : Service() {
                 }
                 val name = input.readUTF().replace(Regex("[^A-Za-z0-9._ -]"), "_").take(120).ifBlank { "received_file" }
                 val size = input.readLong()
+                val expectedSha256 = if (token == "RAYX3" || token == "RAYX3_ZT") input.readUTF().lowercase() else null
+                if (expectedSha256 != null && !expectedSha256.matches(Regex("[0-9a-f]{64}"))) {
+                    response.writeUTF("ERROR: Invalid SHA-256 checksum header."); response.flush(); return
+                }
                 if (size < 0 || size > MAX_FILE_BYTES) { response.writeUTF("File size is invalid or exceeds the 10 GB limit."); response.flush(); return }
                 val dir = getExternalFilesDir("Received") ?: File(filesDir, "Received")
                 if (!dir.exists() && !dir.mkdirs()) throw java.io.IOException("Cannot create Received folder")
@@ -130,6 +135,7 @@ class ReceiveService : Service() {
                 val tempFile = File(dir, outputFile.name + ".part")
                 publishState(0f, "Receiving " + name + " • 0%")
                 updateNotification("Receiving " + name, 0, size)
+                val digest = if (expectedSha256 != null) MessageDigest.getInstance("SHA-256") else null
                 FileOutputStream(tempFile).use { fileOut ->
                     BufferedOutputStream(fileOut, 256 * 1024).use { out ->
                         val buffer = ByteArray(256 * 1024)
@@ -143,6 +149,7 @@ class ReceiveService : Service() {
                             val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
                             if (count < 0) throw java.io.EOFException("Sender disconnected before completion")
                             out.write(buffer, 0, count)
+                            digest?.update(buffer, 0, count)
                             remaining -= count
                             received += count
                             val now = System.nanoTime()
@@ -162,6 +169,13 @@ class ReceiveService : Service() {
                         }
                         out.flush()
                         fileOut.fd.sync()
+                    }
+                }
+                if (expectedSha256 != null) {
+                    val actual = digest?.digest()?.joinToString("") { "%02x".format(it) }
+                    if (actual != expectedSha256) {
+                        tempFile.delete()
+                        throw java.io.IOException("SHA-256 verification failed. The received file was discarded.")
                     }
                 }
                 if (!tempFile.renameTo(outputFile)) { outputFile = uniqueFile(dir, name); if (!tempFile.renameTo(outputFile)) throw java.io.IOException("Could not finalize received file") }
