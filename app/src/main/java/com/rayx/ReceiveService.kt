@@ -179,8 +179,17 @@ class ReceiveService : Service() {
                     }
                 }
                 if (!tempFile.renameTo(outputFile)) { outputFile = uniqueFile(dir, name); if (!tempFile.renameTo(outputFile)) throw java.io.IOException("Could not finalize received file") }
+                val publicUri = ReceivedStorage.publish(this, outputFile)
                 response.writeUTF("OK"); response.flush()
-                publishState(1f, "Received and saved: " + outputFile.name)
+                val publicFolder = when {
+                    outputFile.extension.lowercase() in listOf("jpg", "jpeg", "png", "gif", "webp") -> "Pictures"
+                    outputFile.extension.lowercase() in listOf("mp4", "mkv", "webm", "mov", "3gp") -> "Movies"
+                    outputFile.extension.lowercase() in listOf("mp3", "m4a", "aac", "ogg", "wav", "flac") -> "Music"
+                    else -> "Downloads"
+                }
+                val savedMessage = "Received and saved: " + outputFile.name +
+                    if (publicUri != null) " • available in " + publicFolder + "/Ray-X" else " • stored in Ray-X app storage"
+                publishState(1f, savedMessage)
                 updateNotification("Received: " + outputFile.name, size, size)
             } catch (e: Exception) {
                 try { response.writeUTF("ERROR: " + (e.message ?: "file could not be saved")); response.flush() } catch (_: Exception) {}
