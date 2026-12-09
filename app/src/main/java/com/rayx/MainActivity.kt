@@ -230,6 +230,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var receiveProgress by remember { mutableFloatStateOf(0f) }
     var receiveProgressText by remember { mutableStateOf("") }
     var receivedFiles by remember { mutableStateOf(listOf<File>()) }
+    var filePendingDelete by remember { mutableStateOf<File?>(null) }
     var sentHistory by remember { mutableStateOf(emptyList<String>()) }
     var installedApps by remember { mutableStateOf(emptyList<InstalledAppItem>()) }
     var appsLoading by remember { mutableStateOf(false) }
@@ -682,6 +683,22 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
         }
         Surface(Modifier.weight(1f).fillMaxWidth(), color = palette.background) {
         Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 92.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            filePendingDelete?.let { file ->
+                AlertDialog(
+                    onDismissRequest = { filePendingDelete = null },
+                    title = { Text("Delete received file?") },
+                    text = { Text("Delete ${file.name} from Ray-X storage? This cannot be undone.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val deleted = file.delete()
+                            if (deleted) receivedFiles = receivedFiles.filterNot { it == file }
+                            status = if (deleted) "Deleted ${file.name}." else "Could not delete ${file.name}."
+                            filePendingDelete = null
+                        }) { Text("DELETE", color = Color(0xFFFF7777)) }
+                    },
+                    dismissButton = { TextButton(onClick = { filePendingDelete = null }) { Text("CANCEL") } }
+                )
+            }
             if (page == "settings") {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1849,12 +1866,17 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("HUNTER STATISTICS • SENT (${sentHistory.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
                     if (sentHistory.isEmpty()) Text("Files you send will appear here.", color = Color.LightGray)
+                    else TextButton(onClick = {
+                        sentHistory = emptyList()
+                        context.getSharedPreferences("rayx_transfer_history", android.content.Context.MODE_PRIVATE).edit().remove("sent").apply()
+                        RayXTransferHistory.clear(context, "sent")
+                    }) { Text("CLEAR SENT HISTORY", color = Accent) }
                     sentHistory.forEach { entry -> Text(entry, style = MaterialTheme.typography.bodySmall) }
                     HorizontalDivider(color = Accent.copy(alpha = 0.2f))
                     Text("INVENTORY • RECEIVED (${receivedFiles.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
                     if (receivedFiles.isEmpty()) Text("Your received files will appear here.", color = Color.LightGray)
                     receivedFiles.forEach { file ->
-                        Row(Modifier.fillMaxWidth().clickable {
+                        Row(Modifier.fillMaxWidth().combinedClickable(onClick = {
                             try {
                                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                                 val ext = file.extension.lowercase()
@@ -1862,7 +1884,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 context.startActivity(Intent.createChooser(view, "Open ${file.name}"))
                             } catch (_: Exception) { status = "No app found to open ${file.name}" }
-                        }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        }, onLongClick = { filePendingDelete = file }).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             TransferItemIcon(context, file.name, file = file, modifier = Modifier.size(42.dp), accent = Accent, completed = true)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
