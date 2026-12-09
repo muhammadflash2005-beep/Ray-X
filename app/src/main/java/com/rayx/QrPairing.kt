@@ -93,7 +93,7 @@ private fun findRayXAddress(mode: ConnectionMode): String? {
             val network = interfaces.nextElement()
             if (!network.isUp || network.isLoopback) continue
             val label = (network.name + " " + network.displayName).lowercase()
-            val tunnel = label.contains("zt") || label.contains("zerotier")
+            val tunnel = label.contains("zt") || label.contains("zerotier") || label.contains("tun") || label.contains("vpn")
             val wifiOrLan = listOf("wlan", "wifi", "ap", "p2p", "eth", "en").any { label.contains(it) }
             val cellular = label.contains("rmnet") || label.contains("cell")
             for (entry in network.interfaceAddresses) {
