@@ -6,10 +6,10 @@ import androidx.compose.ui.graphics.lerp
 
 /** Shared design tokens for Ray-X screens. */
 object RayXThemeTokens {
-    const val ClassicLightBackground: Int = 0xFFFFFFFF.toInt()
-    const val ClassicLightAccent: Int = 0xFF1769E0.toInt()
-    const val DarkBackground: Int = 0xFF080B12.toInt()
-    const val DarkAccent: Int = 0xFF55E6D0.toInt()
+    val ClassicLightBackground: Int = 0xFFFFFFFF.toInt()
+    val ClassicLightAccent: Int = 0xFF1769E0.toInt()
+    val DarkBackground: Int = 0xFF080B12.toInt()
+    val DarkAccent: Int = 0xFF55E6D0.toInt()
 
     val LightPanel = Color(0xFFF5F7FA)
     val LightText = Color(0xFF182230)
