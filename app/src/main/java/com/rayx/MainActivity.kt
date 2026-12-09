@@ -2150,20 +2150,97 @@ private fun ConnectionRadarDisplay(isScanning: Boolean, accent: Color) {
     val reduceMotion = remember {
         android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
-    val pulse by animateFloatAsState(
-        targetValue = if (isScanning) 1f else 0.42f,
-        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.62f, stiffness = 90f),
-        label = "radarPulse"
+    val sweepTransition = rememberInfiniteTransition(label = "radarSweep")
+    val sweepAngle by sweepTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 3200, easing = LinearEasing)),
+        label = "radarSweepAngle"
     )
-    Canvas(Modifier.fillMaxWidth().height(174.dp)) {
+    val rotation = if (isScanning && !reduceMotion) sweepAngle else 28f
+    val radarBlue = Color(0xFF168BFF)
+    val radarCyan = Color(0xFF42E8FF)
+
+    Canvas(Modifier.fillMaxWidth().height(260.dp)) {
         val center = Offset(size.width / 2f, size.height / 2f)
-        val radius = 66.dp.toPx()
-        for (index in 0..2) {
-            val scale = 0.48f + index * 0.26f + pulse * 0.12f
-            drawCircle(accent.copy(alpha = 0.20f - index * 0.035f), radius * scale, center, style = Stroke(1.5.dp.toPx()))
+        val radius = minOf(size.width * 0.43f, size.height * 0.44f)
+        val outerRadius = radius * 1.08f
+
+        // Dark radar field and concentric range rings.
+        drawCircle(Color(0xFF061A38).copy(alpha = 0.42f), radius * 1.12f, center)
+        for (ring in 1..4) {
+            drawCircle(
+                color = radarBlue.copy(alpha = if (ring == 4) 0.48f else 0.22f),
+                radius = radius * ring / 4f,
+                center = center,
+                style = Stroke(width = if (ring == 4) 2.4.dp.toPx() else 1.dp.toPx())
+            )
         }
-        drawCircle(accent.copy(alpha = 0.10f), 23.dp.toPx(), center)
-        drawCircle(accent, 7.dp.toPx(), center)
+
+        // Radial bearing lines.
+        for (bearing in 0 until 36) {
+            val angle = Math.toRadians((bearing * 10.0) - 90.0)
+            val inner = radius * 0.08f
+            val outer = radius * 0.98f
+            val start = Offset(center.x + kotlin.math.cos(angle).toFloat() * inner, center.y + kotlin.math.sin(angle).toFloat() * inner)
+            val finish = Offset(center.x + kotlin.math.cos(angle).toFloat() * outer, center.y + kotlin.math.sin(angle).toFloat() * outer)
+            drawLine(radarCyan.copy(alpha = if (bearing % 3 == 0) 0.22f else 0.09f), start, finish, 0.8.dp.toPx())
+        }
+
+        // Outer segmented compass ring and fine tick marks.
+        drawCircle(radarBlue.copy(alpha = 0.82f), outerRadius, center, style = Stroke(width = 5.dp.toPx()))
+        for (tick in 0 until 120) {
+            val angle = Math.toRadians((tick * 3.0) - 90.0)
+            val major = tick % 10 == 0
+            val r1 = outerRadius + if (major) 1.dp.toPx() else 3.dp.toPx()
+            val r2 = outerRadius + if (major) 13.dp.toPx() else 7.dp.toPx()
+            drawLine(
+                radarCyan.copy(alpha = if (major) 0.95f else 0.36f),
+                Offset(center.x + kotlin.math.cos(angle).toFloat() * r1, center.y + kotlin.math.sin(angle).toFloat() * r1),
+                Offset(center.x + kotlin.math.cos(angle).toFloat() * r2, center.y + kotlin.math.sin(angle).toFloat() * r2),
+                if (major) 2.dp.toPx() else 1.dp.toPx()
+            )
+        }
+
+        // Rotating illuminated sweep sector.
+        rotate(rotation, center) {
+            val sweepPath = androidx.compose.ui.graphics.Path().apply {
+                moveTo(center.x, center.y)
+                arcTo(
+                    androidx.compose.ui.geometry.Rect(center.x - radius, center.y - radius, center.x + radius, center.y + radius),
+                    -58f,
+                    58f,
+                    false
+                )
+                close()
+            }
+            drawPath(
+                sweepPath,
+                brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                    colors = listOf(radarCyan.copy(alpha = 0.40f), radarBlue.copy(alpha = 0.20f), radarBlue.copy(alpha = 0.015f)),
+                    center = center,
+                    radius = radius
+                )
+            )
+            val beamAngle = Math.toRadians(-58.0)
+            drawLine(
+                radarCyan.copy(alpha = 0.95f),
+                center,
+                Offset(center.x + kotlin.math.cos(beamAngle).toFloat() * radius, center.y + kotlin.math.sin(beamAngle).toFloat() * radius),
+                2.dp.toPx()
+            )
+        }
+
+        // Detected signal points and center pulse.
+        val signals = listOf(22f to 0.76f, 132f to 0.82f, 218f to 0.70f, 292f to 0.88f, 344f to 0.58f)
+        signals.forEachIndexed { index, (degrees, distance) ->
+            val angle = Math.toRadians(degrees.toDouble() - 90.0)
+            val point = Offset(center.x + kotlin.math.cos(angle).toFloat() * radius * distance, center.y + kotlin.math.sin(angle).toFloat() * radius * distance)
+            drawCircle(radarCyan.copy(alpha = 0.16f), (5 + index % 2 * 2).dp.toPx(), point)
+            drawCircle(radarCyan.copy(alpha = 0.92f), 3.dp.toPx(), point)
+        }
+        drawCircle(radarCyan.copy(alpha = 0.18f), 13.dp.toPx(), center)
+        drawCircle(radarCyan, 5.dp.toPx(), center)
     }
 }
 
