@@ -291,6 +291,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     }
     var page by remember { mutableStateOf("apps") }
     val hotspotController = remember(context) { RayXHotspotController(context) }
+    val wifiJoinController = remember(context) { RayXWifiJoinController(context) }
+    var hotspotWifiJoined by remember { mutableStateOf(false) }
     var hotspotInfo by remember { mutableStateOf<RayXHotspotInfo?>(null) }
     var scannedHotspot by remember { mutableStateOf<RayXHotspotInfo?>(null) }
     var hotspotStatus by remember { mutableStateOf("Create a temporary Ray-X Wi-Fi network for a nearby device.") }
@@ -298,7 +300,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     val hotspotPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         hotspotStatus = if (results.values.all { it }) "Permission granted. Tap Create Wi-Fi Hotspot again." else "Nearby Wi-Fi permission is required. Allow it in Android settings to create a hotspot."
     }
-    DisposableEffect(hotspotController) { onDispose { hotspotController.stop() } }
+    DisposableEffect(hotspotController, wifiJoinController) { onDispose { hotspotController.stop(); wifiJoinController.release() } }
     val pcServer = remember(context) { PcTransferServer(context) }
     var pcPin by remember { mutableStateOf("") }
     var pcUrl by remember { mutableStateOf("") }
@@ -1145,9 +1147,15 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         val hotspotPairing = parseRayXHotspotPayload(raw)
                         if (hotspotPairing != null) {
                             scannedHotspot = hotspotPairing
+                            hotspotWifiJoined = false
                             connectionMode = ConnectionMode.LOCAL
                             ip = hotspotPairing.ip
-                            status = "Join the receiver Wi-Fi network, then tap Connect."
+                            wifiJoinController.join(
+                                hotspotPairing,
+                                onConnecting = { status = "Approve Android's Wi-Fi prompt to join ${hotspotPairing.ssid}…" },
+                                onConnected = { hotspotWifiJoined = true; status = "Joined receiver Wi-Fi. Tap Connect to request receiver approval." },
+                                onError = { message -> status = message; hotspotWifiJoined = false }
+                            )
                         } else {
                         val pairing = parseRayXPairingPayload(raw)
                         if (pairing == null) status = "That QR code is not a valid Ray-X pairing code."
@@ -1222,15 +1230,17 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     AlertDialog(
                         onDismissRequest = { scannedHotspot = null },
                         title = { Text("Join receiver Wi-Fi") },
-                        text = { Text("Network: ${hotspot.ssid}\nPassword: ${hotspot.password}\n\nJoin this network in Android Wi-Fi settings. Return to Ray-X and tap Connect using ${hotspot.ip}.") },
+                        text = { Text(if (hotspotWifiJoined) "Connected to ${hotspot.ssid}. Ray-X is ready to request approval from ${hotspot.ip}. Close this message and tap Connect." else "Network: ${hotspot.ssid}\nPassword: ${hotspot.password}\n\n${status}\n\nIf automatic joining is unavailable, open Wi-Fi settings and join manually. Receiver address: ${hotspot.ip}.") },
                         confirmButton = {
                             TextButton(onClick = {
                                 scannedHotspot = null
-                                try { context.startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)) }
-                                catch (_: Exception) { status = "Open Wi-Fi settings and join ${hotspot.ssid} manually." }
-                            }) { Text("OPEN WI-FI SETTINGS") }
+                                if (!hotspotWifiJoined) {
+                                    try { context.startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)) }
+                                    catch (_: Exception) { status = "Open Wi-Fi settings and join ${hotspot.ssid} manually." }
+                                }
+                            }) { Text(if (hotspotWifiJoined) "CONTINUE" else "OPEN WI-FI SETTINGS") }
                         },
-                        dismissButton = { TextButton(onClick = { scannedHotspot = null }) { Text("LATER") } }
+                        dismissButton = { TextButton(onClick = { scannedHotspot = null }) { Text("CLOSE") } }
                     )
                 }
                 if (cameraPermissionDenied) {
