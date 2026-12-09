@@ -19,7 +19,13 @@ data class RayXTransferHistoryEntry(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val direction: String,
     val displayText: String,
-    val timestamp: Long = System.currentTimeMillis()
+    val fileName: String = displayText.substringBefore(" •").substringAfter(": ").trim(),
+    val uri: String? = null,
+    val mimeType: String? = null,
+    val size: Long = 0L,
+    val peerName: String? = null,
+    val timestamp: Long = System.currentTimeMillis(),
+    val status: String = "completed"
 )
 
 @Dao
