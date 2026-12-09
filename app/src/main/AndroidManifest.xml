@@ -38,6 +38,7 @@
             <intent-filter><action android:name="android.service.chooser.ChooserTargetService" /></intent-filter>
         </service>
         <service android:name=".ReceiveService" android:exported="false" android:foregroundServiceType="dataSync"/>
+        <service android:name=".OutgoingTransferService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <receiver android:name=".PackageChangeReceiver" android:enabled="true" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.PACKAGE_ADDED" />
