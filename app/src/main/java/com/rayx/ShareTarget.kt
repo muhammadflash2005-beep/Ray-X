@@ -150,7 +150,7 @@ private fun ShareFileChip(file: SharedRayXFile, accent: Color, panel: Color) {
                         file.mime.startsWith("image/") -> Icons.Rounded.Image
                         file.mime.startsWith("video/") -> Icons.Rounded.Movie
                         file.mime.startsWith("audio/") -> Icons.Rounded.MusicNote
-                        file.mime == "application/vnd.android.package-archive" -> Icons.Rounded.Apps
+                        file.mime == "application/vnd.android.package-archive" -> Icons.Rounded.Android
                         else -> Icons.Rounded.Description
                     }
                     Icon(icon, file.mime, tint = accent, modifier = Modifier.size(34.dp))
