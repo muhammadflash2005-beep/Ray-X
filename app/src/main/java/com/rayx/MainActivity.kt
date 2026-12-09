@@ -424,6 +424,21 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
         val recentPeers = (loadSavedPeers(localPeerPrefs, ConnectionMode.LOCAL) + loadSavedPeers(zeroTierPeerPrefs, ConnectionMode.ZEROTIER)).distinctBy { it.ip }.take(4)
         refreshRayXDirectShareShortcuts(context, recentPeers)
     }
+    LaunchedEffect(busy) {
+        while (busy) {
+            val prefs = context.getSharedPreferences(OutgoingTransferService.PREFS, android.content.Context.MODE_PRIVATE)
+            val active = prefs.getBoolean("active", false)
+            val progress = prefs.getFloat("progress", 0f)
+            val message = prefs.getString("message", "") ?: ""
+            sendProgress = progress
+            if (message.isNotBlank()) sendProgressText = message
+            if (!active) {
+                if (message.isNotBlank()) status = message
+                busy = false
+            } else if (message.isNotBlank()) status = message
+            delay(300)
+        }
+    }
     LaunchedEffect(Unit) {
         sentHistory = withContext(Dispatchers.IO) {
             val stored = try { RayXTransferHistory.read(context, "sent") } catch (_: Exception) { emptyList() }
@@ -2024,34 +2039,27 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Button(onClick = {
                             val queue = selectedTransferItems.values.toList()
                             if (ip.isBlank()) { page = "home"; status = "Connect to a recipient before sending the selected items." }
-                            else if (!busy && queue.isNotEmpty()) scope.launch {
-                                busy = true
-                                sendProgress = 0f
-                                val results = withContext(Dispatchers.IO) {
-                                    queue.mapIndexed { index, item ->
-                                        val result = sendFile(context, ip.trim(), item.uri, connectionMode) { done, total ->
-                                            val fraction = if (total > 0L) done.toFloat() / total.toFloat() else 0f
-                                            scope.launch {
-                                                activeTransferName = item.name
-                                                activeTransferUri = item.uri
-                                                sendProgress = ((index + fraction) / queue.size.toFloat()).coerceIn(0f, 1f)
-                                                sendProgressText = "Sending ${index + 1}/${queue.size}: ${item.name} • ${formatBytes(done)} / ${formatBytes(total)}"
-                                            }
-                                        }
-                                        item to result
-                                    }
+                            else if (!busy && queue.isNotEmpty()) {
+                                try {
+                                    context.getSharedPreferences(OutgoingTransferService.PREFS, android.content.Context.MODE_PRIVATE)
+                                        .edit().putBoolean("active", true).putFloat("progress", 0f).putString("message", "Preparing selected files…").apply()
+                                    val intent = Intent(context, OutgoingTransferService::class.java)
+                                        .setAction(OutgoingTransferService.ACTION_START)
+                                        .putExtra(OutgoingTransferService.EXTRA_HOST, ip.trim())
+                                        .putExtra(OutgoingTransferService.EXTRA_MODE, connectionMode.id)
+                                        .putStringArrayListExtra(OutgoingTransferService.EXTRA_URIS, ArrayList(queue.map { it.uri.toString() }))
+                                        .putStringArrayListExtra(OutgoingTransferService.EXTRA_NAMES, ArrayList(queue.map { it.name }))
+                                    androidx.core.content.ContextCompat.startForegroundService(context, intent)
+                                    busy = true
+                                    status = "Background transfer started."
+                                    sendProgress = 0f
+                                    sendProgressText = "Preparing " + queue.size + " selected items…"
+                                    selectedTransferItems = emptyMap()
+                                    selectionMode = false
+                                } catch (error: Exception) {
+                                    context.getSharedPreferences(OutgoingTransferService.PREFS, android.content.Context.MODE_PRIVATE).edit().putBoolean("active", false).apply()
+                                    status = "Could not start background transfer: " + (error.message ?: "unknown error")
                                 }
-                                results.forEach { (item, result) ->
-                                    val note = if (item.hasSplits) "${result} Split APK: base APK only; additional split files may be required." else result
-                                    sentHistory = recordSentHistory(context, "Sent: ${item.name} • ${note}")
-                                }
-                                val succeeded = results.count { it.second.startsWith("Sent ") }
-                                status = "Sent ${succeeded} of ${queue.size} selected items."
-                                sendProgress = if (queue.isEmpty()) 0f else succeeded.toFloat() / queue.size.toFloat()
-                                sendProgressText = status
-                                selectedTransferItems = emptyMap()
-                                selectionMode = false
-                                busy = false
                             }
                         }, enabled = !busy && ip.isNotBlank()) { Text(if (busy) "SENDING…" else "SEND") }
                     }
@@ -2421,7 +2429,7 @@ private fun isNewerVersion(latest: String, current: String): Boolean {
 
 private fun formatPlayerTime(ms: Long): String { val seconds = ms.coerceAtLeast(0L) / 1000L; return "%d:%02d".format(seconds / 60L, seconds % 60L) }
 
-private fun sendFile(context: android.content.Context, host: String, uri: Uri, mode: ConnectionMode, onProgress: (Long, Long) -> Unit): String {
+internal fun sendFile(context: android.content.Context, host: String, uri: Uri, mode: ConnectionMode, onProgress: (Long, Long) -> Unit, shouldStop: () -> String? = { null }): String {
     return try {
         val resolver = context.contentResolver
         val name = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
@@ -2437,6 +2445,7 @@ private fun sendFile(context: android.content.Context, host: String, uri: Uri, m
         resolver.openInputStream(uri)?.buffered(bufferSize)?.use { digestInput ->
             val digestBuffer = ByteArray(bufferSize)
             while (true) {
+                shouldStop()?.let { return if (it == "pause") "Transfer paused." else "Transfer cancelled." }
                 val count = digestInput.read(digestBuffer)
                 if (count < 0) break
                 sha256.update(digestBuffer, 0, count)
@@ -2474,6 +2483,7 @@ private fun sendFile(context: android.content.Context, host: String, uri: Uri, m
                     }
                 }
                 while (true) {
+                    shouldStop()?.let { return if (it == "pause") "Transfer paused." else "Transfer cancelled." }
                     val count = input.read(buffer)
                     if (count < 0) break
                     output.write(buffer, 0, count)
