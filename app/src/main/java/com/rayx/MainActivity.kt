@@ -1364,12 +1364,7 @@ private fun RayXScreen(backgroundRgb: Int, incomingSharedUris: List<Uri>, incomi
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                AnimatedVisibility(
-                    visible = transferActionsVisible,
-                    enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
-                    exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                if (transferActionsVisible) {
                     Row(
                         Modifier.fillMaxWidth().height(66.dp).clip(RoundedCornerShape(50)).background(Panel).padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
