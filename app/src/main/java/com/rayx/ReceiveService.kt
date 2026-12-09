@@ -205,7 +205,10 @@ class ReceiveService : Service() {
                 val savedMessage = "Received and saved: " + outputFile.name +
                     if (publicUri != null) " • available in " + publicFolder + "/Ray-X" else " • stored in Ray-X app storage"
                 publishState(1f, savedMessage)
-                RayXTransferHistory.record(this, "received", savedMessage)
+                val receivedMime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(outputFile.extension.lowercase())
+                val peerName = getSharedPreferences(peerPrefsName(transferMode), MODE_PRIVATE).getString("name", null)
+                RayXTransferHistory.record(this, "received", savedMessage, fileName = outputFile.name,
+                    uri = publicUri?.toString(), mimeType = receivedMime, size = size, peerName = peerName)
                 updateNotification("Received: " + outputFile.name, size, size)
             } catch (e: Exception) {
                 try { response.writeUTF("ERROR: " + (e.message ?: "file could not be saved")); response.flush() } catch (_: Exception) {}
