@@ -410,7 +410,12 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
         val recentPeers = (loadSavedPeers(localPeerPrefs, ConnectionMode.LOCAL) + loadSavedPeers(zeroTierPeerPrefs, ConnectionMode.ZEROTIER)).distinctBy { it.ip }.take(4)
         refreshRayXDirectShareShortcuts(context, recentPeers)
     }
-    LaunchedEffect(Unit) { sentHistory = readSentHistory(context) }
+    LaunchedEffect(Unit) {
+        sentHistory = withContext(Dispatchers.IO) {
+            val stored = try { RayXTransferHistory.read(context, "sent") } catch (_: Exception) { emptyList() }
+            stored.ifEmpty { readSentHistory(context) }
+        }
+    }
     LaunchedEffect(activePlayerItem?.uri) {
         val item = activePlayerItem
         if (item == null) {
@@ -2235,6 +2240,7 @@ private fun recordSentHistory(context: android.content.Context, entry: String): 
     val prefs = context.getSharedPreferences("rayx_transfer_history", android.content.Context.MODE_PRIVATE)
     val updated = (listOf(entry) + readSentHistory(context)).take(100)
     prefs.edit().putString("sent", updated.joinToString("\n")).apply()
+    RayXTransferHistory.record(context, "sent", entry)
     return updated
 }
 
