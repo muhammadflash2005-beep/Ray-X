@@ -1,5 +1,5 @@
 {
-  "version": "0.6.3",
-  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.6.3/app-release.apk",
-  "notes": "Ray-X 0.6.3 redesigns the Connection screen with an animated Local Wi-Fi/ZeroTier selector, nearby-device radar, clearer peer cards, receiver IP feedback, and a connection help sheet. Existing connection approval and transfer flows are preserved."
+  "version": "0.6.4",
+  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.6.4/app-release.apk",
+  "notes": "Ray-X 0.6.4 adds QR pairing with a rotating one-time code, an in-app scanner, and receiver-side token validation. The receiver still approves each connection."
 }

@@ -72,12 +72,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TAG="v0.6.3"
+          TAG="v0.6.4"
           APK="app/build/outputs/apk/release/app-release.apk"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK#app-release.apk" --clobber
           else
-            gh release create "$TAG" "$APK#app-release.apk" --title "Ray-X v0.6.3" --notes "Ray-X v0.6.3 introduces a redesigned Connection screen with an animated Local Wi-Fi/ZeroTier selector, nearby-device radar, clearer saved and discovered peers, receiver IP feedback, and a connection help sheet. Existing discovery, saved peers, manual IP connection, receiver approval, and transfer protocols are preserved."
+            gh release create "$TAG" "$APK#app-release.apk" --title "Ray-X v0.6.4" --notes "Ray-X v0.6.4 adds QR pairing with a rotating one-time code, an in-app CameraX scanner, camera permission fallback, and receiver-side QR token validation while preserving receiver approval and existing transfer protocols."
           fi
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
