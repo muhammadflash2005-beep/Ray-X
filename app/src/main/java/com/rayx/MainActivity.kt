@@ -2432,7 +2432,7 @@ private fun isNewerVersion(latest: String, current: String): Boolean {
 
 private fun formatPlayerTime(ms: Long): String { val seconds = ms.coerceAtLeast(0L) / 1000L; return "%d:%02d".format(seconds / 60L, seconds % 60L) }
 
-internal fun sendFile(context: android.content.Context, host: String, uri: Uri, mode: ConnectionMode, onProgress: (Long, Long) -> Unit, shouldStop: () -> String? = { null }): String {
+internal fun sendFile(context: android.content.Context, host: String, uri: Uri, mode: ConnectionMode, shouldStop: () -> String? = { null }, onProgress: (Long, Long) -> Unit): String {
     return try {
         val resolver = context.contentResolver
         val name = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
