@@ -2349,3 +2349,21 @@ private fun formatBytes(bytes: Long): String = when {
     bytes < 1024L * 1024 * 1024 -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
     else -> "%.2f GB".format(bytes / (1024.0 * 1024.0 * 1024.0))
 }
+
+
+private fun selectedTransferItemSize(context: android.content.Context, uri: Uri): Long {
+    return try {
+        val fromQuery = context.contentResolver.query(
+            uri,
+            arrayOf(android.provider.OpenableColumns.SIZE),
+            null, null, null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                if (index >= 0 && !cursor.isNull(index)) cursor.getLong(index) else -1L
+            } else -1L
+        } ?: -1L
+        if (fromQuery >= 0L) fromQuery
+        else context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }?.coerceAtLeast(0L) ?: 0L
+    } catch (_: Exception) { 0L }
+}
