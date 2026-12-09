@@ -565,7 +565,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     }
     Column(Modifier.fillMaxSize().background(Color(0xFF17191D))) {
         Row(
-            Modifier.fillMaxWidth().background(Color(0xFF159B63)).padding(horizontal = 10.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().background(Accent).padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = { page = "home" }) {
@@ -665,7 +665,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         }
                     }
                 }
-            }
             }
             }
             if (page == "home") {
