@@ -111,8 +111,9 @@ class MainActivity : ComponentActivity() {
         shareIntentUris = extractRayXSharedUris(intent)
         directShareIp = intent.getStringExtra(EXTRA_DIRECT_SHARE_IP).orEmpty()
         val prefs = getSharedPreferences("rayx_theme", android.content.Context.MODE_PRIVATE)
-        val initial = prefs.getInt("background_rgb", RayXThemeTokens.ClassicLightBackground)
-        val initialAccent = prefs.getInt("accent_rgb", RayXThemeTokens.ClassicLightAccent)
+        val initial = RayXThemeTokens.DarkBackground
+        val initialAccent = RayXThemeTokens.DarkAccent
+        prefs.edit().putInt("background_rgb", initial).putInt("accent_rgb", initialAccent).apply()
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 9001)
@@ -148,9 +149,9 @@ class MainActivity : ComponentActivity() {
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: List<Uri>, incomingDirectShareIp: String, onBackgroundRgbChange: (Int) -> Unit, onAccentRgbChange: (Int) -> Unit) {
     val palette = LocalRayXPalette.current
-    val Ink = palette.background
-    val Panel = palette.panel
-    val Accent = palette.accent
+    val Ink = Color(0xFF17191D)
+    val Panel = Color(0xFF252A30)
+    val Accent = Color(0xFF19B66F)
     val context = LocalContext.current
     val localPeerPrefs = remember { context.getSharedPreferences("rayx_local_peer", android.content.Context.MODE_PRIVATE) }
     val zeroTierPeerPrefs = remember { context.getSharedPreferences("rayx_zerotier_peer", android.content.Context.MODE_PRIVATE) }
