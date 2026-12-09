@@ -225,6 +225,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var downloadedUpdate by remember { mutableStateOf<File?>(null) }
     var sendProgress by remember { mutableFloatStateOf(0f) }
     var sendProgressText by remember { mutableStateOf("") }
+    var activeTransferName by remember { mutableStateOf("") }
+    var activeTransferUri by remember { mutableStateOf<Uri?>(null) }
     var receiveProgress by remember { mutableFloatStateOf(0f) }
     var receiveProgressText by remember { mutableStateOf("") }
     var receivedFiles by remember { mutableStateOf(listOf<File>()) }
@@ -333,6 +335,9 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
         if (busy) return
         scope.launch {
             busy = true
+            activeTransferName = app.label + ".apk"
+            activeTransferUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(app.apkPath))
+            sendProgress = 0f
             status = "Preparing ${app.label} APK…"
             val result = withContext(Dispatchers.IO) {
                 try {
@@ -910,16 +915,34 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             Icon(Icons.Rounded.CloudUpload, null); Spacer(Modifier.width(8.dp)); Text(if (busy) "TRANSFERRING…" else "CHOOSE FILE & SEND")
                         }
                         if (busy || sendProgressText.isNotBlank()) {
-                            LinearProgressIndicator(progress = { sendProgress }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Accent.copy(alpha = 0.18f))
-                            Text(sendProgressText, style = MaterialTheme.typography.bodySmall)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                TransferItemIcon(context, activeTransferName.ifBlank { "transfer.bin" }, uri = activeTransferUri,
+                                    modifier = Modifier.size(46.dp), progress = if (busy) sendProgress else null,
+                                    completed = !busy && sendProgressText.startsWith("Sent "), accent = Accent)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text(activeTransferName.ifBlank { "Preparing transfer…" }, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                                    LinearProgressIndicator(progress = { sendProgress }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Accent.copy(alpha = 0.18f))
+                                    Text(sendProgressText, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
                         }
                     }
                 }
                 Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("RECEIVING", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                        LinearProgressIndicator(progress = { receiveProgress }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Accent.copy(alpha = 0.18f))
-                        Text(receiveProgressText, style = MaterialTheme.typography.bodySmall)
+                        val incomingName = receiveProgressText.substringAfter("Receiving ", "").substringBefore(" •").ifBlank {
+                            receiveProgressText.substringAfter("Received and saved: ", "").ifBlank { "Incoming file" }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            TransferItemIcon(context, incomingName, modifier = Modifier.size(46.dp),
+                                progress = if (receiveProgressText.startsWith("Receiving ")) receiveProgress else null,
+                                completed = receiveProgressText.startsWith("Received and saved:"), accent = Accent)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                LinearProgressIndicator(progress = { receiveProgress }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Accent.copy(alpha = 0.18f))
+                                Text(receiveProgressText, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
                         Text("Incoming requests appear here. Approve the sender on this device.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -1066,6 +1089,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                     var completed = 0
                                     for (file in sharedFiles) {
                                         status = "Sending ${file.name}…"
+                                        activeTransferName = file.name
+                                        activeTransferUri = file.uri
                                         sendProgress = 0f
                                         val result = withContext(Dispatchers.IO) {
                                             sendFile(context, connection.peerIp, file.uri, device.mode) { sent, total ->
@@ -1304,7 +1329,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                     .background(if (chosen) Accent.copy(alpha = 0.16f) else Color.Transparent)
                                     .clickable { if (selectionMode) toggleSelection(SelectedTransferItem(key, item.name, item.uri)) else activePlayerItem = item }
                                     .padding(vertical = 10.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.MusicNote, contentDescription = "Audio file", tint = Accent, modifier = Modifier.size(34.dp))
+                                    TransferItemIcon(context, item.name, uri = item.uri, mime = item.mime, modifier = Modifier.size(42.dp), accent = Accent)
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(item.name, maxLines = 2)
@@ -1337,7 +1362,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                             if (selectionMode) toggleSelection(SelectedTransferItem(key, item.name, item.uri))
                                             else if (mediaCategory == "Images") selectedImagePreview = item else activePlayerItem = item
                                         }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(if (mediaCategory == "Videos") Icons.Rounded.Image else Icons.Rounded.Image, null, tint = Accent, modifier = Modifier.size(38.dp))
+                                            TransferItemIcon(context, item.name, uri = item.uri, mime = item.mime, modifier = Modifier.size(42.dp), accent = Accent)
                                             Spacer(Modifier.width(10.dp))
                                             Column(Modifier.weight(1f)) { Text(item.name, maxLines = 1); Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
                                             if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
@@ -1374,7 +1399,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             val key = "folder:" + item.uri.toString()
                             val chosen = selectedTransferItems.containsKey(key)
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (chosen) Accent.copy(alpha = 0.16f) else Panel).clickable { toggleSelection(SelectedTransferItem(key, item.name, item.uri)) }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.FolderOpen, null, tint = Accent)
+                                TransferItemIcon(context, item.name, uri = item.uri, mime = item.mime, modifier = Modifier.size(42.dp), accent = Accent)
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) { Text(item.name, maxLines = 1); Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
                                 if (chosen) Text("✓", color = Accent)
@@ -1540,7 +1565,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 context.startActivity(Intent.createChooser(view, "Open ${file.name}"))
                             } catch (_: Exception) { status = "No app found to open ${file.name}" }
                         }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.FolderOpen, null, tint = Accent)
+                            TransferItemIcon(context, file.name, file = file, modifier = Modifier.size(42.dp), accent = Accent, completed = true)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(file.name, maxLines = 1)
@@ -1639,6 +1664,12 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Column(Modifier.weight(1f)) {
                             Text("${selectedTransferItems.size} ITEMS SELECTED", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                             Text("Tap selected items again to remove them", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                selectedTransferItems.values.take(5).forEach { item ->
+                                    TransferItemIcon(context, item.name, uri = item.uri, modifier = Modifier.size(28.dp), accent = Accent)
+                                }
+                                if (selectedTransferItems.size > 5) Text("+${selectedTransferItems.size - 5}", color = Accent, style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                         if (selectedAppCount > 0) TextButton(onClick = { showUninstallConfirm = true }, enabled = !busy) { Text("DELETE", color = Color(0xFFFF7777)) }
                         TextButton(onClick = { selectedTransferItems = emptyMap(); selectionMode = false }, enabled = !busy) { Text("CLEAR") }
@@ -1653,6 +1684,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                         val result = sendFile(context, ip.trim(), item.uri, connectionMode) { done, total ->
                                             val fraction = if (total > 0L) done.toFloat() / total.toFloat() else 0f
                                             scope.launch {
+                                                activeTransferName = item.name
+                                                activeTransferUri = item.uri
                                                 sendProgress = ((index + fraction) / queue.size.toFloat()).coerceIn(0f, 1f)
                                                 sendProgressText = "Sending ${index + 1}/${queue.size}: ${item.name} • ${formatBytes(done)} / ${formatBytes(total)}"
                                             }
