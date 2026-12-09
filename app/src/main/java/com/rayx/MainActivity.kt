@@ -267,9 +267,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var updateStatus by remember { mutableStateOf("Checking for updates keeps Ray-X current.") }
     var latestUpdate by remember { mutableStateOf<RayXUpdate?>(null) }
     val scope = rememberCoroutineScope()
-    val hotspotPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-        hotspotStatus = if (results.values.all { it }) "Permission granted. Tap Create Wi-Fi Hotspot again." else "Nearby Wi-Fi permission is required. Allow it in Android settings to create a hotspot."
-    }
     val qrCameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) { cameraPermissionDenied = false; showQrScanner = true }
         else { cameraPermissionDenied = true; showQrScanner = false }
@@ -296,6 +293,9 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var hotspotInfo by remember { mutableStateOf<RayXHotspotInfo?>(null) }
     var hotspotStatus by remember { mutableStateOf("Create a temporary Ray-X Wi-Fi network for a nearby device.") }
     var hotspotBusy by remember { mutableStateOf(false) }
+    val hotspotPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        hotspotStatus = if (results.values.all { it }) "Permission granted. Tap Create Wi-Fi Hotspot again." else "Nearby Wi-Fi permission is required. Allow it in Android settings to create a hotspot."
+    }
     DisposableEffect(hotspotController) { onDispose { hotspotController.stop() } }
     val pcServer = remember(context) { PcTransferServer(context) }
     var pcPin by remember { mutableStateOf("") }
