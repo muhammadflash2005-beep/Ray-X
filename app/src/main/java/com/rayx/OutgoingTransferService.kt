@@ -51,17 +51,17 @@ class OutgoingTransferService : Service() {
                 val name = names[index]
                 var result: String
                 do {
-                    result = sendFile(this, host, uri, mode, { sent, total ->
-                        val fraction = if (total > 0L) sent.toFloat() / total.toFloat() else 0f
-                        val overall = (index.toFloat() + fraction) / uris.size.toFloat()
-                        publish("Sending " + (index + 1) + "/" + uris.size + ": " + name + " • " + sizeText(sent) + " / " + sizeText(total), overall)
-                        updateNotification("Sending " + name, (fraction * 100).toInt())
-                    }) {
+                    result = sendFile(this, host, uri, mode, shouldStop = {
                         when {
                             cancelled.get() -> "cancel"
                             paused.get() -> "pause"
                             else -> null
                         }
+                    }) { sent, total ->
+                        val fraction = if (total > 0L) sent.toFloat() / total.toFloat() else 0f
+                        val overall = (index.toFloat() + fraction) / uris.size.toFloat()
+                        publish("Sending " + (index + 1) + "/" + uris.size + ": " + name + " • " + sizeText(sent) + " / " + sizeText(total), overall)
+                        updateNotification("Sending " + name, (fraction * 100).toInt())
                     }
                     if (result == "Transfer paused.") {
                         publish("Paused: " + name, index.toFloat() / uris.size.toFloat())
