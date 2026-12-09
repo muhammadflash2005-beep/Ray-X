@@ -49,7 +49,7 @@ object DeviceDiscovery {
         } catch (e: Exception) { ConnectionResult(false, "", "", e.message ?: "Could not reach that Ray-X device.") }
     }
 
-    fun scan(): List<DiscoveredDevice> = scanLocal()
+    fun scan(): List<DiscoveredDevice> = scan(ConnectionMode.LOCAL)
     fun scanLocal(context: Context): List<DiscoveredDevice> = (RayXNsdAdvertiser.discover(context) + scan(ConnectionMode.LOCAL)).distinctBy { it.ip }
     fun scanZeroTier(): List<DiscoveredDevice> = scan(ConnectionMode.ZEROTIER)
 
