@@ -1528,7 +1528,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         "history" -> "history"
                         else -> "settings"
                     }
-                    if (destination == "files") screenScrollState.scrollTo(0)
+                    if (destination == "files") scope.launch { screenScrollState.scrollTo(0) }
                     if (destination == "files") mediaCategory = "Images"
                 }
             )
