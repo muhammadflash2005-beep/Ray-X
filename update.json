@@ -1,5 +1,5 @@
 {
-  "version": "0.6.7",
-  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.6.7/app-release.apk",
-  "notes": "Ray-X v0.6.7 brings the refreshed charcoal interface and horizontal category navigation, with improved browsing controls and selection flows. Existing Local Wi-Fi and ZeroTier transfer modes, pairing, and transfer functionality are retained."
+  "version": "0.6.8",
+  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.6.8/app-release.apk",
+  "notes": "Ray-X v0.6.8 adds ten curated appearance themes: five dark and five light. Smart Theme Studio and manual RGB controls have been removed; theme choices are saved automatically. Existing file browsing, Local Wi-Fi and ZeroTier transfer modes, pairing, and transfer functionality are retained."
 }

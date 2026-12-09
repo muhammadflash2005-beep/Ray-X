@@ -113,9 +113,8 @@ class MainActivity : ComponentActivity() {
         shareIntentUris = extractRayXSharedUris(intent)
         directShareIp = intent.getStringExtra(EXTRA_DIRECT_SHARE_IP).orEmpty()
         val prefs = getSharedPreferences("rayx_theme", android.content.Context.MODE_PRIVATE)
-        val initial = RayXThemeTokens.DarkBackground
-        val initialAccent = RayXThemeTokens.DarkAccent
-        prefs.edit().putInt("background_rgb", initial).putInt("accent_rgb", initialAccent).apply()
+        val initial = prefs.getInt("background_rgb", RayXThemeTokens.DarkThemes.first().background)
+        val initialAccent = prefs.getInt("accent_rgb", RayXThemeTokens.DarkThemes.first().accent)
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 9001)
@@ -193,9 +192,9 @@ private fun queryRayXContacts(context: android.content.Context): List<RayXContac
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: List<Uri>, incomingDirectShareIp: String, onBackgroundRgbChange: (Int) -> Unit, onAccentRgbChange: (Int) -> Unit) {
     val palette = LocalRayXPalette.current
-    val Ink = Color(0xFF17191D)
-    val Panel = Color(0xFF252A30)
-    val Accent = Color(0xFF19B66F)
+    val Ink = palette.background
+    val Panel = palette.panel
+    val Accent = palette.accent
     val context = LocalContext.current
     val localPeerPrefs = remember { context.getSharedPreferences("rayx_local_peer", android.content.Context.MODE_PRIVATE) }
     val zeroTierPeerPrefs = remember { context.getSharedPreferences("rayx_zerotier_peer", android.content.Context.MODE_PRIVATE) }
@@ -566,7 +565,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     }
     Column(Modifier.fillMaxSize().background(Color(0xFF17191D))) {
         Row(
-            Modifier.fillMaxWidth().background(Color(0xFF159B63)).padding(horizontal = 10.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().background(Accent).padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = { page = "home" }) {
@@ -626,53 +625,45 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 }
             }
         }
-        Surface(Modifier.weight(1f).fillMaxWidth(), color = Color(0xFF17191D)) {
+        Surface(Modifier.weight(1f).fillMaxWidth(), color = palette.background) {
         Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 104.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             if (page == "settings") {
-            var red by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 16) and 0xFF).toFloat()) }
-            var green by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 8) and 0xFF).toFloat()) }
-            var blue by remember(backgroundRgb) { mutableFloatStateOf((backgroundRgb and 0xFF).toFloat()) }
-            var accentRed by remember(accentRgb) { mutableFloatStateOf(((accentRgb shr 16) and 0xFF).toFloat()) }
-            var accentGreen by remember(accentRgb) { mutableFloatStateOf(((accentRgb shr 8) and 0xFF).toFloat()) }
-            var accentBlue by remember(accentRgb) { mutableFloatStateOf((accentRgb and 0xFF).toFloat()) }
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("THEME", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { red = 255f; green = 255f; blue = 255f; accentRed = 23f; accentGreen = 105f; accentBlue = 224f; onBackgroundRgbChange(RayXThemeTokens.ClassicLightBackground); onAccentRgbChange(RayXThemeTokens.ClassicLightAccent) }, modifier = Modifier.weight(1f)) { Text("Classic Light") }
-                        OutlinedButton(onClick = { red = 8f; green = 11f; blue = 18f; accentRed = 85f; accentGreen = 230f; accentBlue = 208f; onBackgroundRgbChange(RayXThemeTokens.DarkBackground); onAccentRgbChange(RayXThemeTokens.DarkAccent) }, modifier = Modifier.weight(1f)) { Text("Dark") }
-                    }
-                    Text("SMART THEME STUDIO", color = Accent, style = MaterialTheme.typography.labelLarge)
-                    Text("Customize the background and accent colours. Ray-X derives coordinated surfaces and readable text automatically.", style = MaterialTheme.typography.bodySmall)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(Modifier.size(48.dp), color = Color(red / 255f, green / 255f, blue / 255f), shape = MaterialTheme.shapes.medium, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {}
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("#%02X%02X%02X".format(red.toInt(), green.toInt(), blue.toInt()), fontWeight = FontWeight.Bold)
-                            Text("RGB ${red.toInt()}, ${green.toInt()}, ${blue.toInt()}", style = MaterialTheme.typography.labelSmall)
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("APPEARANCE", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    Text("Choose one of ten colour themes. Your choice is saved automatically.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("DARK THEMES", color = Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    RayXThemeTokens.DarkThemes.chunked(2).forEach { rowThemes ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowThemes.forEach { theme ->
+                                val selected = backgroundRgb == theme.background && accentRgb == theme.accent
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onBackgroundRgbChange(theme.background); onAccentRgbChange(theme.accent) },
+                                    label = { Text(theme.name, maxLines = 1) },
+                                    leadingIcon = { Surface(Modifier.size(14.dp), color = Color(theme.accent), shape = RoundedCornerShape(50)) {} },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (rowThemes.size == 1) Spacer(Modifier.weight(1f))
                         }
-                        TextButton(onClick = {
-                            red = 255f; green = 255f; blue = 255f
-                            accentRed = 23f; accentGreen = 105f; accentBlue = 224f
-                            onBackgroundRgbChange(RayXThemeTokens.ClassicLightBackground)
-                            onAccentRgbChange(RayXThemeTokens.ClassicLightAccent)
-                        }) { Text("RESET") }
                     }
-                    Text("RED  ${red.toInt()}", style = MaterialTheme.typography.labelSmall)
-                    Slider(value = red, onValueChange = { red = it }, onValueChangeFinished = { onBackgroundRgbChange(android.graphics.Color.rgb(red.toInt(), green.toInt(), blue.toInt())) }, valueRange = 0f..255f)
-                    Text("GREEN  ${green.toInt()}", style = MaterialTheme.typography.labelSmall)
-                    Slider(value = green, onValueChange = { green = it }, onValueChangeFinished = { onBackgroundRgbChange(android.graphics.Color.rgb(red.toInt(), green.toInt(), blue.toInt())) }, valueRange = 0f..255f)
-                    Text("BLUE  ${blue.toInt()}", style = MaterialTheme.typography.labelSmall)
-                    Slider(value = blue, onValueChange = { blue = it }, onValueChangeFinished = { onBackgroundRgbChange(android.graphics.Color.rgb(red.toInt(), green.toInt(), blue.toInt())) }, valueRange = 0f..255f)
-                    Text("ACCENT COLOUR", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    Text("#%02X%02X%02X".format(accentRed.toInt(), accentGreen.toInt(), accentBlue.toInt()), style = MaterialTheme.typography.labelSmall)
-                    Text("ACCENT RED  ${accentRed.toInt()}", style = MaterialTheme.typography.labelSmall)
-                    Slider(value = accentRed, onValueChange = { accentRed = it }, onValueChangeFinished = { onAccentRgbChange(android.graphics.Color.rgb(accentRed.toInt(), accentGreen.toInt(), accentBlue.toInt())) }, valueRange = 0f..255f)
-                    Text("ACCENT GREEN  ${accentGreen.toInt()}", style = MaterialTheme.typography.labelSmall)
-                    Slider(value = accentGreen, onValueChange = { accentGreen = it }, onValueChangeFinished = { onAccentRgbChange(android.graphics.Color.rgb(accentRed.toInt(), accentGreen.toInt(), accentBlue.toInt())) }, valueRange = 0f..255f)
-                    Text("ACCENT BLUE  ${accentBlue.toInt()}", style = MaterialTheme.typography.labelSmall)
-                    Slider(value = accentBlue, onValueChange = { accentBlue = it }, onValueChangeFinished = { onAccentRgbChange(android.graphics.Color.rgb(accentRed.toInt(), accentGreen.toInt(), accentBlue.toInt())) }, valueRange = 0f..255f)
-                    Text("Choose Classic Light or Dark, then tune your own accent colour here.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text("LIGHT THEMES", color = Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    RayXThemeTokens.LightThemes.chunked(2).forEach { rowThemes ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowThemes.forEach { theme ->
+                                val selected = backgroundRgb == theme.background && accentRgb == theme.accent
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onBackgroundRgbChange(theme.background); onAccentRgbChange(theme.accent) },
+                                    label = { Text(theme.name, maxLines = 1) },
+                                    leadingIcon = { Surface(Modifier.size(14.dp), color = Color(theme.accent), shape = RoundedCornerShape(50)) {} },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (rowThemes.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
                 }
             }
             }

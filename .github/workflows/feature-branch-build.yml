@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ui/charcoal-horizontal-tabs
+      - feature/ten-color-themes
   workflow_dispatch:
 
 permissions:
