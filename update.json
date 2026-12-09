@@ -1,5 +1,5 @@
 {
-  "version": "0.8.1",
-  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.8.1/app-release.apk",
-  "notes": "Ray-X v0.8.1 improves the app library scan: user-installed apps remain available, while system apps are limited to packages with a launcher entry. Hidden Android framework and vendor services, plus Ray-X itself, are excluded from the system-app list. The futuristic violet interface and existing Local Wi-Fi, ZeroTier, QR pairing, PC connection, file/media browsing, multi-select, transfers, history, storage, and in-app updater are retained."
+  "version": "0.8.2",
+  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.8.2/app-release.apk",
+  "notes": "Ray-X v0.8.2 release. Includes the latest merged interface updates: compact five-column app, photo and video grids; radar-style scanning animation; automatic app library refresh every two hours with app name, size and update date; cleaner borderless app tiles with contextual Select All; and simplified received APK entries showing app name and Install, with multi-select deletion. Existing transfer, connection, browsing, history and storage features are retained."
 }
