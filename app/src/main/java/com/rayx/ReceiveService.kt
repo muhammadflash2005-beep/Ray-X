@@ -140,7 +140,7 @@ class ReceiveService : Service() {
                     0L
                 }
                 if (resumable) { response.writeLong(resumeOffset); response.flush() }
-                publishState(if (size > 0L) resumeOffset.toFloat() / size.toFloat() else 0f, "Receiving " + name + " • " + if (size > 0L) ((resumeOffset * 100L) / size).toInt() else 0 + "%")
+                publishState(if (size > 0L) resumeOffset.toFloat() / size.toFloat() else 0f, "Receiving " + name + " • " + (if (size > 0L) ((resumeOffset * 100L) / size).toInt() else 0) + "%")
                 updateNotification("Receiving " + name, resumeOffset, size)
                 FileOutputStream(tempFile, resumable && resumeOffset > 0L).use { fileOut ->
                     BufferedOutputStream(fileOut, 256 * 1024).use { out ->
