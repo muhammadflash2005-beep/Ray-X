@@ -14,7 +14,7 @@ enum class ConnectionMode(val id: String, val title: String) {
     ZEROTIER("zerotier", "ZeroTier connection")
 }
 
-data class DiscoveredDevice(val name: String, val ip: String, val version: String, val mode: ConnectionMode = ConnectionMode.LOCAL)
+data class DiscoveredDevice(val name: String, val ip: String, val version: String, val mode: ConnectionMode = ConnectionMode.LOCAL, val nickname: String = "", val avatarColor: Int = 0)
 data class ConnectionResult(val accepted: Boolean, val name: String, val peerIp: String, val message: String)
 
 object DeviceDiscovery {
