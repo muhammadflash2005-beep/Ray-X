@@ -102,3 +102,14 @@ class RayXHotspotController(context: Context) {
         } catch (_: Exception) { "" }
     }
 }
+
+fun parseRayXHotspotPayload(raw: String): RayXHotspotInfo? = try {
+    val json = org.json.JSONObject(raw)
+    val ssid = json.getString("ssid")
+    val password = json.getString("password")
+    val ip = json.getString("ip")
+    val port = json.getInt("port")
+    if (json.optString("type") != "rayx-hotspot" || json.optInt("v") != 1 ||
+        ssid.isBlank() || password.isBlank() || ip.isBlank() || port != ReceiveService.PORT) null
+    else RayXHotspotInfo(ssid, password, ip, port)
+} catch (_: Exception) { null }
