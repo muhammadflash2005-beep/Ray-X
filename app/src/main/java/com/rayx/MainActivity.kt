@@ -1725,7 +1725,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                             if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
                                         }
                                     }
-                                } else groupItems.chunked(3).forEach { mediaRow ->
+                                } else groupItems.chunked(if (mediaCategory == "Images" || mediaCategory == "Videos") 5 else 3).forEach { mediaRow ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                         mediaRow.forEach { item ->
                                             val key = "media:${item.uri}"
@@ -1737,7 +1737,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                                     else activePlayerItem = item
                                                 }, isSelected = chosen)
                                         }
-                                        repeat(3 - mediaRow.size) { Spacer(Modifier.weight(1f)) }
+                                        repeat((if (mediaCategory == "Images" || mediaCategory == "Videos") 5 else 3) - mediaRow.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
                             }
@@ -2109,21 +2109,21 @@ private fun MediaGridTile(modifier: Modifier = Modifier, item: MediaItemInfo, is
         thumbnail = withContext(Dispatchers.IO) {
             try {
                 if (android.os.Build.VERSION.SDK_INT >= 29) {
-                    context.contentResolver.loadThumbnail(item.uri, android.util.Size(240, 240), null)
+                    context.contentResolver.loadThumbnail(item.uri, android.util.Size(160, 160), null)
                 } else null
             } catch (_: Exception) { null }
         }
     }
     Column(
         modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)
-            .background(if (isSelected) Color(0x3355D6C8) else LocalRayXPalette.current.panel).padding(5.dp),
+            .background(if (isSelected) Color(0x3355D6C8) else LocalRayXPalette.current.panel).padding(3.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small).background(Color.Black.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
             if (thumbnail != null) {
                 Image(bitmap = thumbnail!!.asImageBitmap(), contentDescription = item.name, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             } else {
-                Icon(if (isVideo) Icons.Rounded.CloudUpload else Icons.Rounded.Image, contentDescription = null, tint = LocalRayXPalette.current.accent, modifier = Modifier.size(34.dp))
+                Icon(if (isVideo) Icons.Rounded.CloudUpload else Icons.Rounded.Image, contentDescription = null, tint = LocalRayXPalette.current.accent, modifier = Modifier.size(22.dp))
             }
             if (isVideo) {
                 Surface(Modifier.align(Alignment.BottomEnd).padding(4.dp), color = Color.Black.copy(alpha = 0.78f), shape = MaterialTheme.shapes.extraSmall) {
@@ -2131,7 +2131,7 @@ private fun MediaGridTile(modifier: Modifier = Modifier, item: MediaItemInfo, is
                 }
             }
         }
-        Text(item.name, maxLines = 2, minLines = 2, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
+        Text(item.name, maxLines = 1, minLines = 1, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
         Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
         Text(java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(item.modified * 1000L)), color = Color.Gray, style = MaterialTheme.typography.labelSmall)
     }
