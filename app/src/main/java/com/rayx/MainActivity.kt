@@ -657,7 +657,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     }
     Column(
         Modifier.fillMaxSize()
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF120D20), palette.background)))
+            .background(if (palette.isDark) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF120D20), palette.background)) else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(palette.background, palette.panel)))
             .drawBehind {
                 val gridStep = 36.dp.toPx()
                 val gridColor = Accent.copy(alpha = 0.045f)
@@ -676,7 +676,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             }
     ) {
         Row(
-            Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF171027), Panel, Color(0xFF100B1C)))).padding(horizontal = 10.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Panel, palette.background, Panel))).padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = { page = "home" }) {
@@ -759,7 +759,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("APPEARANCE", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    Text("Choose one of ten colour themes. Your choice is saved automatically.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Choose one of eleven colour themes. Your choice is saved automatically.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("DARK THEMES", color = Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     RayXThemeTokens.DarkThemes.chunked(2).forEach { rowThemes ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
