@@ -25,8 +25,10 @@ class PcTransferServer(context: Context) {
         running.set(true)
         Thread({
             while (running.get()) {
-                try { workers.execute { handle(socket.accept()) } }
-                catch (_: Exception) { if (running.get()) stop() }
+                try {
+                    val client = socket.accept()
+                    workers.execute { handle(client) }
+                } catch (_: Exception) { if (running.get()) stop() }
             }
         }, "RayX-PC-accept").apply { isDaemon = true; start() }
     }
@@ -38,7 +40,8 @@ class PcTransferServer(context: Context) {
         pin = ""
     }
 
-    fun localAddress(): String? = try {
+    fun localAddress(): String? {
+        return try {
         val all = NetworkInterface.getNetworkInterfaces() ?: return null
         val found = mutableListOf<Pair<Int, String>>()
         while (all.hasMoreElements()) {
@@ -52,7 +55,8 @@ class PcTransferServer(context: Context) {
             }
         }
         found.minByOrNull { it.first }?.second
-    } catch (_: Exception) { null }
+        } catch (_: Exception) { null }
+    }
 
     private fun handle(socket: Socket) {
         socket.use { s ->
