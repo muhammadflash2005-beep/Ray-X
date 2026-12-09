@@ -61,16 +61,17 @@ data class RayXPairingPayload(
     }.toString()
 }
 
-fun parseRayXPairingPayload(raw: String): RayXPairingPayload? = try {
-    val json = JSONObject(raw)
-    if (json.optString("type") != "rayx-pair" || json.optInt("v") != 1) return null
-    val ip = json.getString("ip").trim()
-    val port = json.getInt("port")
-    val token = json.getString("token")
-    val mode = if (json.optString("mode") == "zerotier") ConnectionMode.ZEROTIER else ConnectionMode.LOCAL
-    if (ip.isBlank() || port != ReceiveService.PORT || token.isBlank()) return null
-    RayXPairingPayload(json.optString("name", "Ray-X device"), ip, port, mode, token, json.getLong("expiresAt"))
-} catch (_: Exception) { null }
+fun parseRayXPairingPayload(raw: String): RayXPairingPayload? {
+    return try {
+        val json = JSONObject(raw)
+        val ip = json.getString("ip").trim()
+        val port = json.getInt("port")
+        val token = json.getString("token")
+        val mode = if (json.optString("mode") == "zerotier") ConnectionMode.ZEROTIER else ConnectionMode.LOCAL
+        if (json.optString("type") != "rayx-pair" || json.optInt("v") != 1 || ip.isBlank() || port != ReceiveService.PORT || token.isBlank()) null
+        else RayXPairingPayload(json.optString("name", "Ray-X device"), ip, port, mode, token, json.getLong("expiresAt"))
+    } catch (_: Exception) { null }
+}
 
 fun createRayXPairingPayload(context: Context, mode: ConnectionMode): RayXPairingPayload {
     val ip = findRayXAddress(mode) ?: throw IllegalStateException(
@@ -84,23 +85,25 @@ fun createRayXPairingPayload(context: Context, mode: ConnectionMode): RayXPairin
     return RayXPairingPayload((Build.MODEL ?: "Android device").replace("|", " ").take(40), ip, ReceiveService.PORT, mode, token, expiresAt)
 }
 
-private fun findRayXAddress(mode: ConnectionMode): String? = try {
-    val interfaces = NetworkInterface.getNetworkInterfaces() ?: return null
-    val candidates = mutableListOf<Pair<Boolean, String>>()
-    while (interfaces.hasMoreElements()) {
-        val network = interfaces.nextElement()
-        if (!network.isUp || network.isLoopback) continue
-        val label = (network.name + " " + network.displayName).lowercase()
-        val tunnel = label.contains("zt") || label.contains("zerotier") || label.contains("tun") || label.contains("vpn")
-        for (entry in network.interfaceAddresses) {
-            val address = entry.address
-            if (address is Inet4Address && !address.isLoopbackAddress && !address.isLinkLocalAddress) {
-                candidates.add((if (mode == ConnectionMode.ZEROTIER) tunnel else !tunnel) to address.hostAddress)
+private fun findRayXAddress(mode: ConnectionMode): String? {
+    return try {
+        val interfaces = NetworkInterface.getNetworkInterfaces() ?: return null
+        val candidates = mutableListOf<Pair<Boolean, String>>()
+        while (interfaces.hasMoreElements()) {
+            val network = interfaces.nextElement()
+            if (!network.isUp || network.isLoopback) continue
+            val label = (network.name + " " + network.displayName).lowercase()
+            val tunnel = label.contains("zt") || label.contains("zerotier") || label.contains("tun") || label.contains("vpn")
+            for (entry in network.interfaceAddresses) {
+                val address = entry.address
+                if (address is Inet4Address && !address.isLoopbackAddress && !address.isLinkLocalAddress) {
+                    candidates.add((if (mode == ConnectionMode.ZEROTIER) tunnel else !tunnel) to address.hostAddress)
+                }
             }
         }
-    }
-    candidates.firstOrNull { it.first }?.second ?: candidates.firstOrNull()?.second
-} catch (_: Exception) { null }
+        candidates.firstOrNull { it.first }?.second ?: candidates.firstOrNull()?.second
+    } catch (_: Exception) { null }
+}
 
 fun createQrBitmap(contents: String): Bitmap? = try {
     val matrix = QRCodeWriter().encode(contents, BarcodeFormat.QR_CODE, 720, 720)
