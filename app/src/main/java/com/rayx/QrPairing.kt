@@ -174,7 +174,7 @@ fun QrScannerDialog(accent: Color, onDismiss: () -> Unit, onScanned: (String) ->
                 }
             }
             Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)).background(Color(0xFF111B25)), contentAlignment = Alignment.Center) {
-                previewView?.let { AndroidView(factory = { it }, modifier = Modifier.fillMaxSize()) }
+                previewView?.let { view -> AndroidView(factory = { view }, modifier = Modifier.fillMaxSize()) }
                 if (cameraError) Text("Camera could not start. Close the scanner and enter the receiver IP manually.", color = Color.White)
                 Canvas(Modifier.fillMaxSize().padding(24.dp)) {
                     val length = 38.dp.toPx()
