@@ -1549,7 +1549,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                     val key = "app:${app.packageName}"
                                     val chosen = selectedTransferItems.containsKey(key)
                                     Box(Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
-                                        .background(if (chosen) Accent.copy(alpha = 0.16f) else Panel)
+                                        .background(if (chosen) Accent.copy(alpha = 0.16f) else Color.Transparent)
                                         .combinedClickable(enabled = !busy, onClick = {
                                             val apk = File(app.apkPath)
                                             if (apk.exists()) toggleSelection(SelectedTransferItem(key, "${app.label}.apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits))
