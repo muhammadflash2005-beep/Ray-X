@@ -434,6 +434,9 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             if (message.isNotBlank()) sendProgressText = message
             if (!active) {
                 if (message.isNotBlank()) status = message
+                sentHistory = withContext(Dispatchers.IO) {
+                    try { RayXTransferHistory.read(context, "sent") } catch (_: Exception) { readSentHistory(context) }
+                }
                 busy = false
             } else if (message.isNotBlank()) status = message
             delay(300)
