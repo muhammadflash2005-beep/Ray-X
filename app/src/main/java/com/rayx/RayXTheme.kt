@@ -32,10 +32,10 @@ object RayXThemeTokens {
     val LightPanel = Color(0xFFF5F7FA)
     val LightText = Color(0xFF182230)
     val LightMutedText = Color(0xFF475467)
-    val NearbyGradientStart = Color(0xFF1769E0)
-    val NearbyGradientEnd = Color(0xFF12A6A6)
-    val InternetGradientStart = Color(0xFF6554C0)
-    val InternetGradientEnd = Color(0xFF12A6A6)
+    val NearbyGradientStart = Color(0xFF7650C7)
+    val NearbyGradientEnd = Color(0xFF30204E)
+    val InternetGradientStart = Color(0xFF9A67FF)
+    val InternetGradientEnd = Color(0xFF3D4C9C)
 
     const val SpacingUnitDp = 8
     const val CardRadiusDp = 16
