@@ -750,6 +750,51 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     }
                 }
             }
+            if (page == "replicate") {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("PHONE REPLICATE", color = Accent, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text("Build one transfer queue from several categories. Your selections stay selected as you move between sections.", color = palette.mutedText, style = MaterialTheme.typography.bodyMedium)
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("MIGRATION QUEUE", color = Accent, fontWeight = FontWeight.Bold)
+                            Text("${selectedTransferItems.size} selected • ${formatBytes(selectedTotalBytes)}", color = palette.text, style = MaterialTheme.typography.titleMedium)
+                            LinearProgressIndicator(progress = { if (selectedTransferItems.isEmpty()) 0f else 1f }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Accent.copy(alpha = 0.16f))
+                            Text("Choose a category below, select multiple items (or Select All where available), then use the SEND bar at the bottom.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("CHOOSE WHAT TO MOVE", color = Accent, fontWeight = FontWeight.Bold)
+                            listOf(
+                                Triple("PHOTOS", "Images from your gallery", "Images"),
+                                Triple("VIDEOS", "Video clips", "Videos"),
+                                Triple("MUSIC", "Audio and music files", "Audio")
+                            ).forEach { item ->
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { mediaCategory = item.third; page = "media" }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.Image, null, tint = Accent)
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) { Text(item.first, fontWeight = FontWeight.SemiBold); Text(item.second, color = palette.mutedText, style = MaterialTheme.typography.bodySmall) }
+                                    Text("OPEN", color = Accent, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            HorizontalDivider(color = Accent.copy(alpha = 0.16f))
+                            listOf(
+                                Triple("APPS", "Share installable APKs (not private app data)", "apps"),
+                                Triple("FILES", "Browse documents and folders", "files"),
+                                Triple("CONTACTS", "Share contacts as vCard files", "contacts")
+                            ).forEach { item ->
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { page = item.third }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.FolderOpen, null, tint = Accent)
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) { Text(item.first, fontWeight = FontWeight.SemiBold); Text(item.second, color = palette.mutedText, style = MaterialTheme.typography.bodySmall) }
+                                    Text("OPEN", color = Accent, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+                    Text("Important: Android does not allow Ray-X to copy another app's private data or recreate accounts. App migration sends APK installers only; some apps require split APK support or a fresh sign-in.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                }
+            }
             if (page == "home") {
                 val storage = remember(context) { android.os.StatFs(context.filesDir.absolutePath) }
                 val freeStorage = storage.availableBytes
@@ -788,6 +833,17 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Column(Modifier.weight(1f)) {
                             Text("CONNECT TO PC", color = palette.text, fontWeight = FontWeight.Bold)
                             Text("Transfer files between Ray-X and a computer on the same Wi-Fi.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("OPEN", color = Accent, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().clickable { page = "replicate" }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.SwapVert, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("PHONE REPLICATE", color = palette.text, fontWeight = FontWeight.Bold)
+                            Text("Prepare a multi-category move to another Ray-X phone.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                         }
                         Text("OPEN", color = Accent, fontWeight = FontWeight.Bold)
                     }
