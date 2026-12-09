@@ -88,20 +88,27 @@ fun createRayXPairingPayload(context: Context, mode: ConnectionMode): RayXPairin
 private fun findRayXAddress(mode: ConnectionMode): String? {
     return try {
         val interfaces = NetworkInterface.getNetworkInterfaces() ?: return null
-        val candidates = mutableListOf<Pair<Boolean, String>>()
+        val candidates = mutableListOf<Triple<Int, String, String>>()
         while (interfaces.hasMoreElements()) {
             val network = interfaces.nextElement()
             if (!network.isUp || network.isLoopback) continue
             val label = (network.name + " " + network.displayName).lowercase()
-            val tunnel = label.contains("zt") || label.contains("zerotier") || label.contains("tun") || label.contains("vpn")
+            val tunnel = label.contains("zt") || label.contains("zerotier")
+            val wifiOrLan = listOf("wlan", "wifi", "ap", "p2p", "eth", "en").any { label.contains(it) }
+            val cellular = label.contains("rmnet") || label.contains("cell")
             for (entry in network.interfaceAddresses) {
                 val address = entry.address
                 if (address is Inet4Address && !address.isLoopbackAddress && !address.isLinkLocalAddress) {
-                    candidates.add((if (mode == ConnectionMode.ZEROTIER) tunnel else !tunnel) to address.hostAddress)
+                    val rank = when (mode) {
+                        ConnectionMode.LOCAL -> when { wifiOrLan -> 0; !tunnel && !cellular -> 1; cellular -> 2; else -> 3 }
+                        ConnectionMode.ZEROTIER -> if (tunnel) 0 else 3
+                    }
+                    candidates.add(Triple(rank, address.hostAddress, label))
                 }
             }
         }
-        candidates.firstOrNull { it.first }?.second ?: candidates.firstOrNull()?.second
+        if (mode == ConnectionMode.ZEROTIER) candidates.filter { it.first == 0 }.minByOrNull { it.first }?.second
+        else candidates.filter { it.first < 3 }.minByOrNull { it.first }?.second
     } catch (_: Exception) { null }
 }
 
