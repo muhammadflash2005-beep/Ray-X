@@ -577,8 +577,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 Icon(Icons.Rounded.Menu, contentDescription = "Open connections", tint = Accent)
             }
             Column(Modifier.weight(1f)) {
-                Text("RAY-X  /  HUNTER SYSTEM", color = palette.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-                Text(if (connectedName.isNotBlank()) "SYSTEM ONLINE • $connectedName" else "AWAITING HUNTER CONNECTION", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
+                Text("Ray-X", color = palette.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(if (connectedName.isNotBlank()) "Connected to $connectedName" else "Ready to share files", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
             }
             IconButton(onClick = { page = "history" }) {
                 Icon(Icons.Rounded.History, contentDescription = "Transfer history", tint = Accent)
@@ -631,7 +631,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             }
         }
         Surface(Modifier.weight(1f).fillMaxWidth(), color = palette.background) {
-        Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 104.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 92.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (page == "settings") {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -688,11 +688,11 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                            Button(onClick = { if (ip.isBlank()) status = "Connect to a hunter device before sending." else picker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(14.dp)) {
-                                Icon(Icons.Rounded.Send, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("SEND", fontWeight = FontWeight.Black)
+                            Button(onClick = { page = "files" }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(14.dp)) {
+                                Icon(Icons.Rounded.Send, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("SEND", fontWeight = FontWeight.Bold)
                             }
-                            OutlinedButton(onClick = { status = "RECEIVE MODE ACTIVE • Keep Ray-X open and approve incoming requests." }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(14.dp)) {
-                                Icon(Icons.Rounded.CallReceived, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("RECEIVE", fontWeight = FontWeight.Black)
+                            OutlinedButton(onClick = { page = "receive" }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(14.dp)) {
+                                Icon(Icons.Rounded.CallReceived, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("RECEIVE", fontWeight = FontWeight.Bold)
                             }
                         }
                         HorizontalDivider(color = Accent.copy(alpha = 0.22f))
@@ -1116,6 +1116,37 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }
                         }
                     )
+                }
+            }
+            if (page == "receive") {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("Receive files", color = palette.text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text("Keep Ray-X open while another device connects and sends files.", color = palette.mutedText, style = MaterialTheme.typography.bodyMedium)
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Rounded.CallReceived, contentDescription = null, tint = Accent, modifier = Modifier.size(42.dp))
+                            Text("Your device is ready to receive", color = palette.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Connection mode: ${if (connectionMode == ConnectionMode.LOCAL) "Local Wi-Fi" else "ZeroTier"}", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                            Button(onClick = { showMyQrSheet = true }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                                Text("SHOW CONNECTION QR")
+                            }
+                            Text("The sender must scan your code or enter your address, then you approve the connection.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                        }
+                    }
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Incoming transfer", color = Accent, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            val incomingName = receiveProgressText.substringAfter("Receiving ", "").substringBefore(" •").ifBlank { "Waiting for sender…" }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                TransferItemIcon(context, incomingName, modifier = Modifier.size(48.dp), progress = if (receiveProgressText.startsWith("Receiving ")) receiveProgress else null, completed = receiveProgressText.startsWith("Received and saved:"), accent = Accent)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text(incomingName, color = palette.text, maxLines = 1)
+                                    LinearProgressIndicator(progress = { receiveProgress }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Accent.copy(alpha = 0.18f))
+                                    Text(receiveProgressText.ifBlank { "No active transfer" }, color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
                 }
             }
             if (page == "files") {
@@ -1713,47 +1744,22 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                if (transferActionsVisible) {
-                    Row(
-                        Modifier.fillMaxWidth().height(66.dp).clip(RoundedCornerShape(50)).background(Panel).padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).clickable(enabled = !busy) {
-                                if (ip.isBlank()) {
-                                    page = "home"
-                                    status = "Choose or connect to a recipient before sending."
-                                } else picker.launch(arrayOf("*/*"))
-                            },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Send, contentDescription = null, tint = Accent)
-                                Spacer(Modifier.width(7.dp))
-                                Text("SEND", color = Accent, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        Spacer(Modifier.width(58.dp))
-                        Box(
-                            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).clickable {
-                                page = "home"
-                                status = "Receiving is active. Keep Ray-X open and approve incoming connection requests."
-                            },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.CallReceived, contentDescription = null, tint = Accent)
-                                Spacer(Modifier.width(7.dp))
-                                Text("RECEIVE", color = Accent, fontWeight = FontWeight.Bold)
-                            }
+                RayXBottomNavigation(
+                    selectedDestination = when {
+                        page == "home" || page == "share" -> "home"
+                        page == "history" -> "history"
+                        page == "settings" -> "me"
+                        else -> "files"
+                    },
+                    onDestinationSelected = { destination ->
+                        page = when (destination) {
+                            "home" -> "home"
+                            "history" -> "history"
+                            "me" -> "settings"
+                            else -> "files"
                         }
                     }
-                }
-                FilledIconButton(
-                    onClick = { transferActionsVisible = !transferActionsVisible },
-                    modifier = Modifier.size(56.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = Accent, contentColor = Color(0xFF07110F))
-                ) { Icon(Icons.Rounded.SwapVert, contentDescription = "Toggle Send and Receive bar") }
+                )
             }
         }
     }
