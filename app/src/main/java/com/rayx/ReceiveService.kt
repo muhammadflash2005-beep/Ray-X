@@ -64,9 +64,24 @@ class ReceiveService : Service() {
                     response.writeUTF("RAYX_HERE|" + deviceName + "|" + BuildConfig.VERSION_NAME)
                     response.flush(); return
                 }
-                if (token == "RAYX_REQUEST_V2" || token == "RAYX_REQUEST_LOCAL_V1" || token == "RAYX_REQUEST_ZT_V1") {
-                    val connectionMode = if (token == "RAYX_REQUEST_ZT_V1") ConnectionMode.ZEROTIER else ConnectionMode.LOCAL
+                if (token == "RAYX_REQUEST_V2" || token == "RAYX_REQUEST_LOCAL_V1" || token == "RAYX_REQUEST_ZT_V1" || token == "RAYX_PAIR_QR_V1") {
                     val senderName = input.readUTF().replace("|", " ").take(40).ifBlank { "Ray-X device" }
+                    val qrPairing = token == "RAYX_PAIR_QR_V1"
+                    val qrPrefs = getSharedPreferences("rayx_qr_pairing", MODE_PRIVATE)
+                    val connectionMode = if (qrPairing) {
+                        val suppliedToken = input.readUTF()
+                        val suppliedMode = input.readUTF()
+                        val valid = suppliedToken.isNotBlank() &&
+                            suppliedToken == qrPrefs.getString("token", null) &&
+                            System.currentTimeMillis() < qrPrefs.getLong("expires_at", 0L) &&
+                            !qrPrefs.getBoolean("used", false)
+                        if (!valid) {
+                            response.writeUTF("RAYX_QR_INVALID")
+                            response.flush()
+                            return
+                        }
+                        if (suppliedMode == "zerotier") ConnectionMode.ZEROTIER else ConnectionMode.LOCAL
+                    } else if (token == "RAYX_REQUEST_ZT_V1") ConnectionMode.ZEROTIER else ConnectionMode.LOCAL
                     val senderIp = s.inetAddress.hostAddress ?: "Unknown"
                     val requestId = java.util.UUID.randomUUID().toString()
                     val pending = PendingApproval()
@@ -79,6 +94,7 @@ class ReceiveService : Service() {
                         response.writeUTF(if (decided) "RAYX_DECLINED" else "RAYX_TIMEOUT")
                         response.flush(); return
                     }
+                    if (qrPairing) qrPrefs.edit().putBoolean("used", true).remove("token").apply()
                     val receiverIp = s.localAddress.hostAddress ?: ""
                     val receiverName = (Build.MODEL ?: "Android device").replace("|", " ").take(40)
                     getSharedPreferences(peerPrefsName(connectionMode), MODE_PRIVATE).edit().putString("ip", senderIp).putString("name", senderName).putBoolean("session_active", true).apply()

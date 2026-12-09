@@ -1,6 +1,8 @@
 package com.rayx
 
 import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -150,6 +152,11 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     var scanStatus by remember { mutableStateOf("Looking for Ray-X devices…") }
     var isScanning by remember { mutableStateOf(false) }
     var showConnectionHelp by remember { mutableStateOf(false) }
+    var showMyQrSheet by remember { mutableStateOf(false) }
+    var showQrScanner by remember { mutableStateOf(false) }
+    var cameraPermissionDenied by remember { mutableStateOf(false) }
+    var qrPayload by remember { mutableStateOf<RayXPairingPayload?>(null) }
+    var qrSecondsRemaining by remember { mutableIntStateOf(60) }
     var ipInvalid by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Choose Local or ZeroTier connection mode to begin.") }
     var busy by remember { mutableStateOf(false) }
@@ -191,6 +198,27 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
     var updateStatus by remember { mutableStateOf("Checking for updates keeps Ray-X current.") }
     var latestUpdate by remember { mutableStateOf<RayXUpdate?>(null) }
     val scope = rememberCoroutineScope()
+    val qrCameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) { cameraPermissionDenied = false; showQrScanner = true }
+        else { cameraPermissionDenied = true; showQrScanner = false }
+    }
+    LaunchedEffect(showMyQrSheet, connectionMode) {
+        if (showMyQrSheet) {
+            while (showMyQrSheet) {
+                qrPayload = try {
+                    withContext(Dispatchers.IO) { createRayXPairingPayload(context, connectionMode) }
+                } catch (error: Exception) {
+                    status = error.message ?: "Connect to a network before showing a QR code."
+                    showMyQrSheet = false
+                    null
+                }
+                if (qrPayload != null) {
+                    qrSecondsRemaining = 60
+                    repeat(60) { delay(1000); qrSecondsRemaining = (qrSecondsRemaining - 1).coerceAtLeast(0) }
+                } else break
+            }
+        } else { qrPayload = null; qrSecondsRemaining = 60 }
+    }
     var page by remember { mutableStateOf("apps") }
     var transferActionsVisible by remember { mutableStateOf(true) }
     fun navigateMedia(current: MediaItemInfo, direction: Int, images: Boolean) {
@@ -643,6 +671,13 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 isError = ipInvalid
                             )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                OutlinedButton(onClick = {
+                                    if (androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) showQrScanner = true
+                                    else qrCameraPermission.launch(Manifest.permission.CAMERA)
+                                }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(50)) { Text("SCAN QR") }
+                                OutlinedButton(onClick = { showMyQrSheet = true }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(50)) { Text("SHOW MY QR") }
+                            }
                             Button(onClick = {
                                 if (ip.isBlank()) {
                                     ipInvalid = true
@@ -685,6 +720,61 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                         Text(receiveProgressText, style = MaterialTheme.typography.bodySmall)
                         Text("Incoming requests appear here. Approve the sender on this device.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     }
+                }
+                if (showMyQrSheet) {
+                    ModalBottomSheet(onDismissRequest = { showMyQrSheet = false }, containerColor = Panel) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 30.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("PAIR WITH QR", color = Accent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text("Let the other phone scan this code. They will still need your approval.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                            qrPayload?.let { payload ->
+                                val qrBitmap = remember(payload.token) { createQrBitmap(payload.toJson()) }
+                                if (qrBitmap != null) Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "Ray-X pairing QR code", modifier = Modifier.size(236.dp).clip(RoundedCornerShape(22.dp)).background(Color.White).padding(10.dp))
+                                Text(payload.deviceName, fontWeight = FontWeight.SemiBold)
+                                Text("${payload.ip}:${payload.port} • ${payload.mode.title}", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                            } ?: CircularProgressIndicator(color = Accent)
+                            Box(Modifier.size(58.dp), contentAlignment = Alignment.Center) {
+                                Canvas(Modifier.fillMaxSize()) {
+                                    drawArc(Accent.copy(alpha = 0.2f), -90f, 360f, false, style = Stroke(width = 5.dp.toPx()))
+                                    drawArc(Accent, -90f, 360f * (qrSecondsRemaining / 60f), false, style = Stroke(width = 5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                                }
+                                Text("${qrSecondsRemaining}s", color = Accent, fontWeight = FontWeight.Bold)
+                            }
+                            Text("The code refreshes automatically every 60 seconds.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                if (showQrScanner) {
+                    QrScannerDialog(accent = Accent, onDismiss = { showQrScanner = false }, onScanned = { raw ->
+                        showQrScanner = false
+                        val pairing = parseRayXPairingPayload(raw)
+                        if (pairing == null) status = "That QR code is not a valid Ray-X pairing code."
+                        else if (pairing.expiresAt <= System.currentTimeMillis()) status = "That pairing code has expired. Ask the other phone to show a new QR code."
+                        else {
+                            connectionMode = pairing.mode
+                            ip = pairing.ip
+                            connectingIp = pairing.ip
+                            status = "Requesting approval from ${pairing.deviceName}…"
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(pairing.ip, pairing.mode, pairing.token) }
+                                if (result.accepted) {
+                                    ip = result.peerIp
+                                    connectedName = result.name.ifBlank { pairing.deviceName }
+                                    val targetPrefs = if (pairing.mode == ConnectionMode.LOCAL) localPeerPrefs else zeroTierPeerPrefs
+                                    targetPrefs.edit().putString("ip", result.peerIp).putString("name", connectedName).putBoolean("session_active", true).apply()
+                                    savedPeers = savePeer(targetPrefs, pairing.mode, result.peerIp, connectedName)
+                                    status = "Connected to ${connectedName}. Both devices can now send and receive files."
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                } else { connectedName = ""; status = result.message }
+                                connectingIp = ""
+                            }
+                        }
+                    })
+                }
+                if (cameraPermissionDenied) {
+                    AlertDialog(onDismissRequest = { cameraPermissionDenied = false }, title = { Text("Camera permission needed") },
+                        text = { Text("Ray-X uses the camera only to scan another device's pairing QR. You can still connect by entering the receiver IP manually below.") },
+                        confirmButton = { TextButton(onClick = { cameraPermissionDenied = false; qrCameraPermission.launch(Manifest.permission.CAMERA) }) { Text("TRY AGAIN") } },
+                        dismissButton = { TextButton(onClick = { cameraPermissionDenied = false }) { Text("USE IP INSTEAD") } })
                 }
                 if (showConnectionHelp) {
                     ModalBottomSheet(onDismissRequest = { showConnectionHelp = false }, containerColor = Panel) {

@@ -21,7 +21,7 @@ object DeviceDiscovery {
     private fun requestToken(mode: ConnectionMode) =
         if (mode == ConnectionMode.LOCAL) "RAYX_REQUEST_V2" else "RAYX_REQUEST_ZT_V1"
 
-    fun connect(host: String, mode: ConnectionMode = ConnectionMode.LOCAL): ConnectionResult {
+    fun connect(host: String, mode: ConnectionMode = ConnectionMode.LOCAL, pairingToken: String? = null): ConnectionResult {
         val targetHost = host.trim().substringBefore('/').trim()
         if (targetHost.isBlank()) return ConnectionResult(false, "", "", "Enter a valid receiver IP address.")
         return try {
@@ -29,8 +29,12 @@ object DeviceDiscovery {
                 socket.connect(InetSocketAddress(targetHost, ReceiveService.PORT), 8000)
                 socket.soTimeout = 65000
                 val output = java.io.DataOutputStream(socket.getOutputStream())
-                output.writeUTF(requestToken(mode))
+                output.writeUTF(if (pairingToken.isNullOrBlank()) requestToken(mode) else "RAYX_PAIR_QR_V1")
                 output.writeUTF((Build.MODEL ?: "Android device").replace("|", " ").take(40))
+                if (!pairingToken.isNullOrBlank()) {
+                    output.writeUTF(pairingToken)
+                    output.writeUTF(mode.id)
+                }
                 output.flush()
                 val reply = java.io.DataInputStream(socket.getInputStream()).readUTF()
                 val parts = reply.split("|")
