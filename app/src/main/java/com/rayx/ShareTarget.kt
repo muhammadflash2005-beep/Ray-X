@@ -163,7 +163,7 @@ private fun ShareFileChip(file: SharedRayXFile, accent: Color, panel: Color) {
 
 @Composable
 private fun ShareDeviceChip(device: DiscoveredDevice, accent: Color, panel: Color, onClick: () -> Unit, wide: Boolean = false) {
-    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth(if (wide) 1f else 0.0f)) {
+    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(18.dp), modifier = if (wide) Modifier.fillMaxWidth() else Modifier.width(190.dp)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Surface(Modifier.size(42.dp), shape = RoundedCornerShape(50), color = accent.copy(alpha = 0.18f)) {
                 Box(contentAlignment = Alignment.Center) { Text(device.name.take(1).uppercase(), color = accent, fontWeight = FontWeight.Bold) }

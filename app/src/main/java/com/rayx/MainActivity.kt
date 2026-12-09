@@ -108,8 +108,11 @@ private data class SelectedTransferItem(val key: String, val name: String, val u
 private data class InstalledAppItem(val label: String, val packageName: String, val version: String, val versionCode: Long, val apkPath: String, val apkSize: Long, val hasSplits: Boolean, val isSystem: Boolean, val permissions: List<String>, val icon: android.graphics.Bitmap)
 
 class MainActivity : ComponentActivity() {
+    private var shareIntentUris by mutableStateOf(emptyList<Uri>())
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        shareIntentUris = extractRayXSharedUris(intent)
         val prefs = getSharedPreferences("rayx_theme", android.content.Context.MODE_PRIVATE)
         val initial = prefs.getInt("background_rgb", android.graphics.Color.rgb(8, 11, 18))
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
@@ -122,7 +125,7 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalRayXPalette provides palette) {
                 val scheme = if (palette.text == Color.White) darkColorScheme(primary = palette.accent, background = palette.background, surface = palette.panel, onBackground = palette.text, onSurface = palette.text) else lightColorScheme(primary = palette.accent, background = palette.background, surface = palette.panel, onBackground = palette.text, onSurface = palette.text)
                 MaterialTheme(colorScheme = scheme) {
-                    RayXScreen(backgroundRgb = backgroundRgb, onBackgroundRgbChange = {
+                    RayXScreen(backgroundRgb = backgroundRgb, incomingSharedUris = shareIntentUris, onBackgroundRgbChange = {
                         backgroundRgb = it
                         prefs.edit().putInt("background_rgb", it).apply()
                     })
@@ -130,11 +133,17 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        shareIntentUris = extractRayXSharedUris(intent)
+    }
 }
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
-private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit) {
+private fun RayXScreen(backgroundRgb: Int, incomingSharedUris: List<Uri>, onBackgroundRgbChange: (Int) -> Unit) {
     val palette = LocalRayXPalette.current
     val Ink = palette.background
     val Panel = palette.panel
@@ -220,6 +229,13 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         } else { qrPayload = null; qrSecondsRemaining = 60 }
     }
     var page by remember { mutableStateOf("apps") }
+    var sharedFiles by remember { mutableStateOf(emptyList<SharedRayXFile>()) }
+    LaunchedEffect(incomingSharedUris) {
+        if (incomingSharedUris.isNotEmpty()) {
+            sharedFiles = withContext(Dispatchers.IO) { readSharedRayXFiles(context, incomingSharedUris) }
+            page = "share"
+        }
+    }
     var transferActionsVisible by remember { mutableStateOf(true) }
     fun navigateMedia(current: MediaItemInfo, direction: Int, images: Boolean) {
         if (mediaItems.isEmpty()) return
@@ -431,7 +447,7 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
         } else onDispose { }
     }
     LaunchedEffect(connectionMode, page) {
-        if (page == "home") {
+        if (page == "home" || page == "share") {
             while (true) {
                 isScanning = true
                 try {
@@ -788,6 +804,62 @@ private fun RayXScreen(backgroundRgb: Int, onBackgroundRgbChange: (Int) -> Unit)
                             Text("The receiver always gets a connection request and must approve it before the session starts.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                         }
                     }
+                }
+            }
+            if (page == "share") {
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                    ShareToScreen(
+                        files = sharedFiles,
+                        favorites = savedPeers,
+                        nearby = discoveredDevices,
+                        accent = Accent,
+                        panel = Panel,
+                        onCancel = { page = "home"; sharedFiles = emptyList() },
+                        onSend = { device ->
+                            if (!busy && sharedFiles.isNotEmpty()) scope.launch {
+                                busy = true
+                                connectingIp = device.ip
+                                status = "Requesting approval from ${device.name}…"
+                                val connection = withContext(Dispatchers.IO) { DeviceDiscovery.connect(device.ip, device.mode) }
+                                if (!connection.accepted) {
+                                    status = connection.message
+                                    connectingIp = ""
+                                    busy = false
+                                } else {
+                                    val targetPrefs = if (device.mode == ConnectionMode.LOCAL) localPeerPrefs else zeroTierPeerPrefs
+                                    targetPrefs.edit().putString("ip", connection.peerIp).putString("name", connection.name.ifBlank { device.name }).putBoolean("session_active", true).apply()
+                                    ip = connection.peerIp
+                                    connectedName = connection.name.ifBlank { device.name }
+                                    connectionMode = device.mode
+                                    savedPeers = savePeer(targetPrefs, device.mode, connection.peerIp, connectedName)
+                                    var completed = 0
+                                    for (file in sharedFiles) {
+                                        status = "Sending ${file.name}…"
+                                        sendProgress = 0f
+                                        val result = withContext(Dispatchers.IO) {
+                                            sendFile(context, connection.peerIp, file.uri, device.mode) { sent, total ->
+                                                scope.launch {
+                                                    sendProgress = if (total > 0) sent.toFloat() / total else 0f
+                                                    sendProgressText = "Sending ${file.name}: ${formatBytes(sent)} / ${formatBytes(total)}"
+                                                }
+                                            }
+                                        }
+                                        sentHistory = recordSentHistory(context, "Shared: ${file.name} • ${result}")
+                                        if (!result.startsWith("Sent ")) {
+                                            status = result
+                                            break
+                                        }
+                                        completed++
+                                    }
+                                    if (completed == sharedFiles.size) status = "Sent all ${completed} shared file(s) to ${connectedName}."
+                                    connectingIp = ""
+                                    busy = false
+                                    sharedFiles = emptyList()
+                                    page = "home"
+                                }
+                            }
+                        }
+                    )
                 }
             }
             if (page == "apps") {
