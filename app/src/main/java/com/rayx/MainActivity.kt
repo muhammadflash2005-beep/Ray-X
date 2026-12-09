@@ -71,6 +71,12 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import android.webkit.MimeTypeMap
 import java.io.File
+import java.util.concurrent.TimeUnit
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -103,7 +109,19 @@ private data class RayXUpdate(val version: String, val apkUrl: String)
 private data class MediaItemInfo(val name: String, val uri: Uri, val size: Long, val mime: String, val modified: Long, val durationMs: Long = 0L)
 private data class RayXContact(val id: String, val name: String, val phone: String, val uri: Uri)
 private data class SelectedTransferItem(val key: String, val name: String, val uri: Uri, val hasSplits: Boolean = false)
-private data class InstalledAppItem(val label: String, val packageName: String, val version: String, val versionCode: Long, val apkPath: String, val apkSize: Long, val hasSplits: Boolean, val isSystem: Boolean, val permissions: List<String>, val icon: android.graphics.Bitmap)
+private data class InstalledAppItem(val label: String, val packageName: String, val version: String, val versionCode: Long, val apkPath: String, val apkSize: Long, val hasSplits: Boolean, val isSystem: Boolean, val permissions: List<String>, val icon: android.graphics.Bitmap, val lastUpdated: Long)
+
+class RayXAppScanWorker(context: android.content.Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = try {
+        withContext(Dispatchers.IO) { loadInstalledAppsCached(applicationContext, true) }
+        Result.success()
+    } catch (_: Exception) { Result.retry() }
+}
+
+private fun scheduleRayXAppAutoScan(context: android.content.Context) {
+    val request = PeriodicWorkRequestBuilder<RayXAppScanWorker>(2, TimeUnit.HOURS).build()
+    WorkManager.getInstance(context).enqueueUniquePeriodicWork("rayx_app_auto_scan_2h", ExistingPeriodicWorkPolicy.KEEP, request)
+}
 
 class MainActivity : ComponentActivity() {
     private var shareIntentUris by mutableStateOf(emptyList<Uri>())
@@ -111,6 +129,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        scheduleRayXAppAutoScan(this)
         shareIntentUris = extractRayXSharedUris(intent)
         directShareIp = intent.getStringExtra(EXTRA_DIRECT_SHARE_IP).orEmpty()
         val prefs = getSharedPreferences("rayx_theme", android.content.Context.MODE_PRIVATE)
@@ -236,6 +255,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var receiveProgressText by remember { mutableStateOf("") }
     var receivedFiles by remember { mutableStateOf(listOf<File>()) }
     var filePendingDelete by remember { mutableStateOf<File?>(null) }
+    var selectedReceivedFiles by remember { mutableStateOf<Set<String>>(emptySet()) }
     var sentHistory by remember { mutableStateOf(emptyList<String>()) }
     var installedApps by remember { mutableStateOf(emptyList<InstalledAppItem>()) }
     var appsLoading by remember { mutableStateOf(false) }
@@ -675,24 +695,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 drawCircle(Accent.copy(alpha = 0.028f), size.minDimension * 0.46f, Offset(size.width * 0.94f, size.height * 0.13f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
             }
     ) {
-        Row(
-            Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Panel, palette.background, Panel))).padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = { page = "home" }) {
-                Icon(Icons.Rounded.Menu, contentDescription = "Open connections", tint = Accent)
-            }
-            Column(Modifier.weight(1f)) {
-                Text("Ray-X", color = palette.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(if (connectedName.isNotBlank()) "Connected to $connectedName" else "Ready to share files", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
-            }
-            IconButton(onClick = { page = "history" }) {
-                Icon(Icons.Rounded.History, contentDescription = "Transfer history", tint = Accent)
-            }
-            IconButton(onClick = { page = "settings" }) {
-                Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = Accent)
-            }
-        }
         Row(
             Modifier.fillMaxWidth().background(Panel).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1509,16 +1511,10 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             Text("APPS", color = Accent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             TextButton(onClick = { selectionMode = !selectionMode }) { Text(if (selectionMode) "DONE" else "SELECT") }
                         }
-                        Text("Tap SELECT, then tap as many apps as you want. Tap again to remove one from the selection.", style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = {
-                            appsLoading = true
-                            scope.launch {
-                                installedApps = withContext(Dispatchers.IO) { loadInstalledAppsCached(context, true) }
-                                appsLoading = false
-                            }
-                        }, enabled = !appsLoading) { Text(if (appsLoading) "SCANNING…" else "SCAN APPS") }
-                        Text("${installedApps.size} apps found", color = Accent, style = MaterialTheme.typography.labelSmall)
-                        OutlinedButton(onClick = {
+                        Text("Apps refresh automatically every 2 hours.", style = MaterialTheme.typography.bodySmall, color = palette.mutedText)
+                        val lastAppScan = context.getSharedPreferences("rayx_app_library", android.content.Context.MODE_PRIVATE).getLong("last_scan_at", 0L)
+                        Text(if (lastAppScan > 0L) "${installedApps.size} apps • Last scan: " + java.text.SimpleDateFormat("dd MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(lastAppScan)) else "${installedApps.size} apps • First scan pending", color = Accent, style = MaterialTheme.typography.labelSmall)
+                        if (selectedTransferItems.keys.any { it.startsWith("app:") }) OutlinedButton(onClick = {
                             val next = selectedTransferItems.toMutableMap()
                             installedApps.forEach { app ->
                                 val apk = File(app.apkPath)
@@ -1541,45 +1537,45 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             userApps.forEach { app ->
                                 val key = "app:" + app.packageName
                                 val chosen = selectedTransferItems.containsKey(key)
-                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (chosen) Accent.copy(alpha = 0.16f) else Panel).combinedClickable(onClick = { val apk = File(app.apkPath); if (apk.exists()) toggleSelection(SelectedTransferItem(key, app.label + ".apk", FileProvider.getUriForFile(context, context.packageName + ".fileprovider", apk), app.hasSplits)) else status = "Cached APK missing. Scan apps again." }, onLongClick = { selectedAppInfo = app }).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (chosen) Accent.copy(alpha = 0.16f) else Color.Transparent).combinedClickable(onClick = { val apk = File(app.apkPath); if (apk.exists()) toggleSelection(SelectedTransferItem(key, app.label + ".apk", FileProvider.getUriForFile(context, context.packageName + ".fileprovider", apk), app.hasSplits)) else status = "Cached APK missing. Scan apps again." }, onLongClick = { selectedAppInfo = app }).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(42.dp))
                                     Spacer(Modifier.width(10.dp))
-                                    Column(Modifier.weight(1f)) { Text(app.label, maxLines = 1); Text(formatBytes(app.apkSize), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
+                                    Column(Modifier.weight(1f)) { Text(app.label, maxLines = 1); Text(formatBytes(app.apkSize) + " • " + java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(app.lastUpdated)), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
                                     if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
                                 }
                             }
-                        } else userApps.chunked(3).forEach { appRow ->
+                        } else userApps.chunked(5).forEach { appRow ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 appRow.forEach { app ->
                                     val key = "app:${app.packageName}"
                                     val chosen = selectedTransferItems.containsKey(key)
                                     Box(Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
-                                        .background(if (chosen) Accent.copy(alpha = 0.16f) else Panel)
+                                        .background(if (chosen) Accent.copy(alpha = 0.16f) else Color.Transparent)
                                         .combinedClickable(enabled = !busy, onClick = {
                                             val apk = File(app.apkPath)
                                             if (apk.exists()) toggleSelection(SelectedTransferItem(key, "${app.label}.apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits))
                                             else status = "Cached APK missing. Scan apps again."
                                         }, onLongClick = { selectedAppInfo = app })
-                                        .padding(vertical = 10.dp), contentAlignment = Alignment.TopEnd) {
+                                        .padding(vertical = 6.dp), contentAlignment = Alignment.TopEnd) {
                                         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                             Surface(shape = MaterialTheme.shapes.large, color = Color.Black.copy(alpha = 0.16f), shadowElevation = 9.dp, modifier = Modifier.graphicsLayer(rotationX = 7f, rotationY = -7f, cameraDistance = 18f)) {
-                                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(52.dp).padding(5.dp))
+                                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(36.dp).padding(3.dp))
                                             }
-                                            Spacer(Modifier.height(8.dp))
-                                            Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelSmall)
                                             Text(formatBytes(app.apkSize), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                                         }
-                                        if (chosen) Surface(color = Accent, shape = androidx.compose.foundation.shape.CircleShape, shadowElevation = 6.dp, modifier = Modifier.padding(5.dp).size(23.dp)) {
+                                        if (chosen) Surface(color = Accent, shape = androidx.compose.foundation.shape.CircleShape, shadowElevation = 6.dp, modifier = Modifier.padding(3.dp).size(18.dp)) {
                                             Box(contentAlignment = Alignment.Center) { Text("✓", color = Color.Black, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium) }
                                         }
                                     }
                                 }
-                                repeat(3 - appRow.size) { Spacer(Modifier.weight(1f)) }
+                                repeat(5 - appRow.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                         Text("SYSTEM APPS", color = Accent, style = MaterialTheme.typography.labelLarge)
                         val systemApps = installedApps.filter { it.isSystem }
-                        systemApps.chunked(3).forEach { appRow ->
+                        systemApps.chunked(5).forEach { appRow ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 appRow.forEach { app ->
                                     val key = "app:${app.packageName}"
@@ -1591,21 +1587,21 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                             if (apk.exists()) toggleSelection(SelectedTransferItem(key, "${app.label}.apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits))
                                             else status = "Cached APK missing. Scan apps again."
                                         }, onLongClick = { selectedAppInfo = app })
-                                        .padding(vertical = 10.dp), contentAlignment = Alignment.TopEnd) {
+                                        .padding(vertical = 6.dp), contentAlignment = Alignment.TopEnd) {
                                         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                             Surface(shape = MaterialTheme.shapes.large, color = Color.Black.copy(alpha = 0.16f), shadowElevation = 9.dp, modifier = Modifier.graphicsLayer(rotationX = 7f, rotationY = -7f, cameraDistance = 18f)) {
-                                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(52.dp).padding(5.dp))
+                                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(36.dp).padding(3.dp))
                                             }
-                                            Spacer(Modifier.height(8.dp))
+                                            Spacer(Modifier.height(4.dp))
                                             Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
                                             Text(formatBytes(app.apkSize), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                                         }
-                                        if (chosen) Surface(color = Accent, shape = androidx.compose.foundation.shape.CircleShape, shadowElevation = 6.dp, modifier = Modifier.padding(5.dp).size(23.dp)) {
+                                        if (chosen) Surface(color = Accent, shape = androidx.compose.foundation.shape.CircleShape, shadowElevation = 6.dp, modifier = Modifier.padding(3.dp).size(18.dp)) {
                                             Box(contentAlignment = Alignment.Center) { Text("✓", color = Color.Black, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium) }
                                         }
                                     }
                                 }
-                                repeat(3 - appRow.size) { Spacer(Modifier.weight(1f)) }
+                                repeat(5 - appRow.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -1743,7 +1739,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                             if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
                                         }
                                     }
-                                } else groupItems.chunked(3).forEach { mediaRow ->
+                                } else groupItems.chunked(if (mediaCategory == "Images" || mediaCategory == "Videos") 5 else 3).forEach { mediaRow ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                         mediaRow.forEach { item ->
                                             val key = "media:${item.uri}"
@@ -1755,7 +1751,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                                     else activePlayerItem = item
                                                 }, isSelected = chosen)
                                         }
-                                        repeat(3 - mediaRow.size) { Spacer(Modifier.weight(1f)) }
+                                        repeat((if (mediaCategory == "Images" || mediaCategory == "Videos") 5 else 3) - mediaRow.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
                             }
@@ -1943,24 +1939,61 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     sentHistory.forEach { entry -> Text(entry, style = MaterialTheme.typography.bodySmall) }
                     HorizontalDivider(color = Accent.copy(alpha = 0.2f))
                     Text("INVENTORY • RECEIVED (${receivedFiles.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
+                    if (selectedReceivedFiles.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${selectedReceivedFiles.size} selected", color = Accent, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { selectedReceivedFiles = emptySet() }) { Text("CLEAR") }
+                            TextButton(onClick = {
+                                val targets = receivedFiles.filter { selectedReceivedFiles.contains(it.absolutePath) }
+                                val deleted = targets.count { it.delete() }
+                                receivedFiles = receivedFiles.filterNot { selectedReceivedFiles.contains(it.absolutePath) }
+                                selectedReceivedFiles = emptySet()
+                                status = "Deleted $deleted received file(s)."
+                            }) { Text("DELETE", color = Color(0xFFFF7777)) }
+                        }
+                    }
                     if (receivedFiles.isEmpty()) Text("Your received files will appear here.", color = Color.LightGray)
                     receivedFiles.forEach { file ->
-                        Row(Modifier.fillMaxWidth().combinedClickable(onClick = {
-                            try {
-                                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                                val ext = file.extension.lowercase()
-                                val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
-                                val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                context.startActivity(Intent.createChooser(view, "Open ${file.name}"))
-                            } catch (_: Exception) { status = "No app found to open ${file.name}" }
-                        }, onLongClick = { filePendingDelete = file }).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            TransferItemIcon(context, file.name, file = file, modifier = Modifier.size(42.dp), accent = Accent, completed = true)
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(file.name, maxLines = 1)
-                                Text(formatBytes(file.length()), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                        val isApk = file.extension.equals("apk", ignoreCase = true)
+                        val chosen = selectedReceivedFiles.contains(file.absolutePath)
+                        val apkLabel = if (isApk) runCatching {
+                            val archive = context.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+                            archive?.applicationInfo?.let { info ->
+                                info.sourceDir = file.absolutePath
+                                info.publicSourceDir = file.absolutePath
+                                context.packageManager.getApplicationLabel(info).toString()
                             }
-                            Text("OPEN", color = Accent, style = MaterialTheme.typography.labelMedium)
+                        }.getOrNull() ?: file.nameWithoutExtension else file.name
+                        Row(Modifier.fillMaxWidth().background(if (chosen) Accent.copy(alpha = 0.12f) else Color.Transparent)
+                            .combinedClickable(onClick = {
+                                if (isApk) selectedReceivedFiles = if (chosen) selectedReceivedFiles - file.absolutePath else selectedReceivedFiles + file.absolutePath
+                                else try {
+                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                    val ext = file.extension.lowercase()
+                                    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+                                    val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    context.startActivity(Intent.createChooser(view, "Open ${file.name}"))
+                                } catch (_: Exception) { status = "No app found to open ${file.name}" }
+                            }, onLongClick = { selectedReceivedFiles = selectedReceivedFiles + file.absolutePath })
+                            .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (isApk) Checkbox(checked = chosen, onCheckedChange = { checked ->
+                                selectedReceivedFiles = if (checked) selectedReceivedFiles + file.absolutePath else selectedReceivedFiles - file.absolutePath
+                            })
+                            Column(Modifier.weight(1f)) {
+                                Text(apkLabel, maxLines = 1, fontWeight = FontWeight.Medium)
+                            }
+                            if (isApk) {
+                                Button(onClick = {
+                                    try {
+                                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                        val install = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        context.startActivity(install)
+                                    } catch (e: Exception) { status = "Could not open installer: ${e.message ?: "unknown error"}" }
+                                }) { Text("INSTALL") }
+                            } else {
+                                Text("OPEN", color = Accent, style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                     }
                 }
@@ -2127,21 +2160,21 @@ private fun MediaGridTile(modifier: Modifier = Modifier, item: MediaItemInfo, is
         thumbnail = withContext(Dispatchers.IO) {
             try {
                 if (android.os.Build.VERSION.SDK_INT >= 29) {
-                    context.contentResolver.loadThumbnail(item.uri, android.util.Size(240, 240), null)
+                    context.contentResolver.loadThumbnail(item.uri, android.util.Size(160, 160), null)
                 } else null
             } catch (_: Exception) { null }
         }
     }
     Column(
         modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)
-            .background(if (isSelected) Color(0x3355D6C8) else LocalRayXPalette.current.panel).padding(5.dp),
+            .background(if (isSelected) Color(0x3355D6C8) else LocalRayXPalette.current.panel).padding(3.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small).background(Color.Black.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
             if (thumbnail != null) {
                 Image(bitmap = thumbnail!!.asImageBitmap(), contentDescription = item.name, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             } else {
-                Icon(if (isVideo) Icons.Rounded.CloudUpload else Icons.Rounded.Image, contentDescription = null, tint = LocalRayXPalette.current.accent, modifier = Modifier.size(34.dp))
+                Icon(if (isVideo) Icons.Rounded.CloudUpload else Icons.Rounded.Image, contentDescription = null, tint = LocalRayXPalette.current.accent, modifier = Modifier.size(22.dp))
             }
             if (isVideo) {
                 Surface(Modifier.align(Alignment.BottomEnd).padding(4.dp), color = Color.Black.copy(alpha = 0.78f), shape = MaterialTheme.shapes.extraSmall) {
@@ -2149,7 +2182,7 @@ private fun MediaGridTile(modifier: Modifier = Modifier, item: MediaItemInfo, is
                 }
             }
         }
-        Text(item.name, maxLines = 2, minLines = 2, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
+        Text(item.name, maxLines = 1, minLines = 1, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
         Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
         Text(java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(item.modified * 1000L)), color = Color.Gray, style = MaterialTheme.typography.labelSmall)
     }
@@ -2168,20 +2201,97 @@ private fun ConnectionRadarDisplay(isScanning: Boolean, accent: Color) {
     val reduceMotion = remember {
         android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
-    val pulse by animateFloatAsState(
-        targetValue = if (isScanning) 1f else 0.42f,
-        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.62f, stiffness = 90f),
-        label = "radarPulse"
+    val sweepTransition = rememberInfiniteTransition(label = "radarSweep")
+    val sweepAngle by sweepTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 3200, easing = LinearEasing)),
+        label = "radarSweepAngle"
     )
-    Canvas(Modifier.fillMaxWidth().height(174.dp)) {
+    val rotation = if (isScanning && !reduceMotion) sweepAngle else 28f
+    val radarBlue = Color(0xFF168BFF)
+    val radarCyan = Color(0xFF42E8FF)
+
+    Canvas(Modifier.fillMaxWidth().height(260.dp)) {
         val center = Offset(size.width / 2f, size.height / 2f)
-        val radius = 66.dp.toPx()
-        for (index in 0..2) {
-            val scale = 0.48f + index * 0.26f + pulse * 0.12f
-            drawCircle(accent.copy(alpha = 0.20f - index * 0.035f), radius * scale, center, style = Stroke(1.5.dp.toPx()))
+        val radius = minOf(size.width * 0.43f, size.height * 0.44f)
+        val outerRadius = radius * 1.08f
+
+        // Dark radar field and concentric range rings.
+        drawCircle(Color(0xFF061A38).copy(alpha = 0.42f), radius * 1.12f, center)
+        for (ring in 1..4) {
+            drawCircle(
+                color = radarBlue.copy(alpha = if (ring == 4) 0.48f else 0.22f),
+                radius = radius * ring / 4f,
+                center = center,
+                style = Stroke(width = if (ring == 4) 2.4.dp.toPx() else 1.dp.toPx())
+            )
         }
-        drawCircle(accent.copy(alpha = 0.10f), 23.dp.toPx(), center)
-        drawCircle(accent, 7.dp.toPx(), center)
+
+        // Radial bearing lines.
+        for (bearing in 0 until 36) {
+            val angle = Math.toRadians((bearing * 10.0) - 90.0)
+            val inner = radius * 0.08f
+            val outer = radius * 0.98f
+            val start = Offset(center.x + kotlin.math.cos(angle).toFloat() * inner, center.y + kotlin.math.sin(angle).toFloat() * inner)
+            val finish = Offset(center.x + kotlin.math.cos(angle).toFloat() * outer, center.y + kotlin.math.sin(angle).toFloat() * outer)
+            drawLine(radarCyan.copy(alpha = if (bearing % 3 == 0) 0.22f else 0.09f), start, finish, 0.8.dp.toPx())
+        }
+
+        // Outer segmented compass ring and fine tick marks.
+        drawCircle(radarBlue.copy(alpha = 0.82f), outerRadius, center, style = Stroke(width = 5.dp.toPx()))
+        for (tick in 0 until 120) {
+            val angle = Math.toRadians((tick * 3.0) - 90.0)
+            val major = tick % 10 == 0
+            val r1 = outerRadius + if (major) 1.dp.toPx() else 3.dp.toPx()
+            val r2 = outerRadius + if (major) 13.dp.toPx() else 7.dp.toPx()
+            drawLine(
+                radarCyan.copy(alpha = if (major) 0.95f else 0.36f),
+                Offset(center.x + kotlin.math.cos(angle).toFloat() * r1, center.y + kotlin.math.sin(angle).toFloat() * r1),
+                Offset(center.x + kotlin.math.cos(angle).toFloat() * r2, center.y + kotlin.math.sin(angle).toFloat() * r2),
+                if (major) 2.dp.toPx() else 1.dp.toPx()
+            )
+        }
+
+        // Rotating illuminated sweep sector.
+        rotate(rotation, center) {
+            val sweepPath = androidx.compose.ui.graphics.Path().apply {
+                moveTo(center.x, center.y)
+                arcTo(
+                    androidx.compose.ui.geometry.Rect(center.x - radius, center.y - radius, center.x + radius, center.y + radius),
+                    -58f,
+                    58f,
+                    false
+                )
+                close()
+            }
+            drawPath(
+                sweepPath,
+                brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                    colors = listOf(radarCyan.copy(alpha = 0.40f), radarBlue.copy(alpha = 0.20f), radarBlue.copy(alpha = 0.015f)),
+                    center = center,
+                    radius = radius
+                )
+            )
+            val beamAngle = Math.toRadians(-58.0)
+            drawLine(
+                radarCyan.copy(alpha = 0.95f),
+                center,
+                Offset(center.x + kotlin.math.cos(beamAngle).toFloat() * radius, center.y + kotlin.math.sin(beamAngle).toFloat() * radius),
+                2.dp.toPx()
+            )
+        }
+
+        // Detected signal points and center pulse.
+        val signals = listOf(22f to 0.76f, 132f to 0.82f, 218f to 0.70f, 292f to 0.88f, 344f to 0.58f)
+        signals.forEachIndexed { index, (degrees, distance) ->
+            val angle = Math.toRadians(degrees.toDouble() - 90.0)
+            val point = Offset(center.x + kotlin.math.cos(angle).toFloat() * radius * distance, center.y + kotlin.math.sin(angle).toFloat() * radius * distance)
+            drawCircle(radarCyan.copy(alpha = 0.16f), (5 + index % 2 * 2).dp.toPx(), point)
+            drawCircle(radarCyan.copy(alpha = 0.92f), 3.dp.toPx(), point)
+        }
+        drawCircle(radarCyan.copy(alpha = 0.18f), 13.dp.toPx(), center)
+        drawCircle(radarCyan, 5.dp.toPx(), center)
     }
 }
 
@@ -2574,10 +2684,11 @@ private fun loadInstalledAppsCached(context: android.content.Context, forceResca
                 pm.getApplicationLabel(info).toString(), info.packageName, pkg.versionName ?: "Unknown",
                 pkg.versionCode.toLong(), apk.absolutePath, apk.length(), !info.splitSourceDirs.isNullOrEmpty(),
                 (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0,
-                pkg.requestedPermissions?.toList() ?: emptyList(), info.loadIcon(pm).toBitmap(64, 64)
+                pkg.requestedPermissions?.toList() ?: emptyList(), info.loadIcon(pm).toBitmap(64, 64), pkg.lastUpdateTime
             )
         } catch (_: Exception) { null }
     }.sortedBy { it.label.lowercase() }
+    prefs.edit().putLong("last_scan_at", System.currentTimeMillis()).apply()
     if (!sameSnapshot) {
         val array = org.json.JSONArray()
         result.forEach { app ->
