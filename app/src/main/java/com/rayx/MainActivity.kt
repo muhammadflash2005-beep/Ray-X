@@ -291,6 +291,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var page by remember { mutableStateOf("apps") }
     val hotspotController = remember(context) { RayXHotspotController(context) }
     var hotspotInfo by remember { mutableStateOf<RayXHotspotInfo?>(null) }
+    var scannedHotspot by remember { mutableStateOf<RayXHotspotInfo?>(null) }
     var hotspotStatus by remember { mutableStateOf("Create a temporary Ray-X Wi-Fi network for a nearby device.") }
     var hotspotBusy by remember { mutableStateOf(false) }
     val hotspotPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
@@ -1059,6 +1060,13 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 if (showQrScanner) {
                     QrScannerDialog(accent = Accent, onDismiss = { showQrScanner = false }, onScanned = { raw ->
                         showQrScanner = false
+                        val hotspotPairing = parseRayXHotspotPayload(raw)
+                        if (hotspotPairing != null) {
+                            scannedHotspot = hotspotPairing
+                            connectionMode = ConnectionMode.LOCAL
+                            ip = hotspotPairing.ip
+                            status = "Join the receiver Wi-Fi network, then tap Connect."
+                        } else {
                         val pairing = parseRayXPairingPayload(raw)
                         if (pairing == null) status = "That QR code is not a valid Ray-X pairing code."
                         else if (pairing.expiresAt <= System.currentTimeMillis()) status = "That pairing code has expired. Ask the other phone to show a new QR code."
@@ -1080,6 +1088,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 } else { connectedName = ""; status = result.message }
                                 connectingIp = ""
                             }
+                        }
                         }
                     })
                 }
@@ -1127,6 +1136,21 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 }
             )
         }
+                scannedHotspot?.let { hotspot ->
+                    AlertDialog(
+                        onDismissRequest = { scannedHotspot = null },
+                        title = { Text("Join receiver Wi-Fi") },
+                        text = { Text("Network: ${hotspot.ssid}\nPassword: ${hotspot.password}\n\nJoin this network in Android Wi-Fi settings. Return to Ray-X and tap Connect using ${hotspot.ip}.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                scannedHotspot = null
+                                try { context.startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)) }
+                                catch (_: Exception) { status = "Open Wi-Fi settings and join ${hotspot.ssid} manually." }
+                            }) { Text("OPEN WI-FI SETTINGS") }
+                        },
+                        dismissButton = { TextButton(onClick = { scannedHotspot = null }) { Text("LATER") } }
+                    )
+                }
                 if (cameraPermissionDenied) {
                     AlertDialog(onDismissRequest = { cameraPermissionDenied = false }, title = { Text("Camera permission needed") },
                         text = { Text("Ray-X uses the camera only to scan another device's pairing QR. You can still connect by entering the receiver IP manually below.") },
