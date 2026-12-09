@@ -1,5 +1,5 @@
 {
-  "version": "0.8.2",
-  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.8.2/app-release.apk",
-  "notes": "Ray-X v0.8.2 release. Includes the latest merged interface updates: compact five-column app, photo and video grids; radar-style scanning animation; automatic app library refresh every two hours with app name, size and update date; cleaner borderless app tiles with contextual Select All; and simplified received APK entries showing app name and Install, with multi-select deletion. Existing transfer, connection, browsing, history and storage features are retained."
+  "version": "0.8.3",
+  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.8.3/app-release.apk",
+  "notes": "Ray-X v0.8.3 adds the Ray-X logo beside entries in Sent Files and Received Files, and reduces the left/right padding on the Apps screen to give the five-column grid more room. Existing transfer, install, selection, deletion, browsing, history and storage functionality is retained."
 }
