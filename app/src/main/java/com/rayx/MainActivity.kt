@@ -413,7 +413,11 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     LaunchedEffect(Unit) {
         sentHistory = withContext(Dispatchers.IO) {
             val stored = try { RayXTransferHistory.read(context, "sent") } catch (_: Exception) { emptyList() }
-            stored.ifEmpty { readSentHistory(context) }
+            if (stored.isNotEmpty()) stored else {
+                val legacy = readSentHistory(context)
+                legacy.forEach { RayXTransferHistory.record(context, "sent", it) }
+                legacy
+            }
         }
     }
     LaunchedEffect(activePlayerItem?.uri) {
