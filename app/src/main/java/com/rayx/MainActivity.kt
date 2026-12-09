@@ -113,8 +113,8 @@ class MainActivity : ComponentActivity() {
         shareIntentUris = extractRayXSharedUris(intent)
         directShareIp = intent.getStringExtra(EXTRA_DIRECT_SHARE_IP).orEmpty()
         val prefs = getSharedPreferences("rayx_theme", android.content.Context.MODE_PRIVATE)
-        val initial = prefs.getInt("background_rgb", RayXThemeTokens.DarkThemes.first().background)
-        val initialAccent = prefs.getInt("accent_rgb", RayXThemeTokens.DarkThemes.first().accent)
+        val initial = prefs.getInt("background_rgb", RayXThemeTokens.LightThemes.first().background)
+        val initialAccent = prefs.getInt("accent_rgb", RayXThemeTokens.LightThemes.first().accent)
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 9001)
@@ -563,27 +563,27 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             delay(1200)
         }
     }
-    Column(Modifier.fillMaxSize().background(Color(0xFF17191D))) {
+    Column(Modifier.fillMaxSize().background(palette.background)) {
         Row(
-            Modifier.fillMaxWidth().background(Accent).padding(horizontal = 10.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().background(Panel).padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = { page = "home" }) {
-                Icon(Icons.Rounded.Menu, contentDescription = "Open connections", tint = Color.White)
+                Icon(Icons.Rounded.Menu, contentDescription = "Open connections", tint = Accent)
             }
             Column(Modifier.weight(1f)) {
-                Text("Ray-X", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(if (connectedName.isNotBlank()) "Connected • $connectedName" else "Transfer files between devices", color = Color.White.copy(alpha = 0.88f), style = MaterialTheme.typography.labelSmall)
+                Text("RAY-X  /  HUNTER SYSTEM", color = palette.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                Text(if (connectedName.isNotBlank()) "SYSTEM ONLINE • $connectedName" else "AWAITING HUNTER CONNECTION", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
             }
             IconButton(onClick = { page = "history" }) {
-                Icon(Icons.Rounded.History, contentDescription = "Transfer history", tint = Color.White)
+                Icon(Icons.Rounded.History, contentDescription = "Transfer history", tint = Accent)
             }
             IconButton(onClick = { page = "settings" }) {
-                Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = Color.White)
+                Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = Accent)
             }
         }
         Row(
-            Modifier.fillMaxWidth().background(Color(0xFF202328)).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 7.dp),
+            Modifier.fillMaxWidth().background(Panel).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -615,12 +615,12 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             else -> page = target
                         }
                     },
-                    color = if (selected) Color(0xFF159B63) else Color.Transparent,
+                    color = if (selected) Accent else Color.Transparent,
                     shape = RoundedCornerShape(22.dp)
                 ) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(icon, contentDescription = null, tint = if (selected) Color.White else Color(0xFFB8BEC5), modifier = Modifier.size(16.dp))
-                        Text(label, color = if (selected) Color.White else Color(0xFFB8BEC5), style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                        Icon(icon, contentDescription = null, tint = if (selected) Color.White else palette.mutedText, modifier = Modifier.size(15.dp))
+                        Text(label, color = if (selected) Color.White else palette.mutedText, style = MaterialTheme.typography.labelSmall, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                     }
                 }
             }
@@ -668,6 +668,36 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             }
             }
             if (page == "home") {
+                val storage = remember(context) { android.os.StatFs(context.filesDir.absolutePath) }
+                val freeStorage = storage.availableBytes
+                Card(shape = RoundedCornerShape(24.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.55f)), colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("SYSTEM INITIALIZED", color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black)
+                                Text("ARISE", color = palette.text, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
+                                Text("Hunter file-transfer interface", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Box(Modifier.size(66.dp).clip(RoundedCornerShape(20.dp)).background(Accent.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
+                                Text("✦", color = Accent, style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Black)
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            Button(onClick = { if (ip.isBlank()) status = "Connect to a hunter device before sending." else picker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(14.dp)) {
+                                Icon(Icons.Rounded.Send, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("SEND", fontWeight = FontWeight.Black)
+                            }
+                            OutlinedButton(onClick = { status = "RECEIVE MODE ACTIVE • Keep Ray-X open and approve incoming requests." }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(14.dp)) {
+                                Icon(Icons.Rounded.CallReceived, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("RECEIVE", fontWeight = FontWeight.Black)
+                            }
+                        }
+                        HorizontalDivider(color = Accent.copy(alpha = 0.22f))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column { Text("SENT", color = palette.mutedText, style = MaterialTheme.typography.labelSmall); Text(sentHistory.size.toString(), color = palette.text, fontWeight = FontWeight.Bold) }
+                            Column { Text("RECEIVED", color = palette.mutedText, style = MaterialTheme.typography.labelSmall); Text(receivedFiles.size.toString(), color = palette.text, fontWeight = FontWeight.Bold) }
+                            Column { Text("DEVICE SPACE", color = palette.mutedText, style = MaterialTheme.typography.labelSmall); Text(formatBytes(freeStorage), color = palette.text, fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                }
                 val haptics = LocalHapticFeedback.current
                 val reduceMotion = remember {
                     android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
@@ -676,8 +706,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("CONNECTION", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                Text("Choose how Ray-X reaches the other device", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                Text("DUNGEON GATEWAY", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                Text("Choose a portal to reach another hunter device", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                             }
                             IconButton(onClick = { showConnectionHelp = true }) { Icon(Icons.Rounded.HelpOutline, "Connection help", tint = Accent) }
                         }
@@ -694,29 +724,29 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     connectionMode = ConnectionMode.LOCAL
                                 }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Wifi, null, tint = if (connectionMode == ConnectionMode.LOCAL) Color(0xFF07110F) else Color.LightGray, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.Wifi, null, tint = if (connectionMode == ConnectionMode.LOCAL) Color(0xFF07110F) else palette.mutedText, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(7.dp))
-                                    Text("Local Wi-Fi", color = if (connectionMode == ConnectionMode.LOCAL) Color(0xFF07110F) else Color.LightGray, fontWeight = FontWeight.SemiBold)
+                                    Text("Local Wi-Fi", color = if (connectionMode == ConnectionMode.LOCAL) Color(0xFF07110F) else palette.mutedText, fontWeight = FontWeight.SemiBold)
                                 }
                                 Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).clickable {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     connectionMode = ConnectionMode.ZEROTIER
                                 }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Public, null, tint = if (connectionMode == ConnectionMode.ZEROTIER) Color(0xFF07110F) else Color.LightGray, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.Public, null, tint = if (connectionMode == ConnectionMode.ZEROTIER) Color(0xFF07110F) else palette.mutedText, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(7.dp))
-                                    Text("ZeroTier", color = if (connectionMode == ConnectionMode.ZEROTIER) Color(0xFF07110F) else Color.LightGray, fontWeight = FontWeight.SemiBold)
+                                    Text("ZeroTier", color = if (connectionMode == ConnectionMode.ZEROTIER) Color(0xFF07110F) else palette.mutedText, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
-                        Text(if (connectionMode == ConnectionMode.LOCAL) "Direct transfer over the same Wi-Fi or mobile hotspot." else "Connect both phones to the same authorized ZeroTier network.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        Text(if (connectionMode == ConnectionMode.LOCAL) "Direct transfer over the same Wi-Fi or mobile hotspot." else "Connect both phones to the same authorized ZeroTier network.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(if (connectionMode == ConnectionMode.LOCAL) "NEARBY DEVICES" else "ZEROTIER PEERS", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                Text(if (isScanning) "Searching for available Ray-X devices…" else scanStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                Text(if (connectionMode == ConnectionMode.LOCAL) "GATE DETECTION" else "SHADOW NETWORK PEERS", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                Text(if (isScanning) "Searching for available Ray-X devices…" else scanStatus, color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                             }
                             if (isScanning) CircularProgressIndicator(Modifier.size(20.dp), color = Accent, strokeWidth = 2.dp)
                         }
@@ -793,7 +823,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                         Spacer(Modifier.width(11.dp))
                                         Column(Modifier.weight(1f)) {
                                             Text(device.name, fontWeight = FontWeight.SemiBold)
-                                            Text("${device.ip} • Ray-X ${device.version}", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                            Text("${device.ip} • Ray-X ${device.version}", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
                                         }
                                         Text(if (connectingIp == device.ip) "WAITING…" else if (ip == device.ip && connectedName.isNotBlank()) "CONNECTED" else "CONNECT", color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                     }
@@ -807,7 +837,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("SEND TO DEVICE", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                Text(if (connectedName.isNotBlank()) "Secure session established" else "Connect to a receiver to begin", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                Text(if (connectedName.isNotBlank()) "Secure session established" else "Connect to a receiver to begin", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                             }
                             if (connectedName.isNotBlank()) Surface(shape = RoundedCornerShape(50), color = Accent.copy(alpha = 0.16f)) {
                                 Text("CONNECTED", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -819,7 +849,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 Spacer(Modifier.width(9.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(connectedName, fontWeight = FontWeight.SemiBold)
-                                    Text(ip, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                    Text(ip, color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
                                 }
                                 TextButton(onClick = {
                                     peerPrefs.edit().remove("ip").remove("name").putBoolean("session_active", false).apply()
@@ -827,7 +857,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 }) { Text("DISCONNECT", color = Accent) }
                             }
                         } else {
-                            Text("The receiver must approve every connection request.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                            Text("The receiver must approve every connection request.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                             val shake by animateFloatAsState(
                                 targetValue = if (ipInvalid) 1f else 0f,
                                 animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.45f, stiffness = 700f),
@@ -890,19 +920,19 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Text("RECEIVING", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                         LinearProgressIndicator(progress = { receiveProgress }, modifier = Modifier.fillMaxWidth(), color = Accent, trackColor = Accent.copy(alpha = 0.18f))
                         Text(receiveProgressText, style = MaterialTheme.typography.bodySmall)
-                        Text("Incoming requests appear here. Approve the sender on this device.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        Text("Incoming requests appear here. Approve the sender on this device.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 if (showMyQrSheet) {
                     ModalBottomSheet(onDismissRequest = { showMyQrSheet = false }, containerColor = Panel) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 30.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("PAIR WITH QR", color = Accent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text("Let the other phone scan this code. They will still need your approval.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                            Text("Let the other phone scan this code. They will still need your approval.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                             qrPayload?.let { payload ->
                                 val qrBitmap = remember(payload.token) { createQrBitmap(payload.toJson()) }
                                 if (qrBitmap != null) Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "Ray-X pairing QR code", modifier = Modifier.size(236.dp).clip(RoundedCornerShape(22.dp)).background(Color.White).padding(10.dp))
                                 Text(payload.deviceName, fontWeight = FontWeight.SemiBold)
-                                Text("${payload.ip}:${payload.port} • ${payload.mode.title}", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                                Text("${payload.ip}:${payload.port} • ${payload.mode.title}", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
                             } ?: CircularProgressIndicator(color = Accent)
                             Box(Modifier.size(58.dp), contentAlignment = Alignment.Center) {
                                 Canvas(Modifier.fillMaxSize()) {
@@ -911,7 +941,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 }
                                 Text("${qrSecondsRemaining}s", color = Accent, fontWeight = FontWeight.Bold)
                             }
-                            Text("The code refreshes automatically every 60 seconds.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                            Text("The code refreshes automatically every 60 seconds.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -1001,7 +1031,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             HorizontalDivider(color = Accent.copy(alpha = 0.2f))
                             Text("ZEROTIER", fontWeight = FontWeight.Bold)
                             Text("1. Connect both phones to the same ZeroTier network.\n2. Confirm both devices are authorized.\n3. Choose a discovered peer, or enter its ZeroTier IP.")
-                            Text("The receiver always gets a connection request and must approve it before the session starts.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                            Text("The receiver always gets a connection request and must approve it before the session starts.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -1494,11 +1524,11 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             if (page == "history") {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("SENT FILES (${sentHistory.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
+                    Text("HUNTER STATISTICS • SENT (${sentHistory.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
                     if (sentHistory.isEmpty()) Text("Files you send will appear here.", color = Color.LightGray)
                     sentHistory.forEach { entry -> Text(entry, style = MaterialTheme.typography.bodySmall) }
                     HorizontalDivider(color = Accent.copy(alpha = 0.2f))
-                    Text("RECEIVED FILES (${receivedFiles.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
+                    Text("INVENTORY • RECEIVED (${receivedFiles.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
                     if (receivedFiles.isEmpty()) Text("Your received files will appear here.", color = Color.LightGray)
                     receivedFiles.forEach { file ->
                         Row(Modifier.fillMaxWidth().clickable {
@@ -1592,7 +1622,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             if (page == "home") {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("TRANSFER STATUS", color = Accent, style = MaterialTheme.typography.labelLarge)
+                    Text("SYSTEM STATUS", color = Accent, style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(6.dp))
                     Text(status)
                 }
