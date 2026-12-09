@@ -255,6 +255,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var receiveProgressText by remember { mutableStateOf("") }
     var receivedFiles by remember { mutableStateOf(listOf<File>()) }
     var filePendingDelete by remember { mutableStateOf<File?>(null) }
+    var selectedReceivedFiles by remember { mutableStateOf<Set<String>>(emptySet()) }
     var sentHistory by remember { mutableStateOf(emptyList<String>()) }
     var installedApps by remember { mutableStateOf(emptyList<InstalledAppItem>()) }
     var appsLoading by remember { mutableStateOf(false) }
@@ -1938,24 +1939,61 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     sentHistory.forEach { entry -> Text(entry, style = MaterialTheme.typography.bodySmall) }
                     HorizontalDivider(color = Accent.copy(alpha = 0.2f))
                     Text("INVENTORY • RECEIVED (${receivedFiles.size})", color = Accent, style = MaterialTheme.typography.labelLarge)
+                    if (selectedReceivedFiles.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${selectedReceivedFiles.size} selected", color = Accent, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { selectedReceivedFiles = emptySet() }) { Text("CLEAR") }
+                            TextButton(onClick = {
+                                val targets = receivedFiles.filter { selectedReceivedFiles.contains(it.absolutePath) }
+                                val deleted = targets.count { it.delete() }
+                                receivedFiles = receivedFiles.filterNot { selectedReceivedFiles.contains(it.absolutePath) }
+                                selectedReceivedFiles = emptySet()
+                                status = "Deleted $deleted received file(s)."
+                            }) { Text("DELETE", color = Color(0xFFFF7777)) }
+                        }
+                    }
                     if (receivedFiles.isEmpty()) Text("Your received files will appear here.", color = Color.LightGray)
                     receivedFiles.forEach { file ->
-                        Row(Modifier.fillMaxWidth().combinedClickable(onClick = {
-                            try {
-                                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                                val ext = file.extension.lowercase()
-                                val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
-                                val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                context.startActivity(Intent.createChooser(view, "Open ${file.name}"))
-                            } catch (_: Exception) { status = "No app found to open ${file.name}" }
-                        }, onLongClick = { filePendingDelete = file }).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            TransferItemIcon(context, file.name, file = file, modifier = Modifier.size(42.dp), accent = Accent, completed = true)
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(file.name, maxLines = 1)
-                                Text(formatBytes(file.length()), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                        val isApk = file.extension.equals("apk", ignoreCase = true)
+                        val chosen = selectedReceivedFiles.contains(file.absolutePath)
+                        val apkLabel = if (isApk) runCatching {
+                            val archive = context.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+                            archive?.applicationInfo?.let { info ->
+                                info.sourceDir = file.absolutePath
+                                info.publicSourceDir = file.absolutePath
+                                context.packageManager.getApplicationLabel(info).toString()
                             }
-                            Text("OPEN", color = Accent, style = MaterialTheme.typography.labelMedium)
+                        }.getOrNull() ?: file.nameWithoutExtension else file.name
+                        Row(Modifier.fillMaxWidth().background(if (chosen) Accent.copy(alpha = 0.12f) else Color.Transparent)
+                            .combinedClickable(onClick = {
+                                if (isApk) selectedReceivedFiles = if (chosen) selectedReceivedFiles - file.absolutePath else selectedReceivedFiles + file.absolutePath
+                                else try {
+                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                    val ext = file.extension.lowercase()
+                                    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+                                    val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    context.startActivity(Intent.createChooser(view, "Open ${file.name}"))
+                                } catch (_: Exception) { status = "No app found to open ${file.name}" }
+                            }, onLongClick = { selectedReceivedFiles = selectedReceivedFiles + file.absolutePath })
+                            .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (isApk) Checkbox(checked = chosen, onCheckedChange = { checked ->
+                                selectedReceivedFiles = if (checked) selectedReceivedFiles + file.absolutePath else selectedReceivedFiles - file.absolutePath
+                            })
+                            Column(Modifier.weight(1f)) {
+                                Text(apkLabel, maxLines = 1, fontWeight = FontWeight.Medium)
+                            }
+                            if (isApk) {
+                                Button(onClick = {
+                                    try {
+                                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                        val install = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        context.startActivity(install)
+                                    } catch (e: Exception) { status = "Could not open installer: ${e.message ?: "unknown error"}" }
+                                }) { Text("INSTALL") }
+                            } else {
+                                Text("OPEN", color = Accent, style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                     }
                 }
