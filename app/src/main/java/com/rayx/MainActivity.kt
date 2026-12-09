@@ -17,7 +17,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -237,6 +239,7 @@ private fun RayXScreen(backgroundRgb: Int, incomingSharedUris: List<Uri>, onBack
         }
     }
     var transferActionsVisible by remember { mutableStateOf(true) }
+    val screenScrollState = rememberScrollState()
     fun navigateMedia(current: MediaItemInfo, direction: Int, images: Boolean) {
         if (mediaItems.isEmpty()) return
         val currentIndex = mediaItems.indexOfFirst { it.uri == current.uri }
@@ -294,10 +297,13 @@ private fun RayXScreen(backgroundRgb: Int, incomingSharedUris: List<Uri>, onBack
             busy = false
         }
     }
-    LaunchedEffect(page, connectionMode) {
-        transferActionsVisible = true
-        delay(5000)
-        transferActionsVisible = false
+    LaunchedEffect(screenScrollState) {
+        var previous = screenScrollState.value
+        snapshotFlow { screenScrollState.value }.collect { current ->
+            if (current > previous + 2) transferActionsVisible = false
+            else if (current < previous - 2) transferActionsVisible = true
+            previous = current
+        }
     }
     LaunchedEffect(Unit) { sentHistory = readSentHistory(context) }
     LaunchedEffect(activePlayerItem?.uri) {
@@ -501,7 +507,7 @@ private fun RayXScreen(backgroundRgb: Int, incomingSharedUris: List<Uri>, onBack
             }
         }
         Surface(Modifier.weight(1f).fillMaxHeight(), color = Ink) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 14.dp, top = 18.dp, end = 14.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = 14.dp, top = 18.dp, end = 14.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             if (page == "settings") {
             var red by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 16) and 0xFF).toFloat()) }
             var green by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 8) and 0xFF).toFloat()) }
@@ -1343,41 +1349,57 @@ private fun RayXScreen(backgroundRgb: Int, incomingSharedUris: List<Uri>, onBack
                     }
                 }
             }
-            if (transferActionsVisible) {
-                Row(
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 70.dp)
-                        .padding(horizontal = 12.dp).clip(MaterialTheme.shapes.extraLarge)
-                        .background(Panel).padding(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                AnimatedVisibility(
+                    visible = transferActionsVisible,
+                    enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
+                    exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Button(onClick = {
-                        if (ip.isBlank()) {
-                            page = "home"
-                            status = "Choose or connect to a recipient before sending."
-                        } else picker.launch(arrayOf("*/*"))
-                    }, enabled = !busy) {
-                        Icon(Icons.Rounded.Send, null)
-                        Spacer(Modifier.width(5.dp))
-                        Text("SEND")
-                    }
-                    if (connectionMode == ConnectionMode.LOCAL) {
-                        OutlinedButton(onClick = {
-                            page = "home"
-                            status = "Local receiving is active. Keep Ray-X open; approve incoming connection requests."
-                        }) {
-                            Icon(Icons.Rounded.CallReceived, null)
-                            Spacer(Modifier.width(5.dp))
-                            Text("RECEIVE")
+                    Row(
+                        Modifier.fillMaxWidth().height(66.dp).clip(RoundedCornerShape(50)).background(Panel).padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).clickable(enabled = !busy) {
+                                if (ip.isBlank()) {
+                                    page = "home"
+                                    status = "Choose or connect to a recipient before sending."
+                                } else picker.launch(arrayOf("*/*"))
+                            },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Send, contentDescription = null, tint = Accent)
+                                Spacer(Modifier.width(7.dp))
+                                Text("SEND", color = Accent, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Spacer(Modifier.width(58.dp))
+                        Box(
+                            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).clickable {
+                                page = "home"
+                                status = "Receiving is active. Keep Ray-X open and approve incoming connection requests."
+                            },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.CallReceived, contentDescription = null, tint = Accent)
+                                Spacer(Modifier.width(7.dp))
+                                Text("RECEIVE", color = Accent, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
+                FilledIconButton(
+                    onClick = { transferActionsVisible = !transferActionsVisible },
+                    modifier = Modifier.size(56.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = Accent, contentColor = Color(0xFF07110F))
+                ) { Icon(Icons.Rounded.SwapVert, contentDescription = "Toggle Send and Receive bar") }
             }
-            FilledIconButton(
-                onClick = { transferActionsVisible = !transferActionsVisible },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(48.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Accent, contentColor = Color.Black)
-            ) { Icon(Icons.Rounded.SwapVert, contentDescription = "Show transfer actions") }
         }
     }
     }
