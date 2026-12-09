@@ -293,6 +293,17 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     val hotspotController = remember(context) { RayXHotspotController(context) }
     val wifiJoinController = remember(context) { RayXWifiJoinController(context) }
     var hotspotWifiJoined by remember { mutableStateOf(false) }
+    val wifiJoinPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val pending = scannedHotspot
+        if (granted && pending != null) {
+            wifiJoinController.join(
+                pending,
+                onConnecting = { status = "Approve Android's Wi-Fi prompt to join ${pending.ssid}…" },
+                onConnected = { hotspotWifiJoined = true; status = "Joined receiver Wi-Fi. Tap Connect to request receiver approval." },
+                onError = { message -> status = message; hotspotWifiJoined = false }
+            )
+        } else if (!granted) status = "Nearby Wi-Fi permission is required to join the receiver hotspot."
+    }
     var hotspotInfo by remember { mutableStateOf<RayXHotspotInfo?>(null) }
     var scannedHotspot by remember { mutableStateOf<RayXHotspotInfo?>(null) }
     var hotspotStatus by remember { mutableStateOf("Create a temporary Ray-X Wi-Fi network for a nearby device.") }
@@ -1031,6 +1042,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 }
                                 TextButton(onClick = {
                                     peerPrefs.edit().remove("ip").remove("name").putBoolean("session_active", false).apply()
+                                    wifiJoinController.release()
+                                    hotspotWifiJoined = false
                                     ip = ""; connectedName = ""; status = "Disconnected."
                                 }) { Text("DISCONNECT", color = Accent) }
                             }
@@ -1150,12 +1163,17 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             hotspotWifiJoined = false
                             connectionMode = ConnectionMode.LOCAL
                             ip = hotspotPairing.ip
-                            wifiJoinController.join(
-                                hotspotPairing,
-                                onConnecting = { status = "Approve Android's Wi-Fi prompt to join ${hotspotPairing.ssid}…" },
-                                onConnected = { hotspotWifiJoined = true; status = "Joined receiver Wi-Fi. Tap Connect to request receiver approval." },
-                                onError = { message -> status = message; hotspotWifiJoined = false }
-                            )
+                            val requiredPermission = if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION
+                            if (androidx.core.content.ContextCompat.checkSelfPermission(context, requiredPermission) != PackageManager.PERMISSION_GRANTED) {
+                                wifiJoinPermissionLauncher.launch(requiredPermission)
+                            } else {
+                                wifiJoinController.join(
+                                    hotspotPairing,
+                                    onConnecting = { status = "Approve Android's Wi-Fi prompt to join ${hotspotPairing.ssid}…" },
+                                    onConnected = { hotspotWifiJoined = true; status = "Joined receiver Wi-Fi. Tap Connect to request receiver approval." },
+                                    onError = { message -> status = message; hotspotWifiJoined = false }
+                                )
+                            }
                         } else {
                         val pairing = parseRayXPairingPayload(raw)
                         if (pairing == null) status = "That QR code is not a valid Ray-X pairing code."
