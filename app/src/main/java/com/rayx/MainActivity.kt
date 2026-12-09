@@ -95,18 +95,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
 
-private data class RayXPalette(val background: Color, val panel: Color, val accent: Color, val text: Color)
-private val LocalRayXPalette = staticCompositionLocalOf { RayXPalette(Color(0xFF080B12), Color(0xFF151B27), Color(0xFF58D6C8), Color.White) }
 
-private fun buildRayXPalette(rgb: Int): RayXPalette {
-    val background = Color(rgb)
-    val luminance = 0.2126f * background.red + 0.7152f * background.green + 0.0722f * background.blue
-    val dark = luminance < 0.48f
-    val panel = if (dark) androidx.compose.ui.graphics.lerp(background, Color.White, 0.085f) else androidx.compose.ui.graphics.lerp(background, Color.Black, 0.075f)
-    val inverse = Color(1f - background.red, 1f - background.green, 1f - background.blue, 1f)
-    val accent = if (dark) androidx.compose.ui.graphics.lerp(inverse, Color(0xFF55E6D0), 0.35f) else androidx.compose.ui.graphics.lerp(inverse, Color(0xFF174EA6), 0.35f)
-    return RayXPalette(background, panel, accent, if (dark) Color.White else Color(0xFF101522))
-}
 
 private data class RayXUpdate(val version: String, val apkUrl: String)
 private data class MediaItemInfo(val name: String, val uri: Uri, val size: Long, val mime: String, val modified: Long, val durationMs: Long = 0L)
@@ -122,20 +111,25 @@ class MainActivity : ComponentActivity() {
         shareIntentUris = extractRayXSharedUris(intent)
         directShareIp = intent.getStringExtra(EXTRA_DIRECT_SHARE_IP).orEmpty()
         val prefs = getSharedPreferences("rayx_theme", android.content.Context.MODE_PRIVATE)
-        val initial = prefs.getInt("background_rgb", android.graphics.Color.rgb(8, 11, 18))
+        val initial = prefs.getInt("background_rgb", RayXThemeTokens.ClassicLightBackground)
+        val initialAccent = prefs.getInt("accent_rgb", RayXThemeTokens.ClassicLightAccent)
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 9001)
         }
         setContent {
             var backgroundRgb by remember { mutableIntStateOf(initial) }
-            val palette = remember(backgroundRgb) { buildRayXPalette(backgroundRgb) }
+            var accentRgb by remember { mutableIntStateOf(initialAccent) }
+            val palette = remember(backgroundRgb, accentRgb) { buildRayXPalette(backgroundRgb, accentRgb) }
             CompositionLocalProvider(LocalRayXPalette provides palette) {
                 val scheme = if (palette.text == Color.White) darkColorScheme(primary = palette.accent, background = palette.background, surface = palette.panel, onBackground = palette.text, onSurface = palette.text) else lightColorScheme(primary = palette.accent, background = palette.background, surface = palette.panel, onBackground = palette.text, onSurface = palette.text)
                 MaterialTheme(colorScheme = scheme) {
-                    RayXScreen(backgroundRgb = backgroundRgb, incomingSharedUris = shareIntentUris, incomingDirectShareIp = directShareIp, onBackgroundRgbChange = {
+                    RayXScreen(backgroundRgb = backgroundRgb, accentRgb = accentRgb, incomingSharedUris = shareIntentUris, incomingDirectShareIp = directShareIp, onBackgroundRgbChange = {
                         backgroundRgb = it
                         prefs.edit().putInt("background_rgb", it).apply()
+                    }, onAccentRgbChange = {
+                        accentRgb = it
+                        prefs.edit().putInt("accent_rgb", it).apply()
                     })
                 }
             }
@@ -152,7 +146,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
-private fun RayXScreen(backgroundRgb: Int, incomingSharedUris: List<Uri>, incomingDirectShareIp: String, onBackgroundRgbChange: (Int) -> Unit) {
+private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: List<Uri>, incomingDirectShareIp: String, onBackgroundRgbChange: (Int) -> Unit, onAccentRgbChange: (Int) -> Unit) {
     val palette = LocalRayXPalette.current
     val Ink = palette.background
     val Panel = palette.panel
@@ -526,10 +520,18 @@ private fun RayXScreen(backgroundRgb: Int, incomingSharedUris: List<Uri>, incomi
             var red by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 16) and 0xFF).toFloat()) }
             var green by remember(backgroundRgb) { mutableFloatStateOf(((backgroundRgb shr 8) and 0xFF).toFloat()) }
             var blue by remember(backgroundRgb) { mutableFloatStateOf((backgroundRgb and 0xFF).toFloat()) }
+            var accentRed by remember(accentRgb) { mutableFloatStateOf(((accentRgb shr 16) and 0xFF).toFloat()) }
+            var accentGreen by remember(accentRgb) { mutableFloatStateOf(((accentRgb shr 8) and 0xFF).toFloat()) }
+            var accentBlue by remember(accentRgb) { mutableFloatStateOf((accentRgb and 0xFF).toFloat()) }
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("THEME", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { red = 255f; green = 255f; blue = 255f; accentRed = 23f; accentGreen = 105f; accentBlue = 224f; onBackgroundRgbChange(RayXThemeTokens.ClassicLightBackground); onAccentRgbChange(RayXThemeTokens.ClassicLightAccent) }, modifier = Modifier.weight(1f)) { Text("Classic Light") }
+                        OutlinedButton(onClick = { red = 8f; green = 11f; blue = 18f; accentRed = 85f; accentGreen = 230f; accentBlue = 208f; onBackgroundRgbChange(RayXThemeTokens.DarkBackground); onAccentRgbChange(RayXThemeTokens.DarkAccent) }, modifier = Modifier.weight(1f)) { Text("Dark") }
+                    }
                     Text("SMART THEME STUDIO", color = Accent, style = MaterialTheme.typography.labelLarge)
-                    Text("Choose any RGB background colour. Ray-X automatically generates coordinated panels, accents and readable text. Other interface colours stay locked to the recommended palette.", style = MaterialTheme.typography.bodySmall)
+                    Text("Customize the background and accent colours. Ray-X derives coordinated surfaces and readable text automatically.", style = MaterialTheme.typography.bodySmall)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(Modifier.size(48.dp), color = Color(red / 255f, green / 255f, blue / 255f), shape = MaterialTheme.shapes.medium, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {}
                         Spacer(Modifier.width(12.dp))
@@ -538,8 +540,10 @@ private fun RayXScreen(backgroundRgb: Int, incomingSharedUris: List<Uri>, incomi
                             Text("RGB ${red.toInt()}, ${green.toInt()}, ${blue.toInt()}", style = MaterialTheme.typography.labelSmall)
                         }
                         TextButton(onClick = {
-                            red = 8f; green = 11f; blue = 18f
-                            onBackgroundRgbChange(android.graphics.Color.rgb(8, 11, 18))
+                            red = 255f; green = 255f; blue = 255f
+                            accentRed = 23f; accentGreen = 105f; accentBlue = 224f
+                            onBackgroundRgbChange(RayXThemeTokens.ClassicLightBackground)
+                            onAccentRgbChange(RayXThemeTokens.ClassicLightAccent)
                         }) { Text("RESET") }
                     }
                     Text("RED  ${red.toInt()}", style = MaterialTheme.typography.labelSmall)
@@ -548,7 +552,15 @@ private fun RayXScreen(backgroundRgb: Int, incomingSharedUris: List<Uri>, incomi
                     Slider(value = green, onValueChange = { green = it }, onValueChangeFinished = { onBackgroundRgbChange(android.graphics.Color.rgb(red.toInt(), green.toInt(), blue.toInt())) }, valueRange = 0f..255f)
                     Text("BLUE  ${blue.toInt()}", style = MaterialTheme.typography.labelSmall)
                     Slider(value = blue, onValueChange = { blue = it }, onValueChangeFinished = { onBackgroundRgbChange(android.graphics.Color.rgb(red.toInt(), green.toInt(), blue.toInt())) }, valueRange = 0f..255f)
-                    Text("Recommended palette: background, surfaces, accent, text and progress colours are generated automatically.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text("ACCENT COLOUR", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    Text("#%02X%02X%02X".format(accentRed.toInt(), accentGreen.toInt(), accentBlue.toInt()), style = MaterialTheme.typography.labelSmall)
+                    Text("ACCENT RED  ${accentRed.toInt()}", style = MaterialTheme.typography.labelSmall)
+                    Slider(value = accentRed, onValueChange = { accentRed = it }, onValueChangeFinished = { onAccentRgbChange(android.graphics.Color.rgb(accentRed.toInt(), accentGreen.toInt(), accentBlue.toInt())) }, valueRange = 0f..255f)
+                    Text("ACCENT GREEN  ${accentGreen.toInt()}", style = MaterialTheme.typography.labelSmall)
+                    Slider(value = accentGreen, onValueChange = { accentGreen = it }, onValueChangeFinished = { onAccentRgbChange(android.graphics.Color.rgb(accentRed.toInt(), accentGreen.toInt(), accentBlue.toInt())) }, valueRange = 0f..255f)
+                    Text("ACCENT BLUE  ${accentBlue.toInt()}", style = MaterialTheme.typography.labelSmall)
+                    Slider(value = accentBlue, onValueChange = { accentBlue = it }, onValueChangeFinished = { onAccentRgbChange(android.graphics.Color.rgb(accentRed.toInt(), accentGreen.toInt(), accentBlue.toInt())) }, valueRange = 0f..255f)
+                    Text("Choose Classic Light or Dark, then tune your own accent colour here.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             }
             }
