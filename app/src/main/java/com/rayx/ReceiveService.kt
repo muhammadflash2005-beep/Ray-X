@@ -23,11 +23,13 @@ class ReceiveService : Service() {
     private val running = AtomicBoolean(false)
     private data class PendingApproval(val latch: CountDownLatch = CountDownLatch(1), @Volatile var allowed: Boolean? = null)
     private val pendingApprovals = ConcurrentHashMap<String, PendingApproval>()
+    private val nsdAdvertiser by lazy { RayXNsdAdvertiser(this) }
 
     override fun onCreate() {
         super.onCreate()
         startForeground(41, notification("Listening for Ray-X connections and transfers"))
         publishState(0f, "Waiting for incoming files")
+        nsdAdvertiser.start()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -220,7 +222,7 @@ class ReceiveService : Service() {
         val percent = if (total > 0) ((current * 100) / total).toInt() else 0
         getSystemService(NotificationManager::class.java).notify(41, notification(message, percent, total))
     }
-    override fun onDestroy() { running.set(false); try { server?.close() } catch (_: Exception) {}; super.onDestroy() }
+    override fun onDestroy() { running.set(false); try { server?.close() } catch (_: Exception) {}; nsdAdvertiser.stop(); super.onDestroy() }
     override fun onBind(intent: Intent?): IBinder? = null
     companion object {
         const val PORT = 47821
