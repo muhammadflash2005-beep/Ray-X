@@ -1,5 +1,5 @@
 {
-  "version": "0.6.2",
-  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.6.2/app-release.apk",
-  "notes": "Ray-X 0.6.2 improves transfer throughput with larger buffered I/O, tuned socket buffers, and less frequent progress and notification updates. Existing local Wi-Fi, ZeroTier, connection approval, and transfer protocol flows are retained."
+  "version": "0.6.3",
+  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.6.3/app-release.apk",
+  "notes": "Ray-X 0.6.3 redesigns the Connection screen with an animated Local Wi-Fi/ZeroTier selector, nearby-device radar, clearer peer cards, receiver IP feedback, and a connection help sheet. Existing connection approval and transfer flows are preserved."
 }
