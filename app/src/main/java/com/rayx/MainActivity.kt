@@ -149,6 +149,48 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun BrowserTools(query: String, onQuery: (String) -> Unit, sort: String, onSort: (String) -> Unit, ascending: Boolean, onAscending: (Boolean) -> Unit, grid: Boolean, onGrid: (Boolean) -> Unit, accent: Color, showView: Boolean = true) {
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        OutlinedTextField(value = query, onValueChange = onQuery, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search…") })
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf("Name", "Size", "Date").forEach { option ->
+                FilterChip(selected = sort == option, onClick = { onSort(option) }, label = { Text(option) })
+            }
+            IconButton(onClick = { onAscending(!ascending) }) { Text(if (ascending) "↑" else "↓", color = accent) }
+            if (showView) {
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = { onGrid(true) }) { Icon(Icons.Rounded.Apps, "Grid", tint = if (grid) accent else Color.LightGray) }
+                IconButton(onClick = { onGrid(false) }) { Icon(Icons.Rounded.Menu, "List", tint = if (!grid) accent else Color.LightGray) }
+            }
+        }
+    }
+}
+
+private fun queryRayXContacts(context: android.content.Context): List<RayXContact> {
+    val output = mutableListOf<RayXContact>()
+    val resolver = context.contentResolver
+    val columns = arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME, ContactsContract.Contacts.HAS_PHONE_NUMBER)
+    resolver.query(ContactsContract.Contacts.CONTENT_URI, columns, null, null, ContactsContract.Contacts.DISPLAY_NAME + " COLLATE NOCASE ASC")?.use { cursor ->
+        val idIndex = cursor.getColumnIndexOrThrow(ContactsContract.Contacts._ID)
+        val lookupIndex = cursor.getColumnIndexOrThrow(ContactsContract.Contacts.LOOKUP_KEY)
+        val nameIndex = cursor.getColumnIndexOrThrow(ContactsContract.Contacts.DISPLAY_NAME)
+        val phoneIndex = cursor.getColumnIndexOrThrow(ContactsContract.Contacts.HAS_PHONE_NUMBER)
+        while (cursor.moveToNext()) {
+            val id = cursor.getString(idIndex) ?: continue
+            val lookup = cursor.getString(lookupIndex) ?: continue
+            var phone = ""
+            if (cursor.getInt(phoneIndex) > 0) {
+                resolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER), ContactsContract.CommonDataKinds.Phone.CONTACT_ID + "=?", arrayOf(id), null)?.use { phones ->
+                    if (phones.moveToFirst()) phone = phones.getString(0).orEmpty()
+                }
+            }
+            output.add(RayXContact(id, cursor.getString(nameIndex).orEmpty(), phone, Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_VCARD_URI, lookup)))
+        }
+    }
+    return output
+}
+
 private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: List<Uri>, incomingDirectShareIp: String, onBackgroundRgbChange: (Int) -> Unit, onAccentRgbChange: (Int) -> Unit) {
     val palette = LocalRayXPalette.current
     val Ink = Color(0xFF17191D)
