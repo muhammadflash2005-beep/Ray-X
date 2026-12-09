@@ -567,7 +567,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             while (true) {
                 isScanning = true
                 try {
-                    val found = withContext(Dispatchers.IO) { if (connectionMode == ConnectionMode.LOCAL) DeviceDiscovery.scanLocal() else DeviceDiscovery.scanZeroTier() }
+                    val found = withContext(Dispatchers.IO) { if (connectionMode == ConnectionMode.LOCAL) DeviceDiscovery.scanLocal(context) else DeviceDiscovery.scanZeroTier() }
                     discoveredDevices = found
                     scanStatus = if (found.isEmpty()) if (connectionMode == ConnectionMode.LOCAL) "No local Ray-X devices found. Connect both phones to the same Wi-Fi or hotspot." else "No ZeroTier peers found. Confirm both phones are on the same ZeroTier network, or enter the peer IP manually." else "${found.size} Ray-X device(s) detected"
                 } finally {
