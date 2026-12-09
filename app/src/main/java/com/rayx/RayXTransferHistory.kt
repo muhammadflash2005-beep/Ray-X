@@ -35,8 +35,8 @@ interface RayXTransferHistoryDao {
     suspend fun list(direction: String): List<String>
     @Query("SELECT COUNT(*) FROM transfer_history WHERE direction = :direction")
     suspend fun count(direction: String): Int
-    @Query("DELETE FROM transfer_history")
-    suspend fun clear()
+    @Query("DELETE FROM transfer_history WHERE direction = :direction")
+    suspend fun clear(direction: String)
 }
 
 @Database(entities = [RayXTransferHistoryEntry::class], version = 1, exportSchema = false)
@@ -63,4 +63,9 @@ object RayXTransferHistory {
     }
     suspend fun read(context: Context, direction: String): List<String> =
         RayXTransferHistoryDatabase.get(context).historyDao().list(direction)
+    fun clear(context: Context, direction: String) {
+        ioScope.launch {
+            try { RayXTransferHistoryDatabase.get(context).historyDao().clear(direction) } catch (_: Exception) { }
+        }
+    }
 }
