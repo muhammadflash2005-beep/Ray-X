@@ -2293,15 +2293,26 @@ private fun sendFile(context: android.content.Context, host: String, uri: Uri, m
         val targetHost = host.trim().substringBefore('/').trim()
         if (targetHost.isBlank()) return if (mode == ConnectionMode.LOCAL) "Enter the recipient's local IP address." else "Enter the recipient's ZeroTier IP address."
         val bufferSize = 256 * 1024
+        val sha256 = java.security.MessageDigest.getInstance("SHA-256")
+        resolver.openInputStream(uri)?.buffered(bufferSize)?.use { digestInput ->
+            val digestBuffer = ByteArray(bufferSize)
+            while (true) {
+                val count = digestInput.read(digestBuffer)
+                if (count < 0) break
+                sha256.update(digestBuffer, 0, count)
+            }
+        } ?: return "Could not open the selected file."
+        val digestHex = sha256.digest().joinToString("") { "%02x".format(it) }
         Socket().use { socket ->
             socket.sendBufferSize = 1024 * 1024
             socket.receiveBufferSize = 1024 * 1024
             socket.connect(InetSocketAddress(targetHost, ReceiveService.PORT), 12_000)
             socket.soTimeout = 30_000
             val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream(), bufferSize))
-            output.writeUTF(if (mode == ConnectionMode.LOCAL) "RAYX2" else "RAYX2_ZT")
+            output.writeUTF(if (mode == ConnectionMode.LOCAL) "RAYX3" else "RAYX3_ZT")
             output.writeUTF(name)
             output.writeLong(size)
+            output.writeUTF(digestHex)
             output.flush()
             var sent = 0L
             var lastReportedBytes = 0L
