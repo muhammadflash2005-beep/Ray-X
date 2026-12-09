@@ -55,10 +55,24 @@ abstract class RayXTransferHistoryDatabase : RoomDatabase() {
 /** Non-blocking history writes; database work never runs on the Compose main thread. */
 object RayXTransferHistory {
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    fun record(context: Context, direction: String, text: String) {
+    fun record(
+        context: Context,
+        direction: String,
+        text: String,
+        fileName: String = text.substringBefore(" •").substringAfter(": ").trim(),
+        uri: String? = null,
+        mimeType: String? = null,
+        size: Long = 0L,
+        peerName: String? = null,
+        status: String = "completed"
+    ) {
         ioScope.launch {
-            try { RayXTransferHistoryDatabase.get(context).historyDao().insert(RayXTransferHistoryEntry(direction = direction, displayText = text)) }
-            catch (_: Exception) { }
+            try {
+                RayXTransferHistoryDatabase.get(context).historyDao().insert(
+                    RayXTransferHistoryEntry(direction = direction, displayText = text, fileName = fileName,
+                        uri = uri, mimeType = mimeType, size = size, peerName = peerName, status = status)
+                )
+            } catch (_: Exception) { }
         }
     }
     suspend fun read(context: Context, direction: String): List<String> =
