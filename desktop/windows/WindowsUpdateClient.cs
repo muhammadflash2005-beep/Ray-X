@@ -151,6 +151,10 @@ namespace RayX.Windows
                     return finalPath;
                 }
             }
+            catch (WebException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw new OperationCanceledException(cancellationToken);
+            }
             finally
             {
                 if (File.Exists(temporaryPath))
