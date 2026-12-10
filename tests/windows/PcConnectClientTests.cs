@@ -101,8 +101,16 @@ namespace RayX.Windows.Tests
             using (var temp = new TempDirectory())
             {
                 var client = new PcConnectClient("127.0.0.1", "123456", server.Port);
-                await Assert.ThrowsExceptionAsync<Exception>(async () =>
-                    await client.DownloadFileAsync(new PhoneFile("broken.bin", 100), temp.Path, null, CancellationToken.None));
+                var failed = false;
+                try
+                {
+                    await client.DownloadFileAsync(new PhoneFile("broken.bin", 100), temp.Path, null, CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    failed = ex is IOException || ex is WebException || ex is InvalidOperationException;
+                }
+                Assert.IsTrue(failed, "An incomplete download must fail.");
                 Assert.AreEqual(0, Directory.GetFiles(temp.Path).Length);
             }
         }
