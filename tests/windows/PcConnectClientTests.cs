@@ -27,7 +27,7 @@ namespace RayX.Windows.Tests
             byte[] observedBody = null;
             using (var server = new TestServer(async context =>
             {
-                observedName = context.Request.QueryString["name"];
+                observedName = ReadUtf8QueryValue(context.Request.Url.Query, "name");
                 using (var memory = new MemoryStream())
                 {
                     await context.Request.InputStream.CopyToAsync(memory);
@@ -113,6 +113,17 @@ namespace RayX.Windows.Tests
                 Assert.IsTrue(failed, "An incomplete download must fail.");
                 Assert.AreEqual(0, Directory.GetFiles(temp.Path).Length);
             }
+        }
+
+        private static string ReadUtf8QueryValue(string query, string key)
+        {
+            foreach (var part in (query ?? string.Empty).TrimStart('?').Split('&'))
+            {
+                var pair = part.Split(new[] { '=' }, 2);
+                if (pair.Length == 2 && pair[0] == key)
+                    return Uri.UnescapeDataString(pair[1].Replace("+", " "));
+            }
+            return null;
         }
 
         private static async Task WriteResponse(HttpListenerContext context, string body)
