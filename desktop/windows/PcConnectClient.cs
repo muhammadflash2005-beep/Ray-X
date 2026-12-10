@@ -242,7 +242,16 @@ namespace RayX.Windows
                 candidate = candidate.Replace(invalid, '_');
             candidate = candidate.Trim().TrimEnd('.');
             if (candidate == "." || candidate == "..") return string.Empty;
-            return candidate;
+
+            var deviceStem = Path.GetFileNameWithoutExtension(candidate).TrimEnd(' ', '.').ToUpperInvariant();
+            var reserved = deviceStem == "CON" || deviceStem == "PRN" || deviceStem == "AUX" || deviceStem == "NUL";
+            if (!reserved && deviceStem.Length == 4)
+            {
+                var prefix = deviceStem.Substring(0, 3);
+                var digit = deviceStem[3];
+                reserved = (prefix == "COM" || prefix == "LPT") && digit >= '1' && digit <= '9';
+            }
+            return reserved ? "_" + candidate : candidate;
         }
 
         private static string UniquePath(string directory, string name)
