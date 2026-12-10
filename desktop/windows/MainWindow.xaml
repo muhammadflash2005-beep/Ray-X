@@ -1,7 +1,7 @@
 <Window x:Class="RayX.Windows.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Ray-X" Height="720" Width="1120" MinHeight="620" MinWidth="900"
+        Title="Ray-X" Height="760" Width="1160" MinHeight="680" MinWidth="940"
         WindowStartupLocation="CenterScreen" Background="{StaticResource RayBackground}"
         Foreground="#F5F5F6" FontFamily="Segoe UI">
     <Grid Margin="24">
@@ -13,13 +13,13 @@
                 </Border>
                 <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="RAY-X" FontSize="22" FontWeight="Bold"/>
-                    <TextBlock Text="DESKTOP • FOUNDATION BUILD" FontSize="10" Foreground="{StaticResource RayMuted}" Margin="1,2,0,0"/>
+                    <TextBlock Text="WINDOWS • PC CONNECT" FontSize="10" Foreground="{StaticResource RayMuted}" Margin="1,2,0,0"/>
                 </StackPanel>
             </StackPanel>
             <Border DockPanel.Dock="Right" Background="#24262C" CornerRadius="14" Padding="12,7" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
-                    <Ellipse Width="8" Height="8" Fill="#E0A43B" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <TextBlock Text="Not connected" Foreground="#D9D9DC" FontSize="12"/>
+                    <Ellipse x:Name="ConnectionStatusDot" Width="8" Height="8" Fill="#E0A43B" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="ConnectionStatusText" Text="Not connected" Foreground="#D9D9DC" FontSize="12"/>
                 </StackPanel>
             </Border>
         </DockPanel>
@@ -35,45 +35,75 @@
                     <TextBlock Text="⚙   Settings" Foreground="#B9BBC2" FontSize="13" Padding="12,10"/>
                     <Separator Margin="4,18,4,14" Background="#34363D"/>
                     <TextBlock Text="CONNECTION" Foreground="{StaticResource RayMuted}" FontSize="10" FontWeight="Bold" Margin="8,0,0,10"/>
-                    <TextBlock Text="Local Wi-Fi" Foreground="#E8E8EA" FontSize="13" Margin="8,0,0,5"/>
-                    <TextBlock Text="Device discovery is coming next." TextWrapping="Wrap" Foreground="{StaticResource RayMuted}" FontSize="11" Margin="8,0,8,0"/>
+                    <TextBlock Text="Android PC Connect" Foreground="#E8E8EA" FontSize="13" Margin="8,0,0,5"/>
+                    <TextBlock Text="Same Wi-Fi network • TCP 8080" TextWrapping="Wrap" Foreground="{StaticResource RayMuted}" FontSize="11" Margin="8,0,8,0"/>
+                    <TextBlock Text="On your phone, start PC Connect and enter its displayed IP address and six-digit PIN here." TextWrapping="Wrap" Foreground="{StaticResource RayMuted}" FontSize="11" Margin="8,12,8,0"/>
                 </StackPanel>
             </Border>
             <StackPanel Grid.Column="2">
                 <TextBlock Text="Send and receive" FontSize="27" FontWeight="SemiBold"/>
-                <TextBlock Text="Move files between Windows PCs and Ray-X devices." Foreground="{StaticResource RayMuted}" FontSize="13" Margin="0,6,0,22"/>
+                <TextBlock Text="Transfer files between this Windows PC and your Android phone." Foreground="{StaticResource RayMuted}" FontSize="13" Margin="0,6,0,18"/>
+                <Border Background="{StaticResource RayPanel}" CornerRadius="16" Padding="18" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="CONNECT TO YOUR PHONE" Foreground="{StaticResource RayMuted}" FontSize="10" FontWeight="Bold" Margin="0,0,0,12"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBox x:Name="PhoneAddressInput" Grid.Column="0" Height="40" Padding="10,8" VerticalContentAlignment="Center" Background="#24262C" Foreground="White" BorderBrush="#3A3D45" FontSize="13" ToolTip="Phone IP address, for example 192.168.1.10"/>
+                            <PasswordBox x:Name="PinInput" Grid.Column="2" Height="40" Padding="10,8" VerticalContentAlignment="Center" Background="#24262C" Foreground="White" BorderBrush="#3A3D45" FontSize="13" ToolTip="Six-digit Ray-X PIN"/>
+                            <Button x:Name="ConnectButton" Grid.Column="4" Content="Connect" Width="112" Height="40" Background="{StaticResource RayAccent}" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Click="ConnectButton_Click"/>
+                        </Grid>
+                        <TextBlock Text="Phone IP address" Foreground="{StaticResource RayMuted}" FontSize="10" Margin="2,5,0,0"/>
+                        <TextBlock Text="Six-digit PIN" Foreground="{StaticResource RayMuted}" FontSize="10" Margin="0,-14,0,0" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                    <Border Grid.Column="0" Background="{StaticResource RayPanel}" CornerRadius="16" Padding="22">
+                    <Border Grid.Column="0" Background="{StaticResource RayPanel}" CornerRadius="16" Padding="20">
                         <StackPanel>
                             <TextBlock Text="SEND FILES" Foreground="{StaticResource RayMuted}" FontSize="10" FontWeight="Bold"/>
-                            <TextBlock Text="Choose files to send" FontSize="19" FontWeight="SemiBold" Margin="0,12,0,6"/>
-                            <TextBlock Text="Select one or more files, then connect to a receiving device." TextWrapping="Wrap" Foreground="{StaticResource RayMuted}" FontSize="12" Margin="0,0,0,22"/>
-                            <Button x:Name="ChooseFilesButton" Content="Choose files" Height="42" Background="{StaticResource RayAccent}" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Click="ChooseFilesButton_Click"/>
-                            <TextBlock x:Name="SelectedFilesText" Text="No files selected" Foreground="{StaticResource RayMuted}" FontSize="11" Margin="0,12,0,0" TextWrapping="Wrap"/>
+                            <TextBlock Text="Choose files to send" FontSize="18" FontWeight="SemiBold" Margin="0,10,0,6"/>
+                            <TextBlock Text="Select one or more files on this PC and send them to your connected phone." TextWrapping="Wrap" Foreground="{StaticResource RayMuted}" FontSize="12" Margin="0,0,0,16"/>
+                            <Button x:Name="ChooseFilesButton" Content="Choose files" Height="38" Background="#30333A" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Click="ChooseFilesButton_Click"/>
+                            <TextBlock x:Name="SelectedFilesText" Text="No files selected" Foreground="{StaticResource RayMuted}" FontSize="11" Margin="0,10,0,12" TextWrapping="Wrap"/>
+                            <Button x:Name="SendFilesButton" Content="Send to phone" Height="40" Background="{StaticResource RayAccent}" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Click="SendFilesButton_Click" IsEnabled="False"/>
                         </StackPanel>
                     </Border>
-                    <Border Grid.Column="2" Background="{StaticResource RayPanel}" CornerRadius="16" Padding="22">
+                    <Border Grid.Column="2" Background="{StaticResource RayPanel}" CornerRadius="16" Padding="20">
                         <StackPanel>
-                            <TextBlock Text="RECEIVE FILES" Foreground="{StaticResource RayMuted}" FontSize="10" FontWeight="Bold"/>
-                            <TextBlock Text="Receive on this PC" FontSize="19" FontWeight="SemiBold" Margin="0,12,0,6"/>
-                            <TextBlock Text="Prepare this computer to accept an incoming transfer." TextWrapping="Wrap" Foreground="{StaticResource RayMuted}" FontSize="12" Margin="0,0,0,22"/>
-                            <Button x:Name="StartReceiveButton" Content="Start receiving" Height="42" Background="#30333A" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Click="StartReceiveButton_Click"/>
-                            <TextBlock x:Name="ReceiveStatusText" Text="Receiver is stopped" Foreground="{StaticResource RayMuted}" FontSize="11" Margin="0,12,0,0"/>
+                            <TextBlock Text="FILES ON PHONE" Foreground="{StaticResource RayMuted}" FontSize="10" FontWeight="Bold"/>
+                            <TextBlock Text="Received files" FontSize="18" FontWeight="SemiBold" Margin="0,10,0,6"/>
+                            <TextBlock Text="Refresh the phone's received-file list, then select a file to download." TextWrapping="Wrap" Foreground="{StaticResource RayMuted}" FontSize="12" Margin="0,0,0,10"/>
+                            <ListBox x:Name="PhoneFilesList" Height="105" Background="#202228" Foreground="White" BorderBrush="#34363D" SelectionMode="Single">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="3,5">
+                                            <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Size, StringFormat={}{0:N0} bytes}" FontSize="10" Foreground="{StaticResource RayMuted}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <Button x:Name="RefreshFilesButton" Grid.Column="0" Content="Refresh list" Height="38" Background="#30333A" Foreground="White" BorderThickness="0" Click="RefreshFilesButton_Click" IsEnabled="False"/>
+                                <Button x:Name="DownloadFileButton" Grid.Column="2" Content="Download selected" Height="38" Background="{StaticResource RayAccent}" Foreground="White" BorderThickness="0" Click="DownloadFileButton_Click" IsEnabled="False"/>
+                            </Grid>
                         </StackPanel>
                     </Border>
                 </Grid>
-                <Border Background="{StaticResource RayPanel}" CornerRadius="16" Padding="20" Margin="0,18,0,0">
+                <Border Background="{StaticResource RayPanel}" CornerRadius="16" Padding="18" Margin="0,16,0,0">
                     <StackPanel>
                         <TextBlock Text="TRANSFER ACTIVITY" Foreground="{StaticResource RayMuted}" FontSize="10" FontWeight="Bold"/>
-                        <TextBlock x:Name="ActivityText" Text="Your transfer activity will appear here." Foreground="#B9BBC2" FontSize="12" Margin="0,12,0,0"/>
+                        <TextBlock x:Name="ActivityText" Text="Connect to your phone to begin transferring files." Foreground="#B9BBC2" FontSize="12" Margin="0,9,0,8" TextWrapping="Wrap"/>
+                        <ProgressBar x:Name="TransferProgress" Height="7" Minimum="0" Maximum="100" Value="0" Background="#30333A" Foreground="{StaticResource RayAccent}"/>
+                        <Button x:Name="CancelTransferButton" Content="Cancel transfer" Height="30" Width="120" HorizontalAlignment="Right" Margin="0,8,0,0" Background="#30333A" Foreground="White" BorderThickness="0" Click="CancelTransferButton_Click" Visibility="Collapsed"/>
                     </StackPanel>
                 </Border>
             </StackPanel>
         </Grid>
         <DockPanel Grid.Row="2" Margin="0,18,0,0">
-            <TextBlock Text="Ray-X Windows • Early development" Foreground="{StaticResource RayMuted}" FontSize="11"/>
-            <TextBlock DockPanel.Dock="Right" Text="Android v0.8.5 remains separate" Foreground="{StaticResource RayMuted}" FontSize="11"/>
+            <TextBlock Text="Ray-X Windows • Local Wi-Fi transfer milestone" Foreground="{StaticResource RayMuted}" FontSize="11"/>
+            <TextBlock DockPanel.Dock="Right" Text="Android app remains on its separate branch" Foreground="{StaticResource RayMuted}" FontSize="11"/>
         </DockPanel>
     </Grid>
 </Window>
