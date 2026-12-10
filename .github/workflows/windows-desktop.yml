@@ -27,16 +27,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup MSBuild
-        uses: microsoft/setup-msbuild@v2
-
       - name: Build Ray-X Windows
-        run: msbuild desktop/windows/RayX.Windows.csproj /m /p:Configuration=Release /p:Platform=${{ matrix.platform }} /p:RestorePackages=false
+        run: dotnet build desktop/windows/RayX.Windows.csproj --configuration Release -p:Platform=${{ matrix.platform }}
 
       - name: Upload build output
         uses: actions/upload-artifact@v4
         with:
           name: Ray-X-Windows-${{ matrix.platform }}
-          path: desktop/windows/bin/${{ matrix.platform }}/Release/RayX.exe
+          path: desktop/windows/bin/Release/net48/RayX.exe
           if-no-files-found: error
           retention-days: 14
