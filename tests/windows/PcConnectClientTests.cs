@@ -88,6 +88,26 @@ namespace RayX.Windows.Tests
         }
 
         [TestMethod]
+        public async Task DownloadRenamesReservedWindowsDeviceNames()
+        {
+            var payload = Encoding.UTF8.GetBytes("safe device name");
+            using (var server = new TestServer(async context =>
+            {
+                context.Response.StatusCode = 200;
+                context.Response.ContentLength64 = payload.Length;
+                await context.Response.OutputStream.WriteAsync(payload, 0, payload.Length);
+                context.Response.Close();
+            }))
+            using (var temp = new TempDirectory())
+            {
+                var client = new PcConnectClient("127.0.0.1", "123456", server.Port);
+                var result = await client.DownloadFileAsync(new PhoneFile("CON.txt", payload.Length), temp.Path, null, CancellationToken.None);
+                Assert.AreEqual("_CON.txt", Path.GetFileName(result));
+                CollectionAssert.AreEqual(payload, File.ReadAllBytes(result));
+            }
+        }
+
+        [TestMethod]
         public async Task InterruptedDownloadDoesNotLeavePartialOrFinalFile()
         {
             using (var server = new TestServer(async context =>
