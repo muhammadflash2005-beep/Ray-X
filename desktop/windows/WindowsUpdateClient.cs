@@ -74,7 +74,7 @@ namespace RayX.Windows
                 if (!IsNewerVersion(manifest.Version, CurrentVersion))
                     return null;
 
-                var is64Bit = Environment.Is64BitOperatingSystem;
+                var is64Bit = Environment.Is64BitProcess;
                 var url = is64Bit ? manifest.X64Url : manifest.X86Url;
                 var hash = is64Bit ? manifest.X64Sha256 : manifest.X86Sha256;
                 ValidateDownload(url, hash);
