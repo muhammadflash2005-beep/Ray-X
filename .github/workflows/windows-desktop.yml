@@ -34,6 +34,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Ray-X-Windows-${{ matrix.platform }}
-          path: desktop/windows/bin/Release/net48/RayX.exe
+          path: desktop/windows/bin/${{ matrix.platform }}/Release/net48/RayX.exe
           if-no-files-found: error
           retention-days: 14
