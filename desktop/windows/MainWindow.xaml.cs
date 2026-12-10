@@ -18,7 +18,6 @@ namespace RayX.Windows
         public MainWindow()
         {
             InitializeComponent();
-            PhoneAddressInput.Text = "192.168.1.";
         }
 
         private async void ConnectButton_Click(object sender, RoutedEventArgs e)
@@ -142,7 +141,7 @@ namespace RayX.Windows
         {
             var files = await _client.ListFilesAsync(token);
             PhoneFilesList.ItemsSource = files;
-            DownloadFileButton.IsEnabled = files.Count > 0;
+            DownloadFileButton.IsEnabled = _client != null && PhoneFilesList.SelectedItem != null;
         }
 
         private async Task RunTransferAsync(Func<CancellationToken, Task> transfer)
