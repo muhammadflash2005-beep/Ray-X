@@ -76,3 +76,15 @@ The x86 and x64 Windows builds and automated protocol tests pass, and the WPF UI
 
 
 - Final review: self-review (no subagent tool available). Checked the transfer client, WPF event wiring, CI workflow, test coverage, and documentation. No remaining Critical or Important findings identified. Physical-device interoperability and older-Windows compatibility remain outside CI verification.
+
+
+## Windows auto-update milestone
+
+- Added an in-app update panel with an automatic check on launch and a manual check action.
+- The client reads `windows-update.json` from the desktop branch's raw GitHub URL, selects the x86 or x64 executable based on the OS, compares numeric versions, and displays release notes.
+- Downloads stream to the per-user Ray-X Updates folder with progress and cancellation. The executable's PE header and SHA-256 checksum are verified before installation.
+- Installation is user-confirmed. A PowerShell helper waits for the current process to exit, replaces the executable, and relaunches Ray-X.
+- Added a tag-driven Windows release workflow. Pushing `windows-vMAJOR.MINOR.PATCH` builds both architectures, runs tests, publishes permanent GitHub Release assets, and refreshes the live manifest.
+- GitHub Actions run [#32](https://github.com/muhammadflash2005-beep/Ray-X/actions/runs/48609995578) passed both x86 and x64 builds and all eight tests, including the two updater version-comparison tests, at commit `7976fdb7`.
+- A first versioned Windows Release has not yet been published. The update checker is integrated, but existing installations will only discover a newer build after a `windows-v*` release tag is published.
+- Installer elevation support and physical-device/update-cycle testing remain outstanding.
