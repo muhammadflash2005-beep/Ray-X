@@ -120,6 +120,11 @@ namespace RayX.Windows
             catch (Exception ex) { ActivityText.Text = ex.Message; }
         }
 
+        private void PhoneFilesList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            DownloadFileButton.IsEnabled = _client != null && PhoneFilesList.SelectedItem != null;
+        }
+
         private async void DownloadFileButton_Click(object sender, RoutedEventArgs e)
         {
             if (_client == null || !(PhoneFilesList.SelectedItem is PhoneFile selected)) return;
