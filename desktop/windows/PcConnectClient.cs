@@ -184,6 +184,7 @@ namespace RayX.Windows
             request.Timeout = RequestTimeoutMilliseconds;
             request.ReadWriteTimeout = RequestTimeoutMilliseconds;
             request.KeepAlive = false;
+            request.ServicePoint.Expect100Continue = false;
             return request;
         }
 
