@@ -1,6 +1,6 @@
 # Windows-to-Android Transfer Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Enable the Ray-X Windows client to upload files to and download received files from an Android Ray-X device over local Wi-Fi.
 
@@ -39,12 +39,12 @@
 - Produces: `PcConnectClient(string host, string pin)`, `Task UploadFileAsync(string filePath, IProgress<long> progress, CancellationToken cancellationToken)`, `Task<IReadOnlyList<PhoneFile>> ListFilesAsync(CancellationToken cancellationToken)`, and `Task DownloadFileAsync(PhoneFile file, string destinationDirectory, IProgress<long> progress, CancellationToken cancellationToken)`.
 - Produces: `PhoneFile` with read-only `Name` and `Size` properties.
 
-- [ ] Write tests using a loopback `HttpListener` fixture for PIN validation, URL-encoded upload names, file listing JSON parsing, successful streamed download, and incomplete-download cleanup.
-- [ ] Run the tests and confirm they fail because `PcConnectClient` is not implemented.
-- [ ] Implement the client with asynchronous `HttpWebRequest` streaming, finite timeouts, safe file names, unique destination names, and temporary download files.
-- [ ] Run the tests and confirm all pass.
-- [ ] Update the Windows workflow to restore/build x86 and x64 and run the protocol test project on `windows-latest`.
-- [ ] Commit as `feat(windows): add Android PC Connect transfer client`.
+- [x] Write tests using a loopback `HttpListener` fixture for PIN validation, URL-encoded upload names, file listing JSON parsing, successful streamed download, and incomplete-download cleanup.
+- [x] Run the tests and confirm they fail because `PcConnectClient` is not implemented.
+- [x] Implement the client with asynchronous `HttpWebRequest` streaming, finite timeouts, safe file names, unique destination names, and temporary download files.
+- [x] Run the tests and confirm all pass.
+- [x] Update the Windows workflow to restore/build x86 and x64 and run the protocol test project on `windows-latest`.
+- [x] Commit as `feat(windows): add Android PC Connect transfer client`.
 
 ### Task 2: Wire the WPF transfer workspace
 
@@ -56,12 +56,20 @@
 - Consumes: `PcConnectClient` and `PhoneFile` from Task 1.
 - Produces: user-visible connect, upload, refresh-list, and download actions.
 
-- [ ] Add host and PIN inputs, a connect/disconnect control, and a phone-file list with a download action.
-- [ ] Replace the UI-only receive toggle with a real Android PC Connect connection state.
-- [ ] Wire upload of selected files, file-list refresh, and download actions using async event handlers and cancellation-aware progress updates.
-- [ ] Show concise errors and transfer progress; do not expose the PIN in activity text.
-- [ ] Run the Windows build and protocol tests for x86/x64; inspect the resulting workflow run.
-- [ ] Commit as `feat(windows): connect transfer workspace to Android`.
+- [x] Add host and PIN inputs, a connect/disconnect control, and a phone-file list with a download action.
+- [x] Replace the UI-only receive toggle with a real Android PC Connect connection state.
+- [x] Wire upload of selected files, file-list refresh, and download actions using async event handlers and cancellation-aware progress updates.
+- [x] Show concise errors and transfer progress; do not expose the PIN in activity text.
+- [x] Run the Windows build and protocol tests for x86/x64; inspect the resulting workflow run.
+- [x] Commit as `feat(windows): connect transfer workspace to Android`.
 
 ## Completion criteria
 The x86 and x64 Windows builds and automated protocol tests pass, and the WPF UI can exercise the Android upload/list/download routes. Physical-device verification remains a separate required release check.
+
+
+## Execution record
+
+- Implemented on `desktop/windows-foundation`; Android `main` was not modified.
+- GitHub Actions run [#16](https://github.com/muhammadflash2005-beep/Ray-X/actions/runs/48607884742) passed x86 and x64 builds and all five protocol tests at commit `8024a295`.
+- Follow-up hardening: disable HTTP 100-continue for compatibility with the Android server's simple request parser; leave the phone address blank until the user enters it; prevent disconnect while a transfer is active.
+- Physical-device interoperability remains unverified and is a release gate.
