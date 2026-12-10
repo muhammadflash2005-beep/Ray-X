@@ -222,6 +222,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     val context = LocalContext.current
     val localPeerPrefs = remember { context.getSharedPreferences("rayx_local_peer", android.content.Context.MODE_PRIVATE) }
     val zeroTierPeerPrefs = remember { context.getSharedPreferences("rayx_zerotier_peer", android.content.Context.MODE_PRIVATE) }
+    var zeroTierNetworkId by remember { mutableStateOf(zeroTierPeerPrefs.getString("network_id", "").orEmpty()) }
     var connectionMode by remember { mutableStateOf(ConnectionMode.LOCAL) }
     val peerPrefs = if (connectionMode == ConnectionMode.LOCAL) localPeerPrefs else zeroTierPeerPrefs
     var ip by remember { mutableStateOf("") }
@@ -1097,6 +1098,20 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.45f, stiffness = 700f),
                                 label = "invalidIpShake"
                             )
+                            if (connectionMode == ConnectionMode.ZEROTIER) {
+                                OutlinedTextField(
+                                    value = zeroTierNetworkId,
+                                    onValueChange = { value ->
+                                        val cleaned = value.filter { it.isLetterOrDigit() }.take(16).uppercase()
+                                        zeroTierNetworkId = cleaned
+                                        zeroTierPeerPrefs.edit().putString("network_id", cleaned).apply()
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("ZeroTier Network ID") },
+                                    placeholder = { Text("8056c2e21c000001") },
+                                    singleLine = true
+                                )
+                            }
                             OutlinedTextField(
                                 value = ip,
                                 onValueChange = { ip = it; connectedName = ""; ipInvalid = false },
@@ -1200,6 +1215,13 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 if (showQrScanner) {
                     QrScannerDialog(accent = Accent, onDismiss = { showQrScanner = false }, onScanned = { raw ->
                         showQrScanner = false
+                        val importedNetworkId = extractZeroTierNetworkId(raw)
+                        if (importedNetworkId != null) {
+                            connectionMode = ConnectionMode.ZEROTIER
+                            zeroTierNetworkId = importedNetworkId.uppercase()
+                            zeroTierPeerPrefs.edit().putString("network_id", zeroTierNetworkId).apply()
+                            status = "ZeroTier Network ID imported. Join this network in ZeroTier One on both devices, then enter the other device ZeroTier IP to connect."
+                        } else {
                         val hotspotPairing = parseRayXHotspotPayload(raw)
                         if (hotspotPairing != null) {
                             scannedHotspot = hotspotPairing
@@ -1239,6 +1261,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 } else { connectedName = ""; status = result.message }
                                 connectingIp = ""
                             }
+                        }
                         }
                         }
                     })
