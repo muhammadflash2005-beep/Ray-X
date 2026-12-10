@@ -5,11 +5,13 @@ on:
     branches: [desktop/windows-foundation]
     paths:
       - "desktop/windows/**"
+      - "tests/windows/**"
       - ".github/workflows/windows-desktop.yml"
   pull_request:
     branches: [main]
     paths:
       - "desktop/windows/**"
+      - "tests/windows/**"
       - ".github/workflows/windows-desktop.yml"
   workflow_dispatch:
 
@@ -17,7 +19,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  build-and-test:
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -29,6 +31,9 @@ jobs:
 
       - name: Build Ray-X Windows
         run: dotnet build desktop/windows/RayX.Windows.csproj --configuration Release -p:Platform=${{ matrix.platform }}
+
+      - name: Run protocol tests
+        run: dotnet test tests/windows/RayX.Windows.Tests.csproj --configuration Release --logger "console;verbosity=normal"
 
       - name: Upload build output
         uses: actions/upload-artifact@v4
