@@ -42,7 +42,7 @@ namespace RayX.Windows
                 ActivityText.Text = "Connected. " + files.Count + " received file(s) found on the phone.";
                 SendFilesButton.IsEnabled = _selectedFiles.Count > 0;
                 RefreshFilesButton.IsEnabled = true;
-                DownloadFileButton.IsEnabled = true;
+                DownloadFileButton.IsEnabled = PhoneFilesList.SelectedItem != null;
             }
             catch (Exception ex)
             {
