@@ -70,6 +70,6 @@ The x86 and x64 Windows builds and automated protocol tests pass, and the WPF UI
 ## Execution record
 
 - Implemented on `desktop/windows-foundation`; Android `main` was not modified.
-- GitHub Actions run [#16](https://github.com/muhammadflash2005-beep/Ray-X/actions/runs/48607884742) passed x86 and x64 builds and all five protocol tests at commit `8024a295`.
+- GitHub Actions run [#18](https://github.com/muhammadflash2005-beep/Ray-X/actions/runs/48608166886) passed x86 and x64 builds and all five protocol tests at commit `103a670e`.
 - Follow-up hardening: disable HTTP 100-continue for compatibility with the Android server's simple request parser; leave the phone address blank until the user enters it; prevent disconnect while a transfer is active.
 - Physical-device interoperability remains unverified and is a release gate.
