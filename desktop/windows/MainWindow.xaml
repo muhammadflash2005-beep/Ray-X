@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Ray-X" Height="760" Width="1160" MinHeight="680" MinWidth="940"
         WindowStartupLocation="CenterScreen" Background="{StaticResource RayBackground}"
-        Foreground="#F5F5F6" FontFamily="Segoe UI">
+        Foreground="#F5F5F6" FontFamily="Segoe UI" Loaded="Window_Loaded">
     <Grid Margin="24">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <DockPanel Grid.Row="0" Margin="0,0,0,22">
@@ -40,7 +40,8 @@
                     <TextBlock Text="On your phone, start PC Connect and enter its displayed IP address and six-digit PIN here." TextWrapping="Wrap" Foreground="{StaticResource RayMuted}" FontSize="11" Margin="8,12,8,0"/>
                 </StackPanel>
             </Border>
-            <StackPanel Grid.Column="2">
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
                 <TextBlock Text="Send and receive" FontSize="27" FontWeight="SemiBold"/>
                 <TextBlock Text="Transfer files between this Windows PC and your Android phone." Foreground="{StaticResource RayMuted}" FontSize="13" Margin="0,6,0,18"/>
                 <Border Background="{StaticResource RayPanel}" CornerRadius="16" Padding="18" Margin="0,0,0,16">
@@ -100,7 +101,26 @@
                         <Button x:Name="CancelTransferButton" Content="Cancel transfer" Height="30" Width="120" HorizontalAlignment="Right" Margin="0,8,0,0" Background="#30333A" Foreground="White" BorderThickness="0" Click="CancelTransferButton_Click" Visibility="Collapsed"/>
                     </StackPanel>
                 </Border>
+                <Border Background="{StaticResource RayPanel}" CornerRadius="16" Padding="18" Margin="0,16,0,0">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock Text="APP UPDATES" Foreground="{StaticResource RayAccent}" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="CurrentVersionText" Text="v0.1.0" Foreground="{StaticResource RayMuted}" FontSize="10" DockPanel.Dock="Right"/>
+                        </DockPanel>
+                        <TextBlock x:Name="UpdateStatusText" Text="Checking for Windows updates…" Foreground="#D9D9DC" FontSize="12" Margin="0,9,0,6" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="UpdateNotesText" Text="" Foreground="{StaticResource RayMuted}" FontSize="11" Margin="0,0,0,9" TextWrapping="Wrap"/>
+                        <ProgressBar x:Name="UpdateProgress" Height="7" Minimum="0" Maximum="100" Value="0" Background="#30333A" Foreground="{StaticResource RayAccent}" Visibility="Collapsed"/>
+                        <TextBlock x:Name="UpdateProgressText" Text="" Foreground="{StaticResource RayMuted}" FontSize="10" Margin="0,5,0,0"/>
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <Button x:Name="CheckUpdatesButton" Grid.Column="0" Content="Check for updates" Height="36" Background="#30333A" Foreground="White" BorderThickness="0" Click="CheckUpdatesButton_Click"/>
+                            <Button x:Name="DownloadUpdateButton" Grid.Column="2" Content="Download &amp; install" Height="36" Background="{StaticResource RayAccent}" Foreground="White" BorderThickness="0" Click="DownloadUpdateButton_Click" IsEnabled="False"/>
+                        </Grid>
+                        <Button x:Name="CancelUpdateButton" Content="Cancel download" Height="30" Width="120" HorizontalAlignment="Right" Margin="0,8,0,0" Background="#30333A" Foreground="White" BorderThickness="0" Click="CancelUpdateButton_Click" Visibility="Collapsed"/>
+                    </StackPanel>
+                </Border>
             </StackPanel>
+            </ScrollViewer>
         </Grid>
         <DockPanel Grid.Row="2" Margin="0,18,0,0">
             <TextBlock Text="Ray-X Windows • Local Wi-Fi transfer milestone" Foreground="{StaticResource RayMuted}" FontSize="11"/>
