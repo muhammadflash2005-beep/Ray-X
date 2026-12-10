@@ -2,6 +2,7 @@ using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -14,10 +15,131 @@ namespace RayX.Windows
         private readonly List<string> _selectedFiles = new List<string>();
         private PcConnectClient _client;
         private CancellationTokenSource _transferCancellation;
+        private readonly WindowsUpdateClient _updateClient = new WindowsUpdateClient();
+        private WindowsUpdateInfo _availableUpdate;
+        private CancellationTokenSource _updateCancellation;
+        private bool _updateCheckStarted;
 
         public MainWindow()
         {
             InitializeComponent();
+            CurrentVersionText.Text = "v" + _updateClient.CurrentVersion;
+        }
+
+        private async void Window_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (_updateCheckStarted) return;
+            _updateCheckStarted = true;
+            await CheckForUpdatesAsync(false);
+        }
+
+        private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
+        {
+            await CheckForUpdatesAsync(true);
+        }
+
+        private async Task CheckForUpdatesAsync(bool showCheckingMessage)
+        {
+            if (_updateCancellation != null) return;
+            CheckUpdatesButton.IsEnabled = false;
+            DownloadUpdateButton.IsEnabled = false;
+            if (showCheckingMessage) UpdateStatusText.Text = "Checking GitHub for Windows updates…";
+            UpdateNotesText.Text = "";
+            try
+            {
+                var update = await _updateClient.CheckAsync(CancellationToken.None);
+                _availableUpdate = update;
+                if (update == null)
+                {
+                    UpdateStatusText.Text = "Ray-X is up to date (v" + _updateClient.CurrentVersion + ").";
+                }
+                else
+                {
+                    UpdateStatusText.Text = "Version " + update.Version + " is available.";
+                    UpdateNotesText.Text = update.Notes;
+                    DownloadUpdateButton.IsEnabled = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                UpdateStatusText.Text = "Could not check for updates. " + ex.Message;
+            }
+            finally
+            {
+                CheckUpdatesButton.IsEnabled = true;
+            }
+        }
+
+        private async void DownloadUpdateButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_availableUpdate == null || _updateCancellation != null) return;
+            _updateCancellation = new CancellationTokenSource();
+            CheckUpdatesButton.IsEnabled = false;
+            DownloadUpdateButton.IsEnabled = false;
+            CancelUpdateButton.Visibility = Visibility.Visible;
+            UpdateProgress.Visibility = Visibility.Visible;
+            UpdateProgress.Value = 0;
+            UpdateProgressText.Text = "Preparing secure download…";
+            UpdateStatusText.Text = "Downloading Ray-X " + _availableUpdate.Version + "…";
+            try
+            {
+                var progress = new Progress<UpdateDownloadProgress>(value =>
+                {
+                    if (value.Total > 0)
+                    {
+                        UpdateProgress.Value = Math.Min(100, value.Received * 100.0 / value.Total);
+                        UpdateProgressText.Text = (value.Received / 1024.0 / 1024.0).ToString("0.0") + " MB of " +
+                            (value.Total / 1024.0 / 1024.0).ToString("0.0") + " MB";
+                    }
+                    else
+                    {
+                        UpdateProgressText.Text = (value.Received / 1024.0).ToString("0") + " KB downloaded";
+                    }
+                });
+                var downloaded = await _updateClient.DownloadAsync(_availableUpdate, progress, _updateCancellation.Token);
+                UpdateProgress.Value = 100;
+                UpdateProgressText.Text = "Download and SHA-256 verification complete.";
+                var answer = MessageBox.Show(
+                    "Ray-X " + _availableUpdate.Version + " is ready. Install it now? Ray-X will close and reopen after the update.",
+                    "Ray-X update ready", MessageBoxButton.YesNo, MessageBoxImage.Information);
+                if (answer == MessageBoxResult.Yes)
+                {
+                    var currentExecutable = Process.GetCurrentProcess().MainModule.FileName;
+                    WindowsUpdateInstaller.Start(downloaded, currentExecutable, Process.GetCurrentProcess().Id);
+                    Application.Current.Shutdown();
+                }
+                else
+                {
+                    UpdateStatusText.Text = "Update downloaded and verified. Install it the next time you're ready.";
+                    UpdateNotesText.Text = "Downloaded file: " + downloaded;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                UpdateStatusText.Text = "Update download cancelled.";
+                UpdateProgressText.Text = "";
+            }
+            catch (Exception ex)
+            {
+                UpdateStatusText.Text = "Update failed: " + ex.Message;
+                UpdateProgressText.Text = "";
+            }
+            finally
+            {
+                if (_updateCancellation != null)
+                {
+                    _updateCancellation.Dispose();
+                    _updateCancellation = null;
+                }
+                CancelUpdateButton.Visibility = Visibility.Collapsed;
+                CheckUpdatesButton.IsEnabled = true;
+                DownloadUpdateButton.IsEnabled = _availableUpdate != null;
+            }
+        }
+
+        private void CancelUpdateButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_updateCancellation != null) _updateCancellation.Cancel();
         }
 
         private async void ConnectButton_Click(object sender, RoutedEventArgs e)
