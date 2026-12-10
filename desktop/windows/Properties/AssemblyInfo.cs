@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Runtime.CompilerServices;
 
 [assembly: AssemblyTitle("Ray-X")]
 [assembly: AssemblyDescription("Ray-X Windows file transfer client")]
