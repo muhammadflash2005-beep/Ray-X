@@ -149,6 +149,7 @@ namespace RayX.Windows
             if (_transferCancellation != null) return;
             _transferCancellation = new CancellationTokenSource();
             CancelTransferButton.Visibility = Visibility.Visible;
+            ConnectButton.IsEnabled = false;
             SendFilesButton.IsEnabled = false;
             DownloadFileButton.IsEnabled = false;
             ChooseFilesButton.IsEnabled = false;
@@ -171,6 +172,7 @@ namespace RayX.Windows
                 _transferCancellation.Dispose();
                 _transferCancellation = null;
                 CancelTransferButton.Visibility = Visibility.Collapsed;
+                ConnectButton.IsEnabled = true;
                 ChooseFilesButton.IsEnabled = true;
                 SendFilesButton.IsEnabled = _client != null && _selectedFiles.Count > 0;
                 RefreshFilesButton.IsEnabled = _client != null;
