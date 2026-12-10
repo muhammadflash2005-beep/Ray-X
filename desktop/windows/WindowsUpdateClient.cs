@@ -71,13 +71,13 @@ namespace RayX.Windows
                 if (manifest == null || !IsValidVersion(manifest.Version))
                     throw new InvalidDataException("The Windows update manifest has an invalid version.");
 
+                if (!IsNewerVersion(manifest.Version, CurrentVersion))
+                    return null;
+
                 var is64Bit = Environment.Is64BitOperatingSystem;
                 var url = is64Bit ? manifest.X64Url : manifest.X86Url;
                 var hash = is64Bit ? manifest.X64Sha256 : manifest.X86Sha256;
                 ValidateDownload(url, hash);
-
-                if (!IsNewerVersion(manifest.Version, CurrentVersion))
-                    return null;
 
                 return new WindowsUpdateInfo
                 {
