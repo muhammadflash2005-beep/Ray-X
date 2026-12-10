@@ -1,0 +1,113 @@
+name: Publish Ray-X Windows Release
+
+on:
+  push:
+    tags:
+      - "windows-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read release version
+        id: version
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -notmatch '^windows-v(?<version>\d+\.\d+\.\d+)$') {
+            throw "Expected tag format windows-vMAJOR.MINOR.PATCH, received: $tag"
+          }
+          $version = $Matches.version
+          "version=$version" >> $env:GITHUB_OUTPUT
+          $assemblyPath = "desktop/windows/Properties/AssemblyInfo.cs"
+          $assembly = Get-Content $assemblyPath -Raw
+          $assembly = [regex]::Replace($assembly, 'AssemblyVersion\("[^"]+"\)', "AssemblyVersion(`"$version.0`")")
+          $assembly = [regex]::Replace($assembly, 'AssemblyFileVersion\("[^"]+"\)', "AssemblyFileVersion(`"$version.0`")")
+          Set-Content -Path $assemblyPath -Value $assembly -Encoding UTF8
+
+      - name: Build x86 executable
+        shell: pwsh
+        run: |
+          dotnet build desktop/windows/RayX.Windows.csproj --configuration Release -p:Platform=x86
+          New-Item -ItemType Directory -Force release-assets | Out-Null
+          Copy-Item desktop/windows/bin/x86/Release/net48/RayX.exe release-assets/Ray-X-Windows-x86.exe
+
+      - name: Build x64 executable
+        shell: pwsh
+        run: |
+          dotnet build desktop/windows/RayX.Windows.csproj --configuration Release -p:Platform=x64
+          Copy-Item desktop/windows/bin/x64/Release/net48/RayX.exe release-assets/Ray-X-Windows-x64.exe
+
+      - name: Run Windows protocol and updater tests
+        run: dotnet test tests/windows/RayX.Windows.Tests.csproj --configuration Release --logger "console;verbosity=normal"
+
+      - name: Generate checksums and update manifest
+        id: manifest
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $x86 = (Get-FileHash release-assets/Ray-X-Windows-x86.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $x64 = (Get-FileHash release-assets/Ray-X-Windows-x64.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $version = $env:RELEASE_VERSION
+          $manifest = [ordered]@{
+            version = $version
+            notes = "Ray-X Windows $version. See the release notes for improvements and fixes."
+            x64_url = "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/windows-v$version/Ray-X-Windows-x64.exe"
+            x64_sha256 = $x64
+            x86_url = "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/windows-v$version/Ray-X-Windows-x86.exe"
+            x86_sha256 = $x86
+          }
+          $manifest | ConvertTo-Json -Depth 4 | Set-Content release-assets/windows-update.json -Encoding UTF8
+          "x86_sha256=$x86" >> $env:GITHUB_OUTPUT
+          "x64_sha256=$x64" >> $env:GITHUB_OUTPUT
+
+      - name: Publish GitHub Release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Ray-X Windows v${{ steps.version.outputs.version }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/Ray-X-Windows-x86.exe
+            release-assets/Ray-X-Windows-x64.exe
+            release-assets/windows-update.json
+
+      - name: Update live Windows update manifest
+        uses: actions/github-script@v7
+        env:
+          MANIFEST_PATH: release-assets/windows-update.json
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require('fs');
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const path = 'windows-update.json';
+            const branch = 'desktop/windows-foundation';
+            const content = fs.readFileSync(process.env.MANIFEST_PATH, 'utf8');
+            let sha;
+            try {
+              const existing = await github.rest.repos.getContent({ owner, repo, path, ref: branch });
+              sha = existing.data.sha;
+            } catch (error) {
+              if (error.status !== 404) throw error;
+            }
+            await github.rest.repos.createOrUpdateFileContents({
+              owner,
+              repo,
+              path,
+              branch,
+              message: 'chore(windows): publish update manifest for ' + context.ref,
+              content: Buffer.from(content, 'utf8').toString('base64'),
+              ...(sha ? { sha } : {})
+            });
