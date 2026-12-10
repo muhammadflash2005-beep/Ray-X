@@ -1,5 +1,5 @@
 {
-  "version": "0.8.4",
-  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.8.4/app-release.apk",
-  "notes": "Ray-X v0.8.4 fixes transfer history icons: Sent Files shows the icon of the app whose APK was sent, and Received Files extracts and displays the icon embedded in each received APK. The Apps screen retains reduced horizontal padding. Existing install, selection, deletion and transfer functionality is preserved."
+  "version": "0.8.5",
+  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.8.5/app-release.apk",
+  "notes": "Ray-X v0.8.5 adds gallery image QR scanning in the QR scanner. It can extract a 16-character ZeroTier Network ID from a QR code or QR URL, switch to ZeroTier mode, and fill and save the Network ID field. Camera scanning and existing Ray-X/hotspot QR pairing remain available."
 }

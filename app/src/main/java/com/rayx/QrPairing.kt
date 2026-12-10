@@ -15,8 +15,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FlashOff
 import androidx.compose.material.icons.rounded.FlashOn
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,6 +74,12 @@ fun parseRayXPairingPayload(raw: String): RayXPairingPayload? {
         if (json.optString("type") != "rayx-pair" || json.optInt("v") != 1 || ip.isBlank() || port != ReceiveService.PORT || token.isBlank()) null
         else RayXPairingPayload(json.optString("name", "Ray-X device"), ip, port, mode, token, json.getLong("expiresAt"))
     } catch (_: Exception) { null }
+}
+
+fun extractZeroTierNetworkId(raw: String): String? {
+    // A ZeroTier network ID is 16 hexadecimal characters.
+    val match = Regex("(?i)(?:^|[^0-9a-f])([0-9a-f]{16})(?:$|[^0-9a-f])").find(raw.trim())
+    return match?.groupValues?.getOrNull(1)?.lowercase()
 }
 
 fun createRayXPairingPayload(context: Context, mode: ConnectionMode): RayXPairingPayload {
@@ -134,6 +143,23 @@ fun QrScannerDialog(accent: Color, onDismiss: () -> Unit, onScanned: (String) ->
     val scanner = remember {
         BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build())
     }
+    var galleryStatus by remember { mutableStateOf("") }
+    val galleryPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            galleryStatus = "Reading QR code from image…"
+            try {
+                scanner.process(InputImage.fromFilePath(context, uri))
+                    .addOnSuccessListener { codes ->
+                        val raw = codes.firstOrNull { !it.rawValue.isNullOrBlank() }?.rawValue
+                        if (!raw.isNullOrBlank() && delivered.compareAndSet(false, true)) onScanned(raw)
+                        else galleryStatus = "No QR code found in that image. Try another image."
+                    }
+                    .addOnFailureListener { galleryStatus = "Could not read that image. Try another image." }
+            } catch (_: Exception) {
+                galleryStatus = "Could not open that image. Try another image."
+            }
+        }
+    }
     DisposableEffect(lifecycleOwner) {
         val providerFuture = ProcessCameraProvider.getInstance(context)
         providerFuture.addListener({
@@ -175,7 +201,7 @@ fun QrScannerDialog(accent: Color, onDismiss: () -> Unit, onScanned: (String) ->
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("SCAN RAY-X QR", color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text("SCAN QR CODE", color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 IconButton(onClick = { torchOn = !torchOn }) {
                     Icon(if (torchOn) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff, "Toggle flash", tint = accent)
                 }
@@ -196,7 +222,13 @@ fun QrScannerDialog(accent: Color, onDismiss: () -> Unit, onScanned: (String) ->
                 }
                 if (previewView == null && !cameraError) CircularProgressIndicator(color = accent)
             }
-            Text("Point your camera at the other phone's Ray-X QR code.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+            Text("Scan with your camera or choose a saved QR image from your gallery.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { galleryPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.Image, contentDescription = null, tint = accent)
+                Spacer(Modifier.width(6.dp))
+                Text("CHOOSE FROM GALLERY", color = accent)
+            }
+            if (galleryStatus.isNotBlank()) Text(galleryStatus, color = accent, style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = onDismiss) { Text("CANCEL", color = accent) }
         }
     }
