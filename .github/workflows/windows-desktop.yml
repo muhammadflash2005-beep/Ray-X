@@ -1,0 +1,42 @@
+name: Windows Desktop Build
+
+on:
+  push:
+    branches: [desktop/windows-foundation]
+    paths:
+      - "desktop/windows/**"
+      - ".github/workflows/windows-desktop.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "desktop/windows/**"
+      - ".github/workflows/windows-desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [x86, x64]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build Ray-X Windows
+        run: msbuild desktop/windows/RayX.Windows.csproj /m /p:Configuration=Release /p:Platform=${{ matrix.platform }} /p:RestorePackages=false
+
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ray-X-Windows-${{ matrix.platform }}
+          path: desktop/windows/bin/${{ matrix.platform }}/Release/RayX.exe
+          if-no-files-found: error
+          retention-days: 14
