@@ -4,4 +4,6 @@
     <external-files-path name="updates_external" path="Updates/" />
     <files-path name="received_internal" path="Received/" />
     <files-path name="app_apk_cache" path="app_apk_cache/" />
+    <!-- Read-only URI grants for package-manager APKs; constrained to installed app packages. -->
+    <root-path name="installed_apks" path="data/app/" />
 </paths>
