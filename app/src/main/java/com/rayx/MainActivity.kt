@@ -2686,6 +2686,24 @@ private fun appInstallFingerprint(context: android.content.Context, apps: List<a
     }.sorted().joinToString("|")
 }
 
+private fun cleanupLegacyApkCache(context: android.content.Context) {
+    val transferActive = context.getSharedPreferences(
+        OutgoingTransferService.PREFS, android.content.Context.MODE_PRIVATE
+    ).getBoolean("active", false)
+    if (transferActive) return
+    val legacyDir = File(context.filesDir, "app_apk_cache")
+    legacyDir.listFiles()?.forEach { file ->
+        // This directory was created exclusively for Ray-X's copied base APKs.
+        // Do not touch non-APK files or any received/user files.
+        if (file.isFile && file.extension.equals("apk", ignoreCase = true)) {
+            runCatching { file.delete() }
+        }
+    }
+    if (legacyDir.isDirectory && legacyDir.listFiles()?.isEmpty() == true) {
+        runCatching { legacyDir.delete() }
+    }
+}
+
 private fun loadInstalledAppsCached(context: android.content.Context, forceRescan: Boolean): List<InstalledAppItem> {
     val prefs = context.getSharedPreferences("rayx_app_library", android.content.Context.MODE_PRIVATE)
     val pm = context.packageManager
@@ -2701,18 +2719,17 @@ private fun loadInstalledAppsCached(context: android.content.Context, forceResca
             !isSystem || (info.packageName != context.packageName && launchableSystemPackages.contains(info.packageName))
         }
     val fingerprint = appInstallFingerprint(context, installed)
-    val cached = try { org.json.JSONObject(prefs.getString("snapshot", "{}") ?: "{}") } catch (_: Exception) { org.json.JSONObject() }
-    val sameSnapshot = !forceRescan && cached.optString("fingerprint") == fingerprint
-    val saved = cached.optJSONArray("apps") ?: org.json.JSONArray()
-    val savedByPackage = (0 until saved.length()).mapNotNull { i ->
-        try { saved.getJSONObject(i).let { it.optString("package") to it } } catch (_: Exception) { null }
-    }.toMap()
+    // Older versions copied every installed APK into filesDir/app_apk_cache.
+    // Those duplicate archives could consume several gigabytes. Remove only these
+    // app-generated .apk cache files when no outgoing transfer is using them.
+    cleanupLegacyApkCache(context)
     val result = installed.mapNotNull { info ->
         try {
             val pkg = pm.getPackageInfo(info.packageName, 0)
-            val old = savedByPackage[info.packageName]
-            val apk = if (sameSnapshot && old != null) File(old.optString("apkPath")) else cacheBaseApk(context, info.packageName) ?: return@mapNotNull null
-            if (!apk.exists()) return@mapNotNull null
+            // Installed APKs are readable from their package-manager source path.
+            // FileProvider exposes only the /data/app subtree; no second copy is needed.
+            val apk = File(info.sourceDir ?: return@mapNotNull null)
+            if (!apk.isFile || !apk.canRead()) return@mapNotNull null
             InstalledAppItem(
                 pm.getApplicationLabel(info).toString(), info.packageName, pkg.versionName ?: "Unknown",
                 pkg.versionCode.toLong(), apk.absolutePath, apk.length(), !info.splitSourceDirs.isNullOrEmpty(),
@@ -2721,14 +2738,8 @@ private fun loadInstalledAppsCached(context: android.content.Context, forceResca
             )
         } catch (_: Exception) { null }
     }.sortedBy { it.label.lowercase() }
-    prefs.edit().putLong("last_scan_at", System.currentTimeMillis()).apply()
-    if (!sameSnapshot) {
-        val array = org.json.JSONArray()
-        result.forEach { app ->
-            array.put(org.json.JSONObject().put("package", app.packageName).put("apkPath", app.apkPath))
-        }
-        prefs.edit().putString("snapshot", org.json.JSONObject().put("fingerprint", fingerprint).put("apps", array).toString()).apply()
-    }
+    prefs.edit().putLong("last_scan_at", System.currentTimeMillis())
+        .putString("snapshot", org.json.JSONObject().put("fingerprint", fingerprint).toString()).apply()
     return result
 }
 
