@@ -1,5 +1,5 @@
 {
-  "version": "0.8.5",
-  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.8.5/app-release.apk",
-  "notes": "Ray-X v0.8.5 adds gallery image QR scanning in the QR scanner. It can extract a 16-character ZeroTier Network ID from a QR code or QR URL, switch to ZeroTier mode, and fill and save the Network ID field. Camera scanning and existing Ray-X/hotspot QR pairing remain available."
+  "version": "0.8.6",
+  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.8.6/app-release.apk",
+  "notes": "Ray-X v0.8.6 fixes excessive app storage usage by reading installed APKs directly instead of keeping duplicate private copies. Legacy Ray-X APK cache copies are safely cleaned when no outgoing transfer is active. Received files and user data are preserved."
 }
