@@ -8,6 +8,8 @@ import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -17,6 +19,11 @@ import androidx.core.app.NotificationCompat
 import com.rayx.R
 import com.rayx.gamemode.monitor.SessionRecorder
 import com.rayx.gamemode.detection.GameDetectionService
+import com.rayx.gamemode.monitor.BatteryMonitor
+import com.rayx.gamemode.monitor.ThermalMonitor
+import com.rayx.gamemode.monitor.PerformanceMonitor
+import com.rayx.gamemode.network.NetworkMonitor
+import com.rayx.gamemode.ui.GameModeActivity
 
 /**
  * Minimal opt-in game overlay. It is started only after the user grants
@@ -25,6 +32,20 @@ import com.rayx.gamemode.detection.GameDetectionService
 class GameOverlayService : Service() {
     private var windowManager: WindowManager? = null
     private var overlayView: android.view.View? = null
+    private var detailsView: TextView? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var recorder: SessionRecorder
+    private lateinit var battery: BatteryMonitor
+    private lateinit var thermal: ThermalMonitor
+    private lateinit var performance: PerformanceMonitor
+    private lateinit var network: NetworkMonitor
+
+    private val refreshPanel = object : Runnable {
+        override fun run() {
+            detailsView?.text = buildStatusText()
+            handler.postDelayed(this, 2_000L)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -34,8 +55,35 @@ class GameOverlayService : Service() {
             stopSelf()
             return
         }
+        recorder = SessionRecorder(this)
+        battery = BatteryMonitor(this)
+        thermal = ThermalMonitor(this)
+        performance = PerformanceMonitor(this)
+        network = NetworkMonitor(this)
         startAsForeground()
         showOverlay()
+        handler.post(refreshPanel)
+    }
+
+    private fun buildStatusText(): String {
+        val session = recorder.activeSession()
+        val batteryReading = battery.read()
+        val thermalReading = thermal.read()
+        val memoryReading = performance.read()
+        val networkReading = network.read()
+        val batteryText = batteryReading.percent?.let { "$it%" } ?: "N/A"
+        val tempText = batteryReading.temperatureCelsius?.let { String.format("%.1f°C", it) } ?: "N/A"
+        val memoryText = memoryReading.processMemoryBytes?.let { "${it / (1024L * 1024L)} MB" } ?: "N/A"
+        val networkText = networkReading.networkType ?: "Offline"
+        val rxText = networkReading.rxBytesPerSecond?.let { "${it / 1024L} KB/s" } ?: "Sampling"
+        val txText = networkReading.txBytesPerSecond?.let { "${it / 1024L} KB/s" } ?: "Sampling"
+        return buildString {
+            appendLine(session?.let { "Game: ${it.packageName}" } ?: "Waiting for selected game")
+            appendLine("Battery: $batteryText  •  Temp: $tempText")
+            appendLine("Thermal: ${thermalReading.statusLabel}  •  App RAM: $memoryText")
+            appendLine("$networkText  •  ↓ $rxText  ↑ $txText")
+            append("Game FPS: unavailable through standard Android APIs")
+        }
     }
 
     private fun startAsForeground() {
@@ -78,10 +126,19 @@ class GameOverlayService : Service() {
             setPadding(0, 0, 0, 12)
         }
         val details = TextView(this).apply {
-            text = SessionRecorder(this@GameOverlayService).activeSession()?.let { "Active: ${it.packageName}" } ?: "Monitoring selected games"
+            text = buildStatusText()
             textSize = 11f
             setTextColor(0xFFCCCCCC.toInt())
             setPadding(0, 0, 0, 12)
+        }
+        detailsView = details
+        val openDashboard = android.widget.Button(this).apply {
+            text = "OPEN GAMEMODE DASHBOARD"
+            isAllCaps = false
+            textSize = 11f
+            setOnClickListener {
+                startActivity(Intent(this@GameOverlayService, GameModeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
         }
         val stop = android.widget.Button(this).apply {
             text = "STOP GAMEMODE"
@@ -94,6 +151,7 @@ class GameOverlayService : Service() {
         }
         panel.addView(header)
         panel.addView(details)
+        panel.addView(openDashboard)
         panel.addView(stop)
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -152,6 +210,8 @@ class GameOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(refreshPanel)
+        detailsView = null
         overlayView?.let { view ->
             runCatching { windowManager?.removeView(view) }
         }
