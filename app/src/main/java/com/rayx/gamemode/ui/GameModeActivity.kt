@@ -29,6 +29,10 @@ import androidx.core.content.ContextCompat
 import com.rayx.gamemode.detection.GameDetectionManager
 import com.rayx.gamemode.detection.GameDetectionService
 import com.rayx.gamemode.monitor.SessionRecorder
+import com.rayx.gamemode.monitor.BatteryMonitor
+import com.rayx.gamemode.monitor.ThermalMonitor
+import com.rayx.gamemode.monitor.PerformanceMonitor
+import com.rayx.gamemode.network.NetworkMonitor
 import com.rayx.gamemode.profile.GameProfileRepository
 
 class GameModeActivity : ComponentActivity() {
@@ -37,6 +41,10 @@ class GameModeActivity : ComponentActivity() {
         val detector = GameDetectionManager(this)
         val repository = GameProfileRepository(this)
         val recorder = SessionRecorder(this)
+        val batteryMonitor = BatteryMonitor(this)
+        val thermalMonitor = ThermalMonitor(this)
+        val performanceMonitor = PerformanceMonitor(this)
+        val networkMonitor = NetworkMonitor(this)
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -45,6 +53,12 @@ class GameModeActivity : ComponentActivity() {
                     var selected by remember { mutableStateOf(saved.getStringSet(GameDetectionService.KEY_SELECTED_GAMES, emptySet()).orEmpty().toSet()) }
                     var usageGranted by remember { mutableStateOf(detector.hasUsageAccess()) }
                     var profileChoice by remember { mutableStateOf("balanced") }
+                    var activeSession by remember { mutableStateOf(recorder.activeSession()) }
+                    var recentSessions by remember { mutableStateOf(recorder.history().take(5)) }
+                    var batteryReading by remember { mutableStateOf(batteryMonitor.read()) }
+                    var thermalReading by remember { mutableStateOf(thermalMonitor.read()) }
+                    var performanceReading by remember { mutableStateOf(performanceMonitor.read()) }
+                    var networkReading by remember { mutableStateOf(networkMonitor.read()) }
                     val profiles = remember { repository.allProfiles() }
                     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("GAMEMODE", style = MaterialTheme.typography.headlineMedium)
@@ -55,6 +69,26 @@ class GameModeActivity : ComponentActivity() {
                                 Button(onClick = { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) { Text("OPEN USAGE ACCESS SETTINGS") }
                                 Text("Floating overlay is optional. Automatic detection requires Usage Access.")
                                 Button(onClick = { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }) { Text("OVERLAY PERMISSION") }
+                            }
+                        }
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("DEVICE STATUS", style = MaterialTheme.typography.titleMedium)
+                                Text("Battery: ${batteryReading.percent?.let { "$it%" } ?: "Unavailable"} • ${if (batteryReading.isCharging == true) "Charging" else if (batteryReading.isCharging == false) "On battery" else "Power state unavailable"}")
+                                Text("Battery temperature: ${batteryReading.temperatureCelsius?.let { String.format("%.1f°C", it) } ?: "Unavailable"}")
+                                Text("Thermal state: ${thermalReading.statusLabel}")
+                                Text("App memory: ${performanceReading.processMemoryBytes?.let { "${it / (1024L * 1024L)} MB" } ?: "Unavailable"}")
+                                Text("Network: ${networkReading.networkType ?: "Offline / unavailable"} • RX ${networkReading.rxBytesPerSecond?.let { "${it / 1024L} KB/s" } ?: "Sampling"} • TX ${networkReading.txBytesPerSecond?.let { "${it / 1024L} KB/s" } ?: "Sampling"}")
+                                Text("Game FPS: Not exposed by standard Android APIs on this device; no estimated FPS is shown.", style = MaterialTheme.typography.bodySmall)
+                                Button(onClick = {
+                                    batteryReading = batteryMonitor.read()
+                                    thermalReading = thermalMonitor.read()
+                                    performanceReading = performanceMonitor.read()
+                                    networkReading = networkMonitor.read()
+                                    activeSession = recorder.activeSession()
+                                    recentSessions = recorder.history().take(5)
+                                    usageGranted = detector.hasUsageAccess()
+                                }) { Text("REFRESH STATUS") }
                             }
                         }
                         Text("YOUR GAMES (${games.size})", style = MaterialTheme.typography.titleMedium)
@@ -83,7 +117,7 @@ class GameModeActivity : ComponentActivity() {
                                 }) { Text(profiles.firstOrNull { it.id == id }?.displayName ?: id) }
                             }
                         }
-                        Text("Active session: ${recorder.activeSession()?.packageName ?: "none"}")
+                        Text("Active session: ${activeSession?.packageName ?: "none"}")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(modifier = Modifier.weight(1f), onClick = {
                                 usageGranted = detector.hasUsageAccess()
@@ -99,10 +133,12 @@ class GameModeActivity : ComponentActivity() {
                             }) { Text("START DETECTION") }
                             Button(modifier = Modifier.weight(1f), onClick = {
                                 startService(Intent(this@GameModeActivity, GameDetectionService::class.java).setAction(GameDetectionService.ACTION_STOP))
+                                activeSession = recorder.activeSession()
+                                recentSessions = recorder.history().take(5)
                             }) { Text("STOP") }
                         }
                         Text("Recent sessions", style = MaterialTheme.typography.titleMedium)
-                        recorder.history().take(5).forEach { session ->
+                        recentSessions.forEach { session ->
                             Text("${session.packageName} • ${if (session.endedAtMillis == null) "Active" else "Completed"}")
                         }
                     }
