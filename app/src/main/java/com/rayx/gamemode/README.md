@@ -10,7 +10,7 @@ or changing NEXORA's application ID, signing configuration, or minSdk.
 | --- | --- |
 | `profile` | Built-in/custom profiles and per-game assignments |
 | `detection` | Game discovery and foreground start/stop events |
-| `monitor` | Honest session metrics and thermal observations |
+| `monitor` | Honest session metrics, thermal observations/governor, and bounded session history |
 | `overlay` | Overlay state and foreground overlay lifecycle |
 | `focus` | Focus/DND control, persisted restore snapshots, restore guard |
 | `network` | Network observations and optional Wi-Fi lock |
