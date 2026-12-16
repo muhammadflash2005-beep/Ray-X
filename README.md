@@ -1,6 +1,6 @@
 # NEXORA
 
-**Version 8.7** — combines Ray-X file transfer with the PHANTOM device-control centre under the NEXORA brand.
+**Version 8.8** — combines NEXORA file transfer with the PHANTOM device-control centre under the NEXORA brand.
 
 NEXORA is a native Android connectivity app built with Kotlin and Jetpack Compose. It supports nearby Android-to-Android transfers, ZeroTier connections, QR pairing, PC browser transfers, and device-control tools.
 
@@ -36,4 +36,4 @@ NEXORA is a native Android connectivity app built with Kotlin and Jetpack Compos
 
 ## Project status
 
-Version 8.7 uses the NEXORA app label and supplied red arrow launcher artwork. It still requires a successful Android build and physical-device testing before publishing an APK. Release signing requires the project's release keystore configuration.
+Version 8.8 aligns all user-facing branding with NEXORA, synchronizes PHANTOM with the selected app theme and animated circuit background, and retains the existing application ID and stored preferences. CI compilation does not replace physical-device testing.
