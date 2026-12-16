@@ -72,8 +72,15 @@ class GameSessionController(context: Context) {
     @Synchronized
     fun stop(sessionId: String? = null): SessionStopResult {
         val active = recorder.activeSession()
-        if (active == null || (sessionId != null && active.id != sessionId)) {
+        if (active == null) {
+            // A stale snapshot may remain after process death even when no
+            // active session record exists, so attempt safe recovery here.
             return SessionStopResult(null, focus.restoreSessionSettings())
+        }
+        if (sessionId != null && active.id != sessionId) {
+            // Ignore delayed stop events for an older game. They must never
+            // restore Focus/DND while a newer session is still running.
+            return SessionStopResult(null, false)
         }
         val finished = recorder.finish(active.id)
         val restored = focus.restoreSessionSettings()
