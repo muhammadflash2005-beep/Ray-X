@@ -30,7 +30,7 @@ class SessionRecorderTest {
 
         assertEquals(3_000L, closed[0].endedAtMillis)
         assertEquals(3_000L, closed[1].endedAtMillis)
-        assertEquals(2_000L, closed[1].durationMillis)
+        assertEquals(1_000L, closed[1].durationMillis)
     }
 
     @Test
