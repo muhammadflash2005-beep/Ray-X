@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.delay
 import com.rayx.gamemode.detection.GameDetectionManager
 import com.rayx.gamemode.detection.GameDetectionService
 import com.rayx.gamemode.monitor.BatteryMonitor
@@ -79,6 +80,18 @@ class GameModeActivity : ComponentActivity() {
                     val profiles = remember { mutableStateListOf<GameProfile>().apply { addAll(repository.allProfiles()) } }
                     val games = remember { detector.installedGames() }
                     val visibleGames = games.filter { it.loadLabel(packageManager).toString().contains(searchQuery, ignoreCase = true) }
+
+                    LaunchedEffect(Unit) {
+                        while (true) {
+                            delay(1_000L)
+                            batteryReading = batteryMonitor.read()
+                            thermalReading = thermalMonitor.read()
+                            performanceReading = performanceMonitor.read()
+                            networkReading = networkMonitor.read()
+                            activeSession = recorder.activeSession()
+                            recentSessions = recorder.history().take(5)
+                        }
+                    }
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().padding(18.dp),
