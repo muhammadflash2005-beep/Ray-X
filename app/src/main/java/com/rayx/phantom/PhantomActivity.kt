@@ -112,7 +112,7 @@ class PhantomActivity : Activity() {
     }
 
     private fun buildScreen() {
-        val shell = FrameLayout(this).apply { setBackgroundColor(this@MainActivity.background) }
+        val shell = FrameLayout(this).apply { setBackgroundColor(this@PhantomActivity.background) }
         shell.addView(CircuitBackgroundView(this), FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
         ))
@@ -1070,7 +1070,7 @@ class PhantomActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val openApp = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java),
+            this, 0, Intent(this, PhantomActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -1079,7 +1079,7 @@ class PhantomActivity : Activity() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-        val notification = builder.setSmallIcon(R.drawable.ic_phantom_status)
+        val notification = builder.setSmallIcon(android.R.drawable.stat_notify_more)
             .setContentTitle("PHANTOM · Ghost Mode active")
             .setContentText("Call forwarding is configured; notification pop-ups are suppressed")
             .setContentIntent(openApp)
