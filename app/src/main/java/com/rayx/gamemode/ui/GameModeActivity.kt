@@ -58,8 +58,8 @@ class GameModeActivity : ComponentActivity() {
                         mutableStateOf(saved.getStringSet(GameDetectionService.KEY_SELECTED_GAMES, emptySet()).orEmpty().toSet())
                     }
                     var usageGranted by remember { mutableStateOf(detector.hasUsageAccess()) }
-                    var profileChoice by remember { mutableStateOf("balanced") }
-                    var suppressNotifications by remember { mutableStateOf(false) }
+                    var profileChoice by remember { mutableStateOf(saved.getString("default_profile", "balanced") ?: "balanced") }
+                    var suppressNotifications by remember { mutableStateOf(saved.getBoolean("suppress_notifications", false)) }
                     var notificationPolicyGranted by remember {
                         mutableStateOf(getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted)
                     }
@@ -146,6 +146,7 @@ class GameModeActivity : ComponentActivity() {
                                 listOf("performance", "balanced", "battery").forEach { id ->
                                     Button(onClick = {
                                         profileChoice = id
+                                        saved.edit().putString("default_profile", id).apply()
                                         if (!suppressNotifications) selected.forEach { repository.assignGame(it, id) }
                                     }) { Text(profiles.firstOrNull { it.id == id }?.displayName ?: id) }
                                 }
@@ -159,6 +160,7 @@ class GameModeActivity : ComponentActivity() {
                                         Text("Suppress notifications during selected games", modifier = Modifier.weight(1f))
                                         Switch(checked = suppressNotifications, onCheckedChange = { enabled ->
                                             suppressNotifications = enabled
+                                            saved.edit().putBoolean("suppress_notifications", enabled).apply()
                                             if (enabled) {
                                                 repository.saveCustomProfile(GameProfile(
                                                     id = "focus", displayName = "Focus", mode = GameProfileMode.CUSTOM,
