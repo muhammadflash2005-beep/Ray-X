@@ -37,6 +37,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Run GameMode unit tests
+        run: gradle --no-daemon --max-workers=2 testDebugUnitTest
       - name: Assemble debug APK
         run: gradle --no-daemon --max-workers=2 assembleDebug
       - name: Upload debug APK
