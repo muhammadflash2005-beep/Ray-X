@@ -941,20 +941,25 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             Column(Modifier.weight(1f)) {
                                 Text("GAMEMODE // PERFORMANCE", color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                 Text("Gaming tools, one tap away", color = palette.text, fontWeight = FontWeight.Bold)
-                                Text("Launch the floating GameMode panel over your game. Android will ask for overlay access first.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                                Text("Select games, assign performance profiles, track sessions and enable the floating panel.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                             }
                             Text("GM", color = Accent, fontWeight = FontWeight.Black)
                         }
                         Button(onClick = {
+                            context.startActivity(Intent(context, com.rayx.gamemode.ui.GameModeActivity::class.java))
+                        }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                            Text("OPEN GAMEMODE DASHBOARD")
+                        }
+                        OutlinedButton(onClick = {
                             if (android.provider.Settings.canDrawOverlays(context)) {
                                 context.startForegroundService(Intent(context, com.rayx.gamemode.overlay.GameOverlayService::class.java))
                             } else {
                                 context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
                             }
                         }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                            Text(if (android.provider.Settings.canDrawOverlays(context)) "START FLOATING GAMEMODE" else "GRANT OVERLAY ACCESS")
+                            Text(if (android.provider.Settings.canDrawOverlays(context)) "START FLOATING PANEL" else "GRANT OVERLAY ACCESS")
                         }
-                        Text("Overlay access is optional and can be revoked in Android settings at any time.", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
+                        Text("Automatic detection requires Usage Access. Overlay access is optional.", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
                     }
                 }
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
