@@ -1,6 +1,7 @@
 package com.rayx.phantom
 
 import com.rayx.BuildConfig
+import com.rayx.RayXThemeTokens
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -75,17 +76,45 @@ class PhantomActivity : Activity() {
     private lateinit var navigation: LinearLayout
     private var activePage = "Home"
 
-    private val background = Color.rgb(15, 17, 21)
-    private val surface = Color.rgb(27, 30, 36)
-    private val primaryText = Color.rgb(246, 247, 249)
-    private val secondaryText = Color.rgb(171, 178, 189)
-    private val accent = Color.rgb(190, 55, 72)
+    private var background = RayXThemeTokens.DarkThemes.first().background
+    private var surface = Color.rgb(27, 24, 39)
+    private var primaryText = Color.rgb(246, 247, 249)
+    private var secondaryText = Color.rgb(190, 181, 207)
+    private var accent = RayXThemeTokens.DarkThemes.first().accent
+    private var appliedBackground = Int.MIN_VALUE
+    private var appliedAccent = Int.MIN_VALUE
+
+    private fun applyNexoraTheme(): Boolean {
+        val prefs = getSharedPreferences("rayx_theme", MODE_PRIVATE)
+        val nextBackground = prefs.getInt("background_rgb", RayXThemeTokens.DarkThemes.first().background)
+        val nextAccent = prefs.getInt("accent_rgb", RayXThemeTokens.DarkThemes.first().accent)
+        val changed = nextBackground != appliedBackground || nextAccent != appliedAccent
+        val luminance = 0.2126 * Color.red(nextBackground) +
+            0.7152 * Color.green(nextBackground) + 0.0722 * Color.blue(nextBackground)
+        val isDark = luminance < 122.4
+        background = nextBackground
+        accent = nextAccent
+        surface = if (isDark) {
+            Color.rgb(
+                (Color.red(background) * 0.72 + Color.red(accent) * 0.08).toInt().coerceIn(0, 255),
+                (Color.green(background) * 0.72 + Color.green(accent) * 0.08).toInt().coerceIn(0, 255),
+                (Color.blue(background) * 0.72 + Color.blue(accent) * 0.08).toInt().coerceIn(0, 255)
+            )
+        } else Color.rgb(255, 255, 255)
+        primaryText = if (isDark) Color.rgb(248, 247, 252) else Color.rgb(24, 34, 48)
+        secondaryText = if (isDark) Color.rgb(195, 190, 207) else Color.rgb(71, 84, 103)
+        appliedBackground = nextBackground
+        appliedAccent = nextAccent
+        window.statusBarColor = background
+        window.navigationBarColor = background
+        window.decorView.systemUiVisibility = if (isDark) 0 else
+            (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)
+        return changed
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = background
-        window.navigationBarColor = background
-        window.decorView.systemUiVisibility = 0
+        applyNexoraTheme()
         buildScreen()
         migrateSetupVerification()
         createNotificationChannel()
@@ -96,6 +125,12 @@ class PhantomActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        val themeChanged = applyNexoraTheme()
+        if (themeChanged && ::pageHost.isInitialized) {
+            val pageToRestore = activePage
+            buildScreen()
+            showPage(pageToRestore)
+        }
         if (::statusText.isInitialized) {
             refreshRoleStatus()
             refreshGhostModeUi()
@@ -113,7 +148,7 @@ class PhantomActivity : Activity() {
 
     private fun buildScreen() {
         val shell = FrameLayout(this).apply { setBackgroundColor(this@PhantomActivity.background) }
-        shell.addView(CircuitBackgroundView(this), FrameLayout.LayoutParams(
+        shell.addView(CircuitBackgroundView(this, background, accent), FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
         ))
         val layout = LinearLayout(this).apply {
@@ -124,7 +159,7 @@ class PhantomActivity : Activity() {
             text = "PHANTOM"
             textSize = 14f
             letterSpacing = 0.22f
-            setTextColor(Color.rgb(242, 65, 78))
+            setTextColor(accent)
             setTypeface(null, Typeface.BOLD)
             setPadding(dp(4), dp(5), 0, dp(16))
         }
@@ -137,7 +172,7 @@ class PhantomActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, dp(4))
-            background = rounded(Color.rgb(13, 14, 18), dp(18))
+            background = rounded(surface, dp(18))
         }
         listOf("Home", "Forwarding", "DND", "Network", "Settings").forEach { page ->
             val item = TextView(this).apply {
@@ -183,7 +218,7 @@ class PhantomActivity : Activity() {
         fun card(): LinearLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(17), dp(16), dp(17), dp(16))
-            background = rounded(Color.argb(226, 17, 19, 24), dp(17))
+            background = rounded(surface, dp(17))
         }
         fun label(parent: LinearLayout, value: String, size: Float = 14f) {
             parent.addView(TextView(this).apply {
@@ -198,7 +233,7 @@ class PhantomActivity : Activity() {
                 text = value
                 isAllCaps = false
                 textSize = 14f
-                setTextColor(Color.WHITE)
+                setTextColor(if (isLightColor(accent)) Color.BLACK else Color.WHITE)
                 background = rounded(accent, dp(13))
                 setOnClickListener { click() }
             }
@@ -227,8 +262,8 @@ class PhantomActivity : Activity() {
                     setTextColor(Color.WHITE)
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
-                        setColor(Color.rgb(184, 12, 32))
-                        setStroke(dp(3), Color.rgb(255, 48, 65))
+                        setColor(accent)
+                        setStroke(dp(3), lighten(accent))
                     }
                     elevation = dp(10).toFloat()
                     setOnClickListener { toggleGhostMode() }
@@ -322,7 +357,7 @@ class PhantomActivity : Activity() {
                 networkSpeedText = TextView(this).apply {
                     text = "Download: —    Upload: —"
                     textSize = 14f
-                    setTextColor(Color.rgb(255, 92, 105))
+                    setTextColor(accent)
                     setTypeface(null, Typeface.BOLD)
                     setPadding(0, dp(14), 0, dp(4))
                 }
@@ -395,9 +430,9 @@ class PhantomActivity : Activity() {
         for (i in 0 until navigation.childCount) {
             val item = navigation.getChildAt(i) as TextView
             val selected = item.text.toString() == page
-            item.setTextColor(if (selected) Color.rgb(255, 66, 82) else secondaryText)
+            item.setTextColor(if (selected) accent else secondaryText)
             item.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
-            item.background = if (selected) rounded(Color.rgb(42, 17, 22), dp(12)) else null
+            item.background = if (selected) rounded(surface, dp(12)) else null
         }
         if (page == "Home") {
             refreshRoleStatus()
@@ -1048,8 +1083,8 @@ class PhantomActivity : Activity() {
             ghostButton.text = if (enabled) "ON" else "OFF"
             ghostButton.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(if (enabled) Color.rgb(38, 40, 45) else Color.rgb(184, 12, 32))
-                setStroke(dp(3), if (enabled) Color.rgb(115, 120, 128) else Color.rgb(255, 48, 65))
+                setColor(if (enabled) surface else accent)
+                setStroke(dp(3), if (enabled) secondaryText else lighten(accent))
             }
         }
     }
@@ -1266,6 +1301,15 @@ class PhantomActivity : Activity() {
         if (requestCode == REQUEST_PICK_CONTACT && resultCode == RESULT_OK) savePickedContact(data?.data)
         if (requestCode == REQUEST_GUIDED_FORWARDING) continueGuidedFlowAfterDialler()
     }
+
+    private fun isLightColor(color: Int): Boolean =
+        (0.2126 * Color.red(color) + 0.7152 * Color.green(color) + 0.0722 * Color.blue(color)) > 160
+
+    private fun lighten(color: Int): Int = Color.rgb(
+        (Color.red(color) + 255) / 2,
+        (Color.green(color) + 255) / 2,
+        (Color.blue(color) + 255) / 2
+    )
 
     private fun rounded(color: Int, radius: Int): GradientDrawable =
         GradientDrawable().apply {
