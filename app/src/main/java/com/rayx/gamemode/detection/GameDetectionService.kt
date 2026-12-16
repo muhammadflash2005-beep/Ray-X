@@ -18,6 +18,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 /** User-started foreground observer. It only monitors packages the user selected. */
@@ -55,19 +56,26 @@ class GameDetectionService : Service() {
             return START_NOT_STICKY
         }
         observerJob = serviceScope.launch {
-            detector.observeForegroundGames(selected).collect { event ->
-                when (event) {
-                    is GameDetectionEvent.ForegroundGameStarted -> {
-                        controller.start(event.packageName)
-                        updateMonitoringNotification("Active game: ${event.packageName}")
-                    }
-                    is GameDetectionEvent.ForegroundGameStopped -> {
-                        val active = controller.activeSession()
-                        if (active?.packageName == event.packageName) controller.stop(active.id)
-                        updateMonitoringNotification("Watching your selected games")
+            detector.observeForegroundGames(selected)
+                .catch {
+                    // Usage history/OEM service errors should end this monitoring
+                    // session cleanly and trigger the normal DND restore path.
+                    updateMonitoringNotification("Monitoring stopped — reopen GameMode")
+                    stopSelf()
+                }
+                .collect { event ->
+                    when (event) {
+                        is GameDetectionEvent.ForegroundGameStarted -> {
+                            controller.start(event.packageName)
+                            updateMonitoringNotification("Active game: ${event.packageName}")
+                        }
+                        is GameDetectionEvent.ForegroundGameStopped -> {
+                            val active = controller.activeSession()
+                            if (active?.packageName == event.packageName) controller.stop(active.id)
+                            updateMonitoringNotification("Watching your selected games")
+                        }
                     }
                 }
-            }
         }
         thermalJob = serviceScope.launch {
             while (true) {
