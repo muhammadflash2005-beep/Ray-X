@@ -920,6 +920,48 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         }
                     }
                 }
+                Card(shape = RoundedCornerShape(22.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.5f)), colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("PHANTOM // DEVICE CONTROL", color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Text("Ghost Mode and call protection", color = palette.text, fontWeight = FontWeight.Bold)
+                                Text("Control notification interruption and call-screening features.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text("PHANTOM", color = Accent, fontWeight = FontWeight.Black)
+                        }
+                        Button(onClick = { context.startActivity(Intent(context, com.rayx.phantom.PhantomActivity::class.java)) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                            Text("OPEN PHANTOM CONTROL CENTER")
+                        }
+                    }
+                }
+                Card(shape = RoundedCornerShape(22.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.5f)), colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("GAMEMODE // PERFORMANCE", color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Text("Gaming tools, one tap away", color = palette.text, fontWeight = FontWeight.Bold)
+                                Text("Select games, assign performance profiles, track sessions and enable the floating panel.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text("GM", color = Accent, fontWeight = FontWeight.Black)
+                        }
+                        Button(onClick = {
+                            context.startActivity(Intent(context, com.rayx.gamemode.ui.GameModeActivity::class.java))
+                        }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                            Text("OPEN GAMEMODE DASHBOARD")
+                        }
+                        OutlinedButton(onClick = {
+                            if (android.provider.Settings.canDrawOverlays(context)) {
+                                context.startForegroundService(Intent(context, com.rayx.gamemode.overlay.GameOverlayService::class.java))
+                            } else {
+                                context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+                            }
+                        }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                            Text(if (android.provider.Settings.canDrawOverlays(context)) "START FLOATING PANEL" else "GRANT OVERLAY ACCESS")
+                        }
+                        Text("Automatic detection requires Usage Access. Overlay access is optional.", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().clickable { page = "pc" }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Router, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
