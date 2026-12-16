@@ -45,14 +45,14 @@ object UpdateManager {
                 if (assets != null) {
                     for (i in 0 until assets.length()) {
                         val asset = assets.getJSONObject(i)
-                        if (asset.optString("name") == "app-debug.apk") {
+                        if (asset.optString("name") == "app-release.apk") {
                             apkUrl = asset.optString("browser_download_url")
                         }
                     }
                 }
 
                 when {
-                    apkUrl.isNullOrBlank() -> Result.Failed("The latest release has no app-debug.apk")
+                    apkUrl.isNullOrBlank() -> Result.Failed("The latest release has no signed app-release.apk")
                     compareVersions(tag, BuildConfig.VERSION_NAME) > 0 ->
                         Result.Available(Release(tag, apkUrl!!, json.optString("body")))
                     else -> Result.Current
