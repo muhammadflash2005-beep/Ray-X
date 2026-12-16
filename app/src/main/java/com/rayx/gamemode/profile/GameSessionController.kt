@@ -51,7 +51,7 @@ class GameSessionController(context: Context) {
         val batteryReading = battery.read()
         val assigned = profileEngine.profileFor(packageName)
         val selected = if (batteryReading.percent != null && batteryReading.percent <= 20 &&
-            assigned.mode != GameProfileMode.PERFORMANCE) {
+            assigned.mode == GameProfileMode.BALANCED) {
             profileEngine.recommendedProfileForBattery(batteryReading.percent)
         } else assigned
 
