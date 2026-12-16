@@ -259,7 +259,7 @@ class PhantomActivity : Activity() {
                     text = "OFF"
                     textSize = 22f
                     isAllCaps = false
-                    setTextColor(Color.WHITE)
+                    setTextColor(if (isLightColor(accent)) Color.BLACK else Color.WHITE)
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
                         setColor(accent)
@@ -278,7 +278,7 @@ class PhantomActivity : Activity() {
                     text = "CALL-SCREENING ACCESS"
                     textSize = 11f
                     letterSpacing = 0.12f
-                    setTextColor(Color.rgb(242, 65, 78))
+                    setTextColor(accent)
                     setTypeface(null, Typeface.BOLD)
                 }, matchWrap())
                 statusText = TextView(this).apply {
