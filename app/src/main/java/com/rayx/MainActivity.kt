@@ -760,6 +760,25 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             }
             if (page == "settings") {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("PHANTOM DEVICE CONTROL", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text("Call screening, Ghost Mode, call forwarding, Android DND and live network information.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Surface(color = Accent.copy(alpha = 0.15f), shape = RoundedCornerShape(12.dp)) {
+                            Text("NEW", color = Accent, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Button(
+                        onClick = { context.startActivity(Intent(context, com.rayx.phantom.PhantomActivity::class.java)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(50)
+                    ) { Text("OPEN PHANTOM CONTROL CENTER") }
+                    Text("Android requests each required permission when you enable the corresponding feature.", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("APPEARANCE", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     Text("Choose one of eleven colour themes. Your choice is saved automatically.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
