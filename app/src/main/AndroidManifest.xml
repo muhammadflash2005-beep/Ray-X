@@ -24,6 +24,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="NEXORA" android:icon="@drawable/rayx_icon" android:allowBackup="false" android:supportsRtl="true">
+        <activity android:name=".gamemode.ui.GameModeActivity" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <meta-data android:name="android.service.chooser.chooser_target_service" android:value="androidx.sharetarget.ChooserTargetServiceCompat" />
@@ -37,6 +38,9 @@
         <receiver android:name=".phantom.InstallStatusReceiver" android:exported="false" />
         <service android:name=".ReceiveService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <service android:name=".OutgoingTransferService" android:exported="false" android:foregroundServiceType="dataSync"/>
+        <service android:name=".gamemode.detection.GameDetectionService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled foreground game detection and session tracking" />
+        </service>
         <service android:name=".gamemode.overlay.GameOverlayService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled floating GameMode controls overlay"/>
         </service>
