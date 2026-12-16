@@ -15,27 +15,27 @@ import android.view.View
 import android.view.animation.LinearInterpolator
 import kotlin.math.max
 
-class CircuitBackgroundView(context: Context) : View(context) {
+class CircuitBackgroundView(context: Context, private var themeBackground: Int, private var themeAccent: Int) : View(context) {
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(116, 12, 25)
+        color = darken(themeAccent, 0.62f)
         style = Paint.Style.STROKE
         strokeWidth = dp(1.4f)
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(65, 255, 15, 38)
+        color = withAlpha(themeAccent, 65)
         style = Paint.Style.STROKE
         strokeWidth = dp(5f)
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
     private val pulsePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(255, 45, 63)
+        color = themeAccent
         style = Paint.Style.FILL
     }
     private val nodePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(175, 18, 35)
+        color = darken(themeAccent, 0.78f)
         style = Paint.Style.STROKE
         strokeWidth = dp(1.5f)
     }
@@ -48,6 +48,25 @@ class CircuitBackgroundView(context: Context) : View(context) {
     init {
         setLayerType(View.LAYER_TYPE_SOFTWARE, null)
     }
+
+    fun setThemeColors(backgroundColor: Int, accentColor: Int) {
+        themeBackground = backgroundColor
+        themeAccent = accentColor
+        linePaint.color = darken(themeAccent, 0.62f)
+        glowPaint.color = withAlpha(themeAccent, 65)
+        pulsePaint.color = themeAccent
+        nodePaint.color = darken(themeAccent, 0.78f)
+        invalidate()
+    }
+
+    private fun darken(color: Int, factor: Float): Int = Color.rgb(
+        (Color.red(color) * factor).toInt().coerceIn(0, 255),
+        (Color.green(color) * factor).toInt().coerceIn(0, 255),
+        (Color.blue(color) * factor).toInt().coerceIn(0, 255)
+    )
+
+    private fun withAlpha(color: Int, alpha: Int): Int =
+        Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
@@ -87,10 +106,10 @@ class CircuitBackgroundView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        canvas.drawColor(Color.rgb(5, 5, 8))
+        canvas.drawColor(themeBackground)
         val wash = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(width * .5f, height * .5f, max(width, height) * .58f,
-                intArrayOf(Color.argb(28, 100, 0, 12), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
+                intArrayOf(withAlpha(themeAccent, 28), Color.TRANSPARENT), null, Shader.TileMode.CLAMP)
         }
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), wash)
         paths.forEach { path ->
@@ -110,7 +129,7 @@ class CircuitBackgroundView(context: Context) : View(context) {
                 val point = FloatArray(2)
                 measure.getPosTan(distance, point, null)
                 val r = dp(3.1f)
-                val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(85, 255, 20, 42) }
+                val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(themeAccent, 85) }
                 canvas.drawCircle(point[0], point[1], r * 3f, halo)
                 canvas.drawCircle(point[0], point[1], r, pulsePaint)
             }
