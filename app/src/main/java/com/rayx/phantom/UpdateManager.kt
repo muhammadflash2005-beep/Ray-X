@@ -17,7 +17,7 @@ import java.net.URL
 import kotlin.concurrent.thread
 
 object UpdateManager {
-    private const val RELEASES_URL = "https://api.github.com/repos/muhammadflash2005-beep/NEXORA/releases/latest"
+    private const val RELEASES_URL = "https://api.github.com/repos/muhammadflash2005-beep/Ray-X/releases/latest"
 
     data class Release(val version: String, val apkUrl: String, val notes: String)
 
