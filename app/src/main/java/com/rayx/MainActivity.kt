@@ -135,10 +135,11 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("rayx_theme", android.content.Context.MODE_PRIVATE)
         val storedBackground = prefs.getInt("background_rgb", Int.MIN_VALUE)
         val storedAccent = prefs.getInt("accent_rgb", Int.MIN_VALUE)
-        val legacyDefault = storedBackground == RayXThemeTokens.LightThemes.first().background && storedAccent == RayXThemeTokens.LightThemes.first().accent
-        val initial = if (storedBackground == Int.MIN_VALUE || legacyDefault) RayXThemeTokens.DarkThemes.first().background else storedBackground
-        val initialAccent = if (storedAccent == Int.MIN_VALUE || legacyDefault) RayXThemeTokens.DarkThemes.first().accent else storedAccent
-        if (legacyDefault || storedBackground == Int.MIN_VALUE) prefs.edit().putInt("background_rgb", initial).putInt("accent_rgb", initialAccent).apply()
+        val initial = if (storedBackground == Int.MIN_VALUE) RayXThemeTokens.DarkThemes.first().background else storedBackground
+        val initialAccent = if (storedAccent == Int.MIN_VALUE) RayXThemeTokens.DarkThemes.first().accent else storedAccent
+        if (storedBackground == Int.MIN_VALUE || storedAccent == Int.MIN_VALUE) {
+            prefs.edit().putInt("background_rgb", initial).putInt("accent_rgb", initialAccent).apply()
+        }
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 9001)
@@ -233,7 +234,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var peerBeingEdited by remember { mutableStateOf<DiscoveredDevice?>(null) }
     var peerNicknameDraft by remember { mutableStateOf("") }
     var peerAvatarDraft by remember { mutableIntStateOf(0) }
-    var scanStatus by remember { mutableStateOf("Looking for Ray-X devices…") }
+    var scanStatus by remember { mutableStateOf("Looking for NEXORA devices…") }
     var isScanning by remember { mutableStateOf(false) }
     var showConnectionHelp by remember { mutableStateOf(false) }
     var showMyQrSheet by remember { mutableStateOf(false) }
@@ -291,7 +292,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var selectedFolderUri by remember { mutableStateOf<Uri?>(null) }
     var folderItems by remember { mutableStateOf(emptyList<MediaItemInfo>()) }
     var folderStatus by remember { mutableStateOf("Choose a shared folder to scan.") }
-    var updateStatus by remember { mutableStateOf("Checking for updates keeps Ray-X current.") }
+    var updateStatus by remember { mutableStateOf("Checking for updates keeps NEXORA current.") }
     var latestUpdate by remember { mutableStateOf<RayXUpdate?>(null) }
     val scope = rememberCoroutineScope()
     val qrCameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -332,7 +333,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             )
         } else if (!granted) status = "Nearby Wi-Fi permission is required to join the receiver hotspot."
     }
-    var hotspotStatus by remember { mutableStateOf("Create a temporary Ray-X Wi-Fi network for a nearby device.") }
+    var hotspotStatus by remember { mutableStateOf("Create a temporary NEXORA Wi-Fi network for a nearby device.") }
     var hotspotBusy by remember { mutableStateOf(false) }
     val hotspotPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         hotspotStatus = if (results.values.all { it }) "Permission granted. Tap Create Wi-Fi Hotspot again." else "Nearby Wi-Fi permission is required. Allow it in Android settings to create a hotspot."
@@ -353,7 +354,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     pcServer.localAddress()
                 }
                 pcUrl = if (address.isNullOrBlank()) "" else "http://$address:${PcTransferServer.PORT}/?pin=$newPin"
-                if (address.isNullOrBlank()) pcServerError = "PC Connect is running, but Ray-X could not detect your Wi-Fi IP. Check that both devices are on the same network."
+                if (address.isNullOrBlank()) pcServerError = "PC Connect is running, but NEXORA could not detect your Wi-Fi IP. Check that both devices are on the same network."
             } catch (error: Exception) {
                 pcUrl = ""
                 pcServerError = error.message ?: "Could not start the PC connection server."
@@ -637,7 +638,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 try {
                     val found = withContext(Dispatchers.IO) { if (connectionMode == ConnectionMode.LOCAL) DeviceDiscovery.scanLocal(context) else DeviceDiscovery.scanZeroTier() }
                     discoveredDevices = found
-                    scanStatus = if (found.isEmpty()) if (connectionMode == ConnectionMode.LOCAL) "No local Ray-X devices found. Connect both phones to the same Wi-Fi or hotspot." else "No ZeroTier peers found. Confirm both phones are on the same ZeroTier network, or enter the peer IP manually." else "${found.size} Ray-X device(s) detected"
+                    scanStatus = if (found.isEmpty()) if (connectionMode == ConnectionMode.LOCAL) "No local NEXORA devices found. Connect both phones to the same Wi-Fi or hotspot." else "No ZeroTier peers found. Confirm both phones are on the same ZeroTier network, or enter the peer IP manually." else "${found.size} NEXORA device(s) detected"
                 } finally {
                     isScanning = false
                 }
@@ -657,7 +658,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             if (nextMessage != receiveProgressText) receiveProgressText = nextMessage
             val sessionActive = peerPrefs.getBoolean("session_active", false)
             val approvedPeerIp = if (sessionActive) peerPrefs.getString("ip", null) else null
-            val approvedPeerName = peerPrefs.getString("name", "Ray-X device") ?: "Ray-X device"
+            val approvedPeerName = peerPrefs.getString("name", "NEXORA device") ?: "NEXORA device"
             if (!approvedPeerIp.isNullOrBlank() && connectedName.isBlank()) {
                 ip = approvedPeerIp
                 connectedName = approvedPeerName
@@ -745,13 +746,13 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 AlertDialog(
                     onDismissRequest = { filePendingDelete = null },
                     title = { Text("Delete received file?") },
-                    text = { Text("Delete ${file.name} from Ray-X storage? This cannot be undone.") },
+                    text = { Text("Delete ${file.name} from NEXORA storage? This cannot be undone.") },
                     confirmButton = {
                         TextButton(onClick = {
                             val deleted = file.delete()
                             val publicDeleted = ReceivedStorage.deletePublished(context, file)
                             if (deleted) receivedFiles = receivedFiles.filterNot { it == file }
-                            status = if (deleted) "Deleted ${file.name}." else if (publicDeleted > 0) "Deleted the public copy of ${file.name}; Ray-X's private copy could not be removed." else "Could not delete ${file.name}."
+                            status = if (deleted) "Deleted ${file.name}." else if (publicDeleted > 0) "Deleted the public copy of ${file.name}; NEXORA's private copy could not be removed." else "Could not delete ${file.name}."
                             filePendingDelete = null
                         }) { Text("DELETE", color = Color(0xFFFF7777)) }
                     },
@@ -828,7 +829,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (pcUrl.isNotBlank()) {
                                 val pcQr = remember(pcUrl) { createQrBitmap(pcUrl) }
-                                if (pcQr != null) Image(bitmap = pcQr.asImageBitmap(), contentDescription = "Ray-X PC connection QR", modifier = Modifier.size(220.dp).clip(RoundedCornerShape(18.dp)).background(Color.White).padding(8.dp))
+                                if (pcQr != null) Image(bitmap = pcQr.asImageBitmap(), contentDescription = "NEXORA PC connection QR", modifier = Modifier.size(220.dp).clip(RoundedCornerShape(18.dp)).background(Color.White).padding(8.dp))
                                 Text("SCAN THIS CODE ON YOUR COMPUTER", color = Accent, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                                 Text(pcUrl.substringBefore("/?"), color = palette.text, style = MaterialTheme.typography.titleMedium)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -848,8 +849,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("WHAT YOU CAN DO", color = Accent, fontWeight = FontWeight.Bold)
-                            Text("• Upload files from your computer to the phone's Ray-X Received folder.\n• Browse and download files already received by Ray-X.\n• Multiple files can be uploaded in one selection.")
-                            Text("Keep Ray-X open on this screen while transferring. Closing this screen stops the server and invalidates the PIN.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                            Text("• Upload files from your computer to the phone's NEXORA Received folder.\n• Browse and download files already received by NEXORA.\n• Multiple files can be uploaded in one selection.")
+                            Text("Keep NEXORA open on this screen while transferring. Closing this screen stops the server and invalidates the PIN.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -896,7 +897,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }
                         }
                     }
-                    Text("Important: Android does not allow Ray-X to copy another app's private data or recreate accounts. App migration sends APK installers only; some apps require split APK support or a fresh sign-in.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                    Text("Important: Android does not allow NEXORA to copy another app's private data or recreate accounts. App migration sends APK installers only; some apps require split APK support or a fresh sign-in.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                 }
             }
             if (page == "home") {
@@ -906,7 +907,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("RAY-X // TRANSFER CORE", color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Text("NEXORA // TRANSFER CORE", color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                 Text("Move data. Instantly.", color = palette.text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                                 Text("A secure, direct link between your devices.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                             }
@@ -934,7 +935,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("CONNECT TO PC", color = palette.text, fontWeight = FontWeight.Bold)
-                            Text("Transfer files between Ray-X and a computer on the same Wi-Fi.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                            Text("Transfer files between NEXORA and a computer on the same Wi-Fi.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                         }
                         Text("OPEN", color = Accent, fontWeight = FontWeight.Bold)
                     }
@@ -945,7 +946,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("PHONE REPLICATE", color = palette.text, fontWeight = FontWeight.Bold)
-                            Text("Prepare a multi-category move to another Ray-X phone.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                            Text("Prepare a multi-category move to another NEXORA phone.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                         }
                         Text("OPEN", color = Accent, fontWeight = FontWeight.Bold)
                     }
@@ -998,7 +999,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(if (connectionMode == ConnectionMode.LOCAL) "GATE DETECTION" else "SHADOW NETWORK PEERS", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                Text(if (isScanning) "Searching for available Ray-X devices…" else scanStatus, color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                                Text(if (isScanning) "Searching for available NEXORA devices…" else scanStatus, color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                             }
                             if (isScanning) CircularProgressIndicator(Modifier.size(20.dp), color = Accent, strokeWidth = 2.dp)
                         }
@@ -1075,7 +1076,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                         Spacer(Modifier.width(11.dp))
                                         Column(Modifier.weight(1f)) {
                                             Text(device.name, fontWeight = FontWeight.SemiBold)
-                                            Text("${device.ip} • Ray-X ${device.version}", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
+                                            Text("${device.ip} • NEXORA ${device.version}", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
                                         }
                                         Text(if (connectingIp == device.ip) "WAITING…" else if (ip == device.ip && connectedName.isNotBlank()) "CONNECTED" else "CONNECT", color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                     }
@@ -1216,7 +1217,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             Text("Let the other phone scan this code. They will still need your approval.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                             qrPayload?.let { payload ->
                                 val qrBitmap = remember(payload.token) { createQrBitmap(payload.toJson()) }
-                                if (qrBitmap != null) Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "Ray-X pairing QR code", modifier = Modifier.size(236.dp).clip(RoundedCornerShape(22.dp)).background(Color.White).padding(10.dp))
+                                if (qrBitmap != null) Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "NEXORA pairing QR code", modifier = Modifier.size(236.dp).clip(RoundedCornerShape(22.dp)).background(Color.White).padding(10.dp))
                                 Text(payload.deviceName, fontWeight = FontWeight.SemiBold)
                                 Text("${payload.ip}:${payload.port} • ${payload.mode.title}", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
                             } ?: CircularProgressIndicator(color = Accent)
@@ -1260,7 +1261,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }
                         } else {
                         val pairing = parseRayXPairingPayload(raw)
-                        if (pairing == null) status = "That QR code is not a valid Ray-X pairing code."
+                        if (pairing == null) status = "That QR code is not a valid NEXORA pairing code."
                         else if (pairing.expiresAt <= System.currentTimeMillis()) status = "That pairing code has expired. Ask the other phone to show a new QR code."
                         else {
                             connectionMode = pairing.mode
@@ -1333,7 +1334,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     AlertDialog(
                         onDismissRequest = { scannedHotspot = null },
                         title = { Text("Join receiver Wi-Fi") },
-                        text = { Text(if (hotspotWifiJoined) "Connected to ${hotspot.ssid}. Ray-X is ready to request approval from ${hotspot.ip}. Close this message and tap Connect." else "Network: ${hotspot.ssid}\nPassword: ${hotspot.password}\n\n${status}\n\nIf automatic joining is unavailable, open Wi-Fi settings and join manually. Receiver address: ${hotspot.ip}.") },
+                        text = { Text(if (hotspotWifiJoined) "Connected to ${hotspot.ssid}. NEXORA is ready to request approval from ${hotspot.ip}. Close this message and tap Connect." else "Network: ${hotspot.ssid}\nPassword: ${hotspot.password}\n\n${status}\n\nIf automatic joining is unavailable, open Wi-Fi settings and join manually. Receiver address: ${hotspot.ip}.") },
                         confirmButton = {
                             TextButton(onClick = {
                                 scannedHotspot = null
@@ -1348,16 +1349,16 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 }
                 if (cameraPermissionDenied) {
                     AlertDialog(onDismissRequest = { cameraPermissionDenied = false }, title = { Text("Camera permission needed") },
-                        text = { Text("Ray-X uses the camera only to scan another device's pairing QR. You can still connect by entering the receiver IP manually below.") },
+                        text = { Text("NEXORA uses the camera only to scan another device's pairing QR. You can still connect by entering the receiver IP manually below.") },
                         confirmButton = { TextButton(onClick = { cameraPermissionDenied = false; qrCameraPermission.launch(Manifest.permission.CAMERA) }) { Text("TRY AGAIN") } },
                         dismissButton = { TextButton(onClick = { cameraPermissionDenied = false }) { Text("USE IP INSTEAD") } })
                 }
                 if (showConnectionHelp) {
                     ModalBottomSheet(onDismissRequest = { showConnectionHelp = false }, containerColor = Panel) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 30.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("CONNECTING WITH RAY-X", color = Accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("CONNECTING WITH NEXORA", color = Accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text("LOCAL WI-FI", fontWeight = FontWeight.Bold)
-                            Text("1. Connect both phones to the same Wi-Fi or hotspot.\n2. Keep Ray-X open on both phones.\n3. Choose the discovered phone, or enter its local IP.")
+                            Text("1. Connect both phones to the same Wi-Fi or hotspot.\n2. Keep NEXORA open on both phones.\n3. Choose the discovered phone, or enter its local IP.")
                             HorizontalDivider(color = Accent.copy(alpha = 0.2f))
                             Text("ZEROTIER", fontWeight = FontWeight.Bold)
                             Text("1. Connect both phones to the same ZeroTier network.\n2. Confirm both devices are authorized.\n3. Choose a discovered peer, or enter its ZeroTier IP.")
@@ -1428,7 +1429,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             if (page == "receive") {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text("Receive files", color = palette.text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text("Keep Ray-X open while another device connects and sends files.", color = palette.mutedText, style = MaterialTheme.typography.bodyMedium)
+                    Text("Keep NEXORA open while another device connects and sends files.", color = palette.mutedText, style = MaterialTheme.typography.bodyMedium)
                     Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
                         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Rounded.CallReceived, contentDescription = null, tint = Accent, modifier = Modifier.size(42.dp))
@@ -1472,16 +1473,16 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 enabled = !hotspotBusy,
                                 modifier = Modifier.fillMaxWidth().height(48.dp)
                             ) {
-                                Text(if (hotspotInfo != null) "STOP RAY-X HOTSPOT" else if (hotspotBusy) "STARTING HOTSPOT…" else "CREATE WI-FI HOTSPOT")
+                                Text(if (hotspotInfo != null) "STOP NEXORA HOTSPOT" else if (hotspotBusy) "STARTING HOTSPOT…" else "CREATE WI-FI HOTSPOT")
                             }
                             Text(hotspotStatus, color = palette.mutedText, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                             hotspotInfo?.let { info ->
                                 val hotspotQr = remember(info) { createQrBitmap(info.qrPayload(android.os.Build.MODEL ?: "Android device")) }
-                                if (hotspotQr != null) Image(bitmap = hotspotQr.asImageBitmap(), contentDescription = "Ray-X hotspot Wi-Fi QR", modifier = Modifier.size(190.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(8.dp))
+                                if (hotspotQr != null) Image(bitmap = hotspotQr.asImageBitmap(), contentDescription = "NEXORA hotspot Wi-Fi QR", modifier = Modifier.size(190.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(8.dp))
                                 Text("NETWORK: ${info.ssid}", color = Accent, fontWeight = FontWeight.Bold)
                                 Text("PASSWORD: ${info.password}", color = palette.text, style = MaterialTheme.typography.bodySmall)
-                                Text("RAY-X ADDRESS: ${info.ip}:${info.port}", color = palette.text, style = MaterialTheme.typography.bodySmall)
-                                Text("Scan the QR to read the Wi-Fi details, join this network in Android Wi-Fi settings, then connect using the Ray-X address above. Android requires the joining device to approve the Wi-Fi connection.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                                Text("NEXORA ADDRESS: ${info.ip}:${info.port}", color = palette.text, style = MaterialTheme.typography.bodySmall)
+                                Text("Scan the QR to read the Wi-Fi details, join this network in Android Wi-Fi settings, then connect using the NEXORA address above. Android requires the joining device to approve the Wi-Fi connection.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                             }
                             Text("The sender must scan your code or enter your address, then you approve the connection.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                         }
@@ -1678,7 +1679,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("CONTACTS", color = Accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         if (!contactsGranted) {
-                            Text("Ray-X needs contacts permission to show names and phone numbers.")
+                            Text("NEXORA needs contacts permission to show names and phone numbers.")
                             Button(onClick = { contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS) }) { Text("ALLOW CONTACTS ACCESS") }
                         } else {
                             Text(contactsStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
@@ -1832,7 +1833,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             OutlinedButton(onClick = { folderCategory = "Downloads"; folderPicker.launch(null) }, modifier = Modifier.weight(1f)) { Text("DOWNLOADS") }
                         }
                         Text(if (selectedFolderUri == null) "No shared folder selected yet." else "Shared folder is active and refreshes automatically.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                        Text("Browse your phone storage with Android's file browser. Choose any file and Ray-X will send it to your connected device.", style = MaterialTheme.typography.bodySmall)
+                        Text("Browse your phone storage with Android's file browser. Choose any file and NEXORA will send it to your connected device.", style = MaterialTheme.typography.bodySmall)
                         Button(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                             Icon(Icons.Rounded.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text("BROWSE INTERNAL STORAGE")
                         }
@@ -1964,7 +1965,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             Button(onClick = { if (mediaPlayer.isPlaying) mediaPlayer.pause() else mediaPlayer.play() }) { Text(if (playbackPlaying) "PAUSE" else "PLAY") }
                             TextButton(onClick = { mediaPlayer.seekTo((mediaPlayer.currentPosition + 10_000L).coerceAtMost(playbackDuration)) }) { Text("+10s", color = Color.White) }
                         }
-                        if (!isVideo) Text("Audio plays directly inside Ray-X.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        if (!isVideo) Text("Audio plays directly inside NEXORA.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -2083,7 +2084,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 updateBusy = true
                                 updateProgress = 0f
                                 updateProgressText = "Preparing secure download…"
-                                updateStatus = "Downloading Ray-X ${update.version}…"
+                                updateStatus = "Downloading NEXORA ${update.version}…"
                                 val result = withContext(Dispatchers.IO) {
                                     downloadRayXUpdate(context, update) { downloaded, total ->
                                         updateProgress = if (total > 0L) downloaded.toFloat() / total.toFloat() else 0f
@@ -2099,7 +2100,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                     downloadedUpdate = result.getOrThrow()
                                     updateProgress = 1f
                                     updateProgressText = "Download complete"
-                                    updateStatus = "Ray-X ${update.version} is downloaded and ready to install."
+                                    updateStatus = "NEXORA ${update.version} is downloaded and ready to install."
                                     installRayXUpdate(context, downloadedUpdate!!)
                                 } else {
                                     updateStatus = "Download failed: ${result.exceptionOrNull()?.message ?: "Please try again."}"
@@ -2447,7 +2448,7 @@ private fun loadSavedPeers(prefs: android.content.SharedPreferences, mode: Conne
     return (0 until array.length()).mapNotNull { index ->
         try {
             val item = array.getJSONObject(index)
-            DiscoveredDevice(item.optString("name", "Ray-X device"), item.optString("ip"), item.optString("version", "Unknown"), mode, item.optString("nickname", ""), item.optInt("avatarColor", 0))
+            DiscoveredDevice(item.optString("name", "NEXORA device"), item.optString("ip"), item.optString("version", "Unknown"), mode, item.optString("nickname", ""), item.optInt("avatarColor", 0))
         } catch (_: Exception) { null }
     }.filter { it.ip.isNotBlank() }
 }
@@ -2505,7 +2506,7 @@ private fun checkForRayXUpdate(): Pair<RayXUpdate?, String> {
         connection.connectTimeout = 10000
         connection.readTimeout = 10000
         connection.instanceFollowRedirects = true
-        connection.setRequestProperty("User-Agent", "Ray-X-Android")
+        connection.setRequestProperty("User-Agent", "NEXORA-Android")
         connection.setRequestProperty("Cache-Control", "no-cache")
         try {
             val responseCode = connection.responseCode
@@ -2519,9 +2520,9 @@ private fun checkForRayXUpdate(): Pair<RayXUpdate?, String> {
                 return null to "The update information is incomplete. Please try again later."
             }
             if (isNewerVersion(tag, BuildConfig.VERSION_NAME)) {
-                RayXUpdate(tag, apkUrl) to "Version $tag is available. Download the APK to update Ray-X."
+                RayXUpdate(tag, apkUrl) to "Version $tag is available. Download the APK to update NEXORA."
             } else {
-                null to "Ray-X is up to date (v${BuildConfig.VERSION_NAME})."
+                null to "NEXORA is up to date (v${BuildConfig.VERSION_NAME})."
             }
         } finally { connection.disconnect() }
     } catch (_: Exception) {
@@ -2544,7 +2545,7 @@ private fun downloadRayXUpdate(
         connection.connectTimeout = 15000
         connection.readTimeout = 30000
         connection.instanceFollowRedirects = true
-        connection.setRequestProperty("User-Agent", "Ray-X-Android")
+        connection.setRequestProperty("User-Agent", "NEXORA-Android")
         connection.setRequestProperty("Accept", "application/vnd.android.package-archive")
         try {
             val code = connection.responseCode
@@ -2590,7 +2591,7 @@ private fun installRayXUpdate(context: android.content.Context, apkFile: File) {
                 Uri.parse("package:${context.packageName}")
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(settingsIntent)
-            android.widget.Toast.makeText(context, "Allow Ray-X to install updates, then return and tap Install.", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(context, "Allow NEXORA to install updates, then return and tap Install.", android.widget.Toast.LENGTH_LONG).show()
             return
         }
         val apkUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
@@ -2712,7 +2713,7 @@ private fun cleanupLegacyApkCache(context: android.content.Context) {
     if (transferActive) return
     val legacyDir = File(context.filesDir, "app_apk_cache")
     legacyDir.listFiles()?.forEach { file ->
-        // This directory was created exclusively for Ray-X's copied base APKs.
+        // This directory was created exclusively for NEXORA's copied base APKs.
         // Do not touch non-APK files or any received/user files.
         if (file.isFile && file.extension.equals("apk", ignoreCase = true)) {
             runCatching { file.delete() }
