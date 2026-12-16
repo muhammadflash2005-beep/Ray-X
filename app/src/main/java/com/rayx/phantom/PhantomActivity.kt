@@ -926,39 +926,31 @@ class PhantomActivity : Activity() {
     }
 
     private fun requestNotificationPermissionThenEnable() {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATION_PERMISSION)
-            return
-        }
-        applyPhantomDndAndEnable()
+        // Ghost Mode is call screening only. Do not request notification access,
+        // change Android Do Not Disturb, or alter any volume/audio stream.
+        restorePhantomDndIfNeeded()
+        setGhostModeEnabled(true)
+        statusDetail.text = "Ghost Mode is active. Phone volume and Do Not Disturb settings are unchanged."
     }
 
-    private fun applyPhantomDndAndEnable() {
+    private fun restorePhantomDndIfNeeded() {
         val nm = getSystemService(NotificationManager::class.java)
-        if (nm.isNotificationPolicyAccessGranted) {
-            val prefs = getSharedPreferences("phantom_settings", MODE_PRIVATE)
-            if (!prefs.getBoolean("dnd_changed_by_phantom", false)) {
-                val oldPolicy = nm.notificationPolicy
-                prefs.edit()
-                    .putInt("previous_dnd_filter", nm.currentInterruptionFilter)
-                    .putInt("previous_dnd_categories", oldPolicy.priorityCategories)
-                    .putInt("previous_dnd_call_senders", oldPolicy.priorityCallSenders)
-                    .putInt("previous_dnd_message_senders", oldPolicy.priorityMessageSenders)
-                    .putInt("previous_dnd_suppressed_effects", oldPolicy.suppressedVisualEffects)
-                    .putBoolean("dnd_changed_by_phantom", true).apply()
-            }
-            val noPopups = NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK or
-                NotificationManager.Policy.SUPPRESSED_EFFECT_FULL_SCREEN_INTENT or
-                NotificationManager.Policy.SUPPRESSED_EFFECT_LIGHTS or
-                NotificationManager.Policy.SUPPRESSED_EFFECT_AMBIENT
-            nm.notificationPolicy = NotificationManager.Policy(0, 0, 0, noPopups)
-            nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
-        }
-        setGhostModeEnabled(true)
-        statusDetail.text = if (nm.isNotificationPolicyAccessGranted) {
-            "Ghost Mode is active. Optional Do Not Disturb pop-up suppression is on."
-        } else {
-            "Ghost Mode is active. Do Not Disturb is not enabled; call protection works independently."
+        val prefs = getSharedPreferences("phantom_settings", MODE_PRIVATE)
+        if (!prefs.getBoolean("dnd_changed_by_phantom", false) || !nm.isNotificationPolicyAccessGranted) return
+        try {
+            val oldPolicy = NotificationManager.Policy(
+                prefs.getInt("previous_dnd_categories", 0),
+                prefs.getInt("previous_dnd_call_senders", 0),
+                prefs.getInt("previous_dnd_message_senders", 0),
+                prefs.getInt("previous_dnd_suppressed_effects", 0)
+            )
+            nm.notificationPolicy = oldPolicy
+            nm.setInterruptionFilter(
+                prefs.getInt("previous_dnd_filter", NotificationManager.INTERRUPTION_FILTER_ALL)
+            )
+            prefs.edit().putBoolean("dnd_changed_by_phantom", false).apply()
+        } catch (_: SecurityException) {
+            // Keep the recovery flag so the saved DND state can be restored later.
         }
     }
 
@@ -992,24 +984,14 @@ class PhantomActivity : Activity() {
     }
 
     private fun finishGuidedDeactivation() {
-        val nm = getSystemService(NotificationManager::class.java)
         val prefs = getSharedPreferences("phantom_settings", MODE_PRIVATE)
-        if (prefs.getBoolean("dnd_changed_by_phantom", false) && nm.isNotificationPolicyAccessGranted) {
-            val oldPolicy = NotificationManager.Policy(
-                prefs.getInt("previous_dnd_categories", 0),
-                prefs.getInt("previous_dnd_call_senders", 0),
-                prefs.getInt("previous_dnd_message_senders", 0),
-                prefs.getInt("previous_dnd_suppressed_effects", 0)
-            )
-            nm.notificationPolicy = oldPolicy
-            nm.setInterruptionFilter(prefs.getInt("previous_dnd_filter", NotificationManager.INTERRUPTION_FILTER_ALL))
-        }
-        prefs.edit().putBoolean("dnd_changed_by_phantom", false)
+        restorePhantomDndIfNeeded()
+        prefs.edit()
             .putBoolean("forwarding_sim1_enabled_by_phantom", false)
             .putBoolean("forwarding_sim2_enabled_by_phantom", false)
             .putBoolean("forwarding_sim2_skipped", false).apply()
         setGhostModeEnabled(false)
-        statusDetail.text = "Ghost Mode and PHANTOM's Do Not Disturb settings are off."
+        statusDetail.text = "Ghost Mode is off. PHANTOM-managed Do Not Disturb settings have been restored when permitted."
     }
 
     private fun setGhostModeEnabled(enabled: Boolean) {
