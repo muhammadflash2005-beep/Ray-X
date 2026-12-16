@@ -1,5 +1,7 @@
 package com.rayx
 
+import com.rayx.phantom.CircuitBackgroundView
+
 import android.content.Intent
 import android.provider.ContactsContract
 import android.Manifest
@@ -677,28 +679,17 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             delay(1200)
         }
     }
+    Box(Modifier.fillMaxSize()) {
+        AndroidView(
+            factory = { viewContext -> CircuitBackgroundView(viewContext, backgroundRgb, accentRgb) },
+            update = { view -> view.setThemeColors(backgroundRgb, accentRgb) },
+            modifier = Modifier.matchParentSize()
+        )
     Column(
-        Modifier.fillMaxSize()
-            .background(if (palette.isDark) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF120D20), palette.background)) else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(palette.background, palette.panel)))
-            .drawBehind {
-                val gridStep = 36.dp.toPx()
-                val gridColor = Accent.copy(alpha = 0.045f)
-                var gridX = 0f
-                while (gridX <= size.width) {
-                    drawLine(gridColor, Offset(gridX, 0f), Offset(gridX, size.height), 0.7.dp.toPx())
-                    gridX += gridStep
-                }
-                var gridY = 0f
-                while (gridY <= size.height) {
-                    drawLine(gridColor, Offset(0f, gridY), Offset(size.width, gridY), 0.7.dp.toPx())
-                    gridY += gridStep
-                }
-                drawCircle(Accent.copy(alpha = 0.045f), size.minDimension * 0.34f, Offset(size.width * 0.94f, size.height * 0.13f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
-                drawCircle(Accent.copy(alpha = 0.028f), size.minDimension * 0.46f, Offset(size.width * 0.94f, size.height * 0.13f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
-            }
+        Modifier.fillMaxSize().background(Color.Transparent)
     ) {
         Row(
-            Modifier.fillMaxWidth().background(Panel).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 5.dp),
+            Modifier.fillMaxWidth().background(Color.Transparent).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -740,7 +731,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 }
             }
         }
-        Surface(Modifier.weight(1f).fillMaxWidth(), color = palette.background) {
+        Surface(Modifier.weight(1f).fillMaxWidth(), color = Color.Transparent) {
         Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = if (page == "apps") 8.dp else 16.dp, top = 16.dp, end = if (page == "apps") 8.dp else 16.dp, bottom = 92.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             filePendingDelete?.let { file ->
                 AlertDialog(
@@ -2201,6 +2192,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 }
             }
         }
+    }
     }
 }
 }
