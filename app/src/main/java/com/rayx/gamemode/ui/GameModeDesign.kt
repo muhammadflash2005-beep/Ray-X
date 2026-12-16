@@ -46,7 +46,7 @@ internal fun GameModeHeroHeader(gameCount: Int, selectedCount: Int) {
 @Composable
 private fun StatPill(value: String, label: String, accent: Color) {
     Column(
-        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(accent.copy(alpha = .10f)).padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.width(140.dp).clip(RoundedCornerShape(16.dp)).background(accent.copy(alpha = .10f)).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(value, color = accent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
