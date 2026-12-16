@@ -1,5 +1,5 @@
 {
-  "version": "0.8.6",
-  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/download/v0.8.6/app-release.apk",
-  "notes": "Ray-X v0.8.6 fixes excessive app storage usage by reading installed APKs directly instead of keeping duplicate private copies. Legacy Ray-X APK cache copies are safely cleaned when no outgoing transfer is active. Received files and user data are preserved."
+  "version": "8.7",
+  "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/latest/download/app-release.apk",
+  "notes": "NEXORA 8.7 combines Ray-X file transfer with the integrated PHANTOM device-control centre. Includes the NEXORA name and supplied red arrow launcher icon, plus PHANTOM call-screening, carrier forwarding setup, Android Do Not Disturb controls, and network information."
 }

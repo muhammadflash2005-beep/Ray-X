@@ -1,7 +1,5 @@
-name: Android APK
+name: NEXORA signed release
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
 permissions:
   contents: write
@@ -34,8 +32,8 @@ jobs:
             echo "One or more Android signing secrets are missing."
             exit 1
           fi
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/rayx-release.jks"
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/rayx-release.jks" >> "$GITHUB_ENV"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/nexora-release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/nexora-release.jks" >> "$GITHUB_ENV"
           echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
       - name: Read release version and notes
@@ -75,12 +73,12 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK#app-release.apk" --clobber
           else
-            gh release create "$TAG" "$APK#app-release.apk" --title "Ray-X $TAG" --notes "$NOTES"
+            gh release create "$TAG" "$APK#app-release.apk" --title "NEXORA $TAG" --notes "$NOTES"
           fi
-          gh release edit "$TAG" --title "Ray-X $TAG" --notes "$NOTES"
+          gh release edit "$TAG" --title "NEXORA $TAG" --notes "$NOTES"
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Ray-X-signed-release-apk
+          name: NEXORA-signed-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           retention-days: 14
