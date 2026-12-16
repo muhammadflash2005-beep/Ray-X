@@ -1,5 +1,5 @@
 {
-  "version": "8.12",
+  "version": "8.13",
   "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/latest/download/app-release.apk",
-  "notes": "NEXORA 8.12 introduces GameMode: automatic game detection, Performance/Balanced/Battery Saver profiles, Focus Mode with volume-safe DND handling, battery and thermal monitoring, floating game overlay, and gaming session history. Includes runtime recovery and permission-refresh reliability fixes."
+  "notes": "NEXORA 8.13 refreshes Game Arena with theme-aware game cards, installed-game icons and one-tap launch, plus an expandable floating Game Arena overlay. Includes Compose build fix and verified GameMode unit tests."
 }
