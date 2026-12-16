@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
@@ -23,6 +24,7 @@ import kotlinx.coroutines.launch
 class GameDetectionService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var observerJob: Job? = null
+    private var thermalJob: Job? = null
     private lateinit var controller: GameSessionController
 
     override fun onCreate() {
@@ -55,12 +57,29 @@ class GameDetectionService : Service() {
         observerJob = serviceScope.launch {
             detector.observeForegroundGames(selected).collect { event ->
                 when (event) {
-                    is GameDetectionEvent.ForegroundGameStarted -> controller.start(event.packageName)
+                    is GameDetectionEvent.ForegroundGameStarted -> {
+                        controller.start(event.packageName)
+                        updateMonitoringNotification("Active game: ${event.packageName}")
+                    }
                     is GameDetectionEvent.ForegroundGameStopped -> {
                         val active = controller.activeSession()
                         if (active?.packageName == event.packageName) controller.stop(active.id)
+                        updateMonitoringNotification("Watching your selected games")
                     }
                 }
+            }
+        }
+        thermalJob = serviceScope.launch {
+            while (true) {
+                delay(15_000L)
+                val decision = controller.refreshThermalState()
+                val status = when (decision.level) {
+                    com.rayx.gamemode.monitor.ThermalGovernor.Level.NORMAL -> "Thermal state: normal"
+                    com.rayx.gamemode.monitor.ThermalGovernor.Level.WARM -> "Device is warming up"
+                    com.rayx.gamemode.monitor.ThermalGovernor.Level.HOT -> "Device hot — consider Battery Saver"
+                    com.rayx.gamemode.monitor.ThermalGovernor.Level.CRITICAL -> "Critical heat — heavy monitoring pause recommended"
+                }
+                updateMonitoringNotification(status)
             }
         }
         return START_STICKY
@@ -69,7 +88,20 @@ class GameDetectionService : Service() {
     private fun stopMonitoring() {
         observerJob?.cancel()
         observerJob = null
+        thermalJob?.cancel()
+        thermalJob = null
         if (::controller.isInitialized) controller.stop()
+    }
+
+    private fun updateMonitoringNotification(message: String) {
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.rayx_icon)
+            .setContentTitle("NEXORA GameMode")
+            .setContentText(message)
+            .setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .build()
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
     }
 
     private fun createNotificationChannel() {
