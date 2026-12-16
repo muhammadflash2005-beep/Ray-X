@@ -1,6 +1,7 @@
 package com.rayx.phantom
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -44,9 +45,21 @@ class CircuitBackgroundView(context: Context, private var themeBackground: Int, 
     private var progress = 0f
     private var animator: ValueAnimator? = null
     private val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    private val themePreferences = context.getSharedPreferences("rayx_theme", Context.MODE_PRIVATE)
+    private val themePreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+        if (key == null || key == "background_rgb" || key == "accent_rgb") {
+            val nextBackground = prefs.getInt("background_rgb", themeBackground)
+            val nextAccent = prefs.getInt("accent_rgb", themeAccent)
+            post { setThemeColors(nextBackground, nextAccent) }
+        }
+    }
 
     init {
         setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+        setThemeColors(
+            themePreferences.getInt("background_rgb", themeBackground),
+            themePreferences.getInt("accent_rgb", themeAccent)
+        )
     }
 
     fun setThemeColors(backgroundColor: Int, accentColor: Int) {
@@ -138,6 +151,11 @@ class CircuitBackgroundView(context: Context, private var themeBackground: Int, 
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        themePreferences.registerOnSharedPreferenceChangeListener(themePreferenceListener)
+        setThemeColors(
+            themePreferences.getInt("background_rgb", themeBackground),
+            themePreferences.getInt("accent_rgb", themeAccent)
+        )
         val animationsEnabled = try {
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
         } catch (_: Exception) { true }
@@ -156,6 +174,7 @@ class CircuitBackgroundView(context: Context, private var themeBackground: Int, 
     }
 
     override fun onDetachedFromWindow() {
+        themePreferences.unregisterOnSharedPreferenceChangeListener(themePreferenceListener)
         animator?.cancel()
         animator = null
         super.onDetachedFromWindow()
