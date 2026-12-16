@@ -40,7 +40,17 @@ class GameDetectionManager(context: Context) {
         } else {
             pm.getInstalledApplications(0)
         }
-        return applications.filter { it.category == ApplicationInfo.CATEGORY_GAME }
+        // Some OEM launchers do not mark games with CATEGORY_GAME. Include launchable
+        // apps as a manual fallback so users can still choose those games themselves.
+        val gamePackages = applications.filter { it.category == ApplicationInfo.CATEGORY_GAME }
+            .map { it.packageName }.toMutableSet()
+        val launchable = pm.queryIntentActivities(
+            android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER),
+            0
+        ).mapNotNull { it.activityInfo?.applicationInfo }
+        gamePackages.addAll(launchable.map { it.packageName })
+        return applications.filter { it.packageName in gamePackages }
+            .distinctBy { it.packageName }
             .sortedBy { it.loadLabel(pm).toString().lowercase() }
     }
 
@@ -68,20 +78,28 @@ class GameDetectionManager(context: Context) {
 
     @Suppress("DEPRECATION")
     private fun queryForegroundPackage(now: Long): String? {
-        val events = usageStats.queryEvents(now - 15_000L, now)
+        // Search a full day: a game may remain foreground for much longer than
+        // the polling interval, with no new UsageEvents emitted while it stays open.
+        val events = usageStats.queryEvents(now - 24L * 60L * 60L * 1000L, now)
         val event = UsageEvents.Event()
         var foreground: String? = null
         var latestTime = 0L
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            val resumed = if (Build.VERSION.SDK_INT >= 29) {
+            val isForeground = if (Build.VERSION.SDK_INT >= 29) {
                 event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
             } else {
                 event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
             }
-            if (resumed && event.timeStamp >= latestTime) {
+            val isBackground = if (Build.VERSION.SDK_INT >= 29) {
+                event.eventType == UsageEvents.Event.ACTIVITY_PAUSED ||
+                    event.eventType == UsageEvents.Event.ACTIVITY_STOPPED
+            } else {
+                event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND
+            }
+            if ((isForeground || isBackground) && event.timeStamp >= latestTime) {
                 latestTime = event.timeStamp
-                foreground = event.packageName
+                foreground = if (isForeground) event.packageName else null
             }
         }
         return foreground
