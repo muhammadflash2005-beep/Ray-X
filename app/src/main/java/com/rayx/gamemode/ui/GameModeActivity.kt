@@ -58,7 +58,7 @@ class GameModeActivity : ComponentActivity() {
                                 Button(onClick = { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }) { Text("OVERLAY PERMISSION") }
                             }
                         }
-                        Text("YOUR GAMES (\${games.size})", style = MaterialTheme.typography.titleMedium)
+                        Text("YOUR GAMES (${games.size})", style = MaterialTheme.typography.titleMedium)
                         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(games, key = { it.packageName }) { app ->
                                 val label = app.loadLabel(packageManager).toString()
@@ -84,7 +84,7 @@ class GameModeActivity : ComponentActivity() {
                                 }) { Text(profiles.firstOrNull { it.id == id }?.displayName ?: id) }
                             }
                         }
-                        Text("Active session: \${recorder.activeSession()?.packageName ?: "none"}")
+                        Text("Active session: ${recorder.activeSession()?.packageName ?: "none"}")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(modifier = Modifier.weight(1f), onClick = {
                                 usageGranted = detector.hasUsageAccess()
@@ -104,7 +104,7 @@ class GameModeActivity : ComponentActivity() {
                         }
                         Text("Recent sessions", style = MaterialTheme.typography.titleMedium)
                         recorder.history().take(5).forEach { session ->
-                            Text("\${session.packageName} • \${if (session.endedAtMillis == null) "Active" else "Completed"}")
+                            Text("${session.packageName} • ${if (session.endedAtMillis == null) "Active" else "Completed"}")
                         }
                     }
                 }
