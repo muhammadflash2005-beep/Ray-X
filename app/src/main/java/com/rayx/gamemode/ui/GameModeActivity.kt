@@ -1,11 +1,11 @@
 package com.rayx.gamemode.ui
 
+import android.app.NotificationManager
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.net.Uri
 import android.widget.Toast
-import android.app.NotificationManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -30,11 +30,13 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.rayx.gamemode.detection.GameDetectionManager
 import com.rayx.gamemode.detection.GameDetectionService
-import com.rayx.gamemode.monitor.SessionRecorder
 import com.rayx.gamemode.monitor.BatteryMonitor
-import com.rayx.gamemode.monitor.ThermalMonitor
 import com.rayx.gamemode.monitor.PerformanceMonitor
+import com.rayx.gamemode.monitor.SessionRecorder
+import com.rayx.gamemode.monitor.ThermalMonitor
 import com.rayx.gamemode.network.NetworkMonitor
+import com.rayx.gamemode.profile.GameProfile
+import com.rayx.gamemode.profile.GameProfileMode
 import com.rayx.gamemode.profile.GameProfileRepository
 
 class GameModeActivity : ComponentActivity() {
@@ -47,12 +49,14 @@ class GameModeActivity : ComponentActivity() {
         val thermalMonitor = ThermalMonitor(this)
         val performanceMonitor = PerformanceMonitor(this)
         val networkMonitor = NetworkMonitor(this)
+
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val saved = remember { getSharedPreferences(GameDetectionService.PREFS, MODE_PRIVATE) }
-                    var games by remember { mutableStateOf(detector.installedGames()) }
-                    var selected by remember { mutableStateOf(saved.getStringSet(GameDetectionService.KEY_SELECTED_GAMES, emptySet()).orEmpty().toSet()) }
+                    var selected by remember {
+                        mutableStateOf(saved.getStringSet(GameDetectionService.KEY_SELECTED_GAMES, emptySet()).orEmpty().toSet())
+                    }
                     var usageGranted by remember { mutableStateOf(detector.hasUsageAccess()) }
                     var profileChoice by remember { mutableStateOf("balanced") }
                     var suppressNotifications by remember { mutableStateOf(false) }
@@ -66,120 +70,139 @@ class GameModeActivity : ComponentActivity() {
                     var performanceReading by remember { mutableStateOf(performanceMonitor.read()) }
                     var networkReading by remember { mutableStateOf(networkMonitor.read()) }
                     val profiles = remember { repository.allProfiles() }
-                    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("GAMEMODE", style = MaterialTheme.typography.headlineMedium)
-                        Text("Choose which games NEXORA should detect. Monitoring runs only while you enable it.")
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(if (usageGranted) "Usage access: enabled" else "Usage access: required")
-                                Button(onClick = { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) { Text("OPEN USAGE ACCESS SETTINGS") }
-                                Text("Floating overlay is optional. Automatic detection requires Usage Access.")
-                                Button(onClick = { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }) { Text("OVERLAY PERMISSION") }
+                    val games = remember { detector.installedGames() }
+
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize().padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        item {
+                            Text("GAMEMODE", style = MaterialTheme.typography.headlineMedium)
+                            Text("Choose which games NEXORA should detect. Monitoring runs only while you enable it.")
+                        }
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(if (usageGranted) "Usage access: enabled" else "Usage access: required")
+                                    Button(onClick = { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) {
+                                        Text("OPEN USAGE ACCESS SETTINGS")
+                                    }
+                                    Text("Floating overlay is optional. Automatic detection requires Usage Access.")
+                                    Button(onClick = {
+                                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                                    }) { Text("OVERLAY PERMISSION") }
+                                }
                             }
                         }
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("DEVICE STATUS", style = MaterialTheme.typography.titleMedium)
-                                Text("Battery: ${batteryReading.percent?.let { "$it%" } ?: "Unavailable"} • ${if (batteryReading.isCharging == true) "Charging" else if (batteryReading.isCharging == false) "On battery" else "Power state unavailable"}")
-                                Text("Battery temperature: ${batteryReading.temperatureCelsius?.let { String.format("%.1f°C", it) } ?: "Unavailable"}")
-                                Text("Thermal state: ${thermalReading.statusLabel}")
-                                Text("App memory: ${performanceReading.processMemoryBytes?.let { "${it / (1024L * 1024L)} MB" } ?: "Unavailable"}")
-                                Text("Network: ${networkReading.networkType ?: "Offline / unavailable"} • RX ${networkReading.rxBytesPerSecond?.let { "${it / 1024L} KB/s" } ?: "Sampling"} • TX ${networkReading.txBytesPerSecond?.let { "${it / 1024L} KB/s" } ?: "Sampling"}")
-                                Text("Game FPS: Not exposed by standard Android APIs on this device; no estimated FPS is shown.", style = MaterialTheme.typography.bodySmall)
-                                Button(onClick = {
-                                    batteryReading = batteryMonitor.read()
-                                    thermalReading = thermalMonitor.read()
-                                    performanceReading = performanceMonitor.read()
-                                    networkReading = networkMonitor.read()
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text("DEVICE STATUS", style = MaterialTheme.typography.titleMedium)
+                                    Text("Battery: \${batteryReading.percent?.let { "$it%" } ?: "Unavailable"} • \${if (batteryReading.isCharging == true) "Charging" else if (batteryReading.isCharging == false) "On battery" else "Power state unavailable"}")
+                                    Text("Battery temperature: \${batteryReading.temperatureCelsius?.let { String.format("%.1f°C", it) } ?: "Unavailable"}")
+                                    Text("Thermal state: \${thermalReading.statusLabel}")
+                                    Text("App memory: \${performanceReading.processMemoryBytes?.let { "\${it / (1024L * 1024L)} MB" } ?: "Unavailable"}")
+                                    Text("Network: \${networkReading.networkType ?: "Offline / unavailable"} • RX \${networkReading.rxBytesPerSecond?.let { "\${it / 1024L} KB/s" } ?: "Sampling"} • TX \${networkReading.txBytesPerSecond?.let { "\${it / 1024L} KB/s" } ?: "Sampling"}")
+                                    Text("Game FPS: Not exposed by standard Android APIs on this device; no estimated FPS is shown.", style = MaterialTheme.typography.bodySmall)
+                                    Button(onClick = {
+                                        batteryReading = batteryMonitor.read()
+                                        thermalReading = thermalMonitor.read()
+                                        performanceReading = performanceMonitor.read()
+                                        networkReading = networkMonitor.read()
+                                        activeSession = recorder.activeSession()
+                                        recentSessions = recorder.history().take(5)
+                                        usageGranted = detector.hasUsageAccess()
+                                        notificationPolicyGranted = getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
+                                    }) { Text("REFRESH STATUS") }
+                                }
+                            }
+                        }
+                        item { Text("YOUR GAMES (\${games.size})", style = MaterialTheme.typography.titleMedium) }
+                        items(games, key = { it.packageName }) { app ->
+                            val label = app.loadLabel(packageManager).toString()
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = app.packageName in selected, onCheckedChange = { checked ->
+                                    selected = if (checked) selected + app.packageName else selected - app.packageName
+                                    saved.edit().putStringSet(GameDetectionService.KEY_SELECTED_GAMES, selected).apply()
+                                    if (suppressNotifications) {
+                                        repository.saveCustomProfile(GameProfile(
+                                            id = "focus", displayName = "Focus", mode = GameProfileMode.CUSTOM,
+                                            keepScreenOn = true, suppressNotifications = true
+                                        ))
+                                        repository.assignGame(app.packageName, "focus")
+                                    } else {
+                                        repository.assignGame(app.packageName, profileChoice)
+                                    }
+                                })
+                                Column(Modifier.weight(1f)) {
+                                    Text(label)
+                                    Text(app.packageName, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                        item {
+                            Text("Default profile")
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("performance", "balanced", "battery").forEach { id ->
+                                    Button(onClick = {
+                                        profileChoice = id
+                                        if (!suppressNotifications) selected.forEach { repository.assignGame(it, id) }
+                                    }) { Text(profiles.firstOrNull { it.id == id }?.displayName ?: id) }
+                                }
+                            }
+                        }
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("FOCUS / DND")
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Suppress notifications during selected games", modifier = Modifier.weight(1f))
+                                        Switch(checked = suppressNotifications, onCheckedChange = { enabled ->
+                                            suppressNotifications = enabled
+                                            if (enabled) {
+                                                repository.saveCustomProfile(GameProfile(
+                                                    id = "focus", displayName = "Focus", mode = GameProfileMode.CUSTOM,
+                                                    keepScreenOn = true, suppressNotifications = true
+                                                ))
+                                            }
+                                            selected.forEach { packageName ->
+                                                repository.assignGame(packageName, if (enabled) "focus" else profileChoice)
+                                            }
+                                        })
+                                    }
+                                    Text(if (notificationPolicyGranted) "Notification policy access: enabled" else "Notification policy access: required only for DND")
+                                    Button(onClick = {
+                                        startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                                    }) { Text("DND PERMISSION SETTINGS") }
+                                    Text("GameMode changes notification interruption only. It does not lower media, ringtone or alarm volume.", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                        item {
+                            Text("Active session: \${activeSession?.packageName ?: "none"}")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(modifier = Modifier.weight(1f), onClick = {
+                                    usageGranted = detector.hasUsageAccess()
+                                    if (!usageGranted) {
+                                        Toast.makeText(this@GameModeActivity, "Enable Usage Access first.", Toast.LENGTH_LONG).show()
+                                    } else if (selected.isEmpty()) {
+                                        Toast.makeText(this@GameModeActivity, "Select at least one game.", Toast.LENGTH_LONG).show()
+                                    } else {
+                                        saved.edit().putStringSet(GameDetectionService.KEY_SELECTED_GAMES, selected).apply()
+                                        ContextCompat.startForegroundService(this@GameModeActivity, Intent(this@GameModeActivity, GameDetectionService::class.java))
+                                        Toast.makeText(this@GameModeActivity, "Game detection started.", Toast.LENGTH_SHORT).show()
+                                    }
+                                }) { Text("START DETECTION") }
+                                Button(modifier = Modifier.weight(1f), onClick = {
+                                    startService(Intent(this@GameModeActivity, GameDetectionService::class.java).setAction(GameDetectionService.ACTION_STOP))
                                     activeSession = recorder.activeSession()
                                     recentSessions = recorder.history().take(5)
-                                    usageGranted = detector.hasUsageAccess()
-                                    notificationPolicyGranted = getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
-                                }) { Text("REFRESH STATUS") }
+                                }) { Text("STOP") }
                             }
                         }
-                        Text("YOUR GAMES (${games.size})", style = MaterialTheme.typography.titleMedium)
-                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(games, key = { it.packageName }) { app ->
-                                val label = app.loadLabel(packageManager).toString()
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(checked = app.packageName in selected, onCheckedChange = { checked ->
-                                        selected = if (checked) selected + app.packageName else selected - app.packageName
-                                        saved.edit().putStringSet(GameDetectionService.KEY_SELECTED_GAMES, selected).apply()
-                                        if (suppressNotifications) {
-                                            repository.saveCustomProfile(com.rayx.gamemode.profile.GameProfile(
-                                                id = "focus", displayName = "Focus", mode = com.rayx.gamemode.profile.GameProfileMode.CUSTOM,
-                                                keepScreenOn = true, suppressNotifications = true
-                                            ))
-                                            repository.assignGame(app.packageName, "focus")
-                                        } else {
-                                            repository.assignGame(app.packageName, profileChoice)
-                                        }
-                                    })
-                                    Column(Modifier.weight(1f)) {
-                                        Text(label)
-                                        Text(app.packageName, style = MaterialTheme.typography.labelSmall)
-                                    }
-                                }
-                            }
-                        }
-                        Text("Default profile")
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("performance", "balanced", "battery").forEach { id ->
-                                Button(onClick = {
-                                    profileChoice = id
-                                    if (!suppressNotifications) selected.forEach { repository.assignGame(it, id) }
-                                }) { Text(profiles.firstOrNull { it.id == id }?.displayName ?: id) }
-                            }
-                        }
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("FOCUS / DND")
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Suppress notifications during selected games", modifier = Modifier.weight(1f))
-                                    Switch(checked = suppressNotifications, onCheckedChange = { enabled ->
-                                        suppressNotifications = enabled
-                                        if (enabled) {
-                                            repository.saveCustomProfile(com.rayx.gamemode.profile.GameProfile(
-                                                id = "focus", displayName = "Focus", mode = com.rayx.gamemode.profile.GameProfileMode.CUSTOM,
-                                                keepScreenOn = true, suppressNotifications = true
-                                            ))
-                                        }
-                                        selected.forEach { packageName ->
-                                            repository.assignGame(packageName, if (enabled) "focus" else profileChoice)
-                                        }
-                                    })
-                                }
-                                Text(if (notificationPolicyGranted) "Notification policy access: enabled" else "Notification policy access: required only for DND")
-                                Button(onClick = {
-                                    startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-                                }) { Text("DND PERMISSION SETTINGS") }
-                                Text("GameMode changes notification interruption only. It does not lower media, ringtone or alarm volume.", style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                        Text("Active session: ${activeSession?.packageName ?: "none"}")
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(modifier = Modifier.weight(1f), onClick = {
-                                usageGranted = detector.hasUsageAccess()
-                                if (!usageGranted) {
-                                    Toast.makeText(this@GameModeActivity, "Enable Usage Access first.", Toast.LENGTH_LONG).show()
-                                } else if (selected.isEmpty()) {
-                                    Toast.makeText(this@GameModeActivity, "Select at least one game.", Toast.LENGTH_LONG).show()
-                                } else {
-                                    saved.edit().putStringSet(GameDetectionService.KEY_SELECTED_GAMES, selected).apply()
-                                    ContextCompat.startForegroundService(this@GameModeActivity, Intent(this@GameModeActivity, GameDetectionService::class.java))
-                                    Toast.makeText(this@GameModeActivity, "Game detection started.", Toast.LENGTH_SHORT).show()
-                                }
-                            }) { Text("START DETECTION") }
-                            Button(modifier = Modifier.weight(1f), onClick = {
-                                startService(Intent(this@GameModeActivity, GameDetectionService::class.java).setAction(GameDetectionService.ACTION_STOP))
-                                activeSession = recorder.activeSession()
-                                recentSessions = recorder.history().take(5)
-                            }) { Text("STOP") }
-                        }
-                        Text("Recent sessions", style = MaterialTheme.typography.titleMedium)
-                        recentSessions.forEach { session ->
-                            Text("${session.packageName} • ${if (session.endedAtMillis == null) "Active" else "Completed"}")
+                        item { Text("Recent sessions", style = MaterialTheme.typography.titleMedium) }
+                        items(recentSessions, key = { it.id }) { session ->
+                            Text("\${session.packageName} • \${if (session.endedAtMillis == null) "Active" else "Completed"}")
                         }
                     }
                 }
