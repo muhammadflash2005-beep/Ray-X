@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,10 +31,13 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.delay
 import com.rayx.gamemode.detection.GameDetectionManager
 import com.rayx.gamemode.detection.GameDetectionService
@@ -217,6 +221,13 @@ class GameModeActivity : ComponentActivity() {
                             val label = app.loadLabel(packageManager).toString()
                             GameCardSurface {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                val gameIcon = remember(app.packageName) { app.loadIcon(packageManager).toBitmap().asImageBitmap() }
+                                Image(
+                                    bitmap = gameIcon,
+                                    contentDescription = "$label icon",
+                                    modifier = Modifier.padding(end = 10.dp).size(42.dp),
+                                    contentScale = ContentScale.Fit
+                                )
                                 Checkbox(checked = app.packageName in selected, onCheckedChange = { checked ->
                                     selected = if (checked) selected + app.packageName else selected - app.packageName
                                     saved.edit().putStringSet(GameDetectionService.KEY_SELECTED_GAMES, selected).apply()
@@ -255,6 +266,11 @@ class GameModeActivity : ComponentActivity() {
                                         }
                                     }
                                 }
+                                TextButton(onClick = {
+                                    val launchIntent = packageManager.getLaunchIntentForPackage(app.packageName)
+                                    if (launchIntent != null) startActivity(launchIntent)
+                                    else Toast.makeText(this@GameModeActivity, "This game cannot be launched from NEXORA.", Toast.LENGTH_SHORT).show()
+                                }) { Text("PLAY") }
                             }
                             }
                         }
