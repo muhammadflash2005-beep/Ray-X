@@ -1,5 +1,5 @@
 {
-  "version": "8.10",
+  "version": "8.11",
   "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/latest/download/app-release.apk",
-  "notes": "NEXORA 8.10 updates PHANTOM Ghost Mode to suppress notification interruptions and pop-ups using Android Do Not Disturb. It preserves and restores the previous DND policy when Ghost Mode is turned off. Media, ringtone and alarm volume levels are never changed; volume buttons remain usable. Manual DND controls are separate while Ghost Mode is off."
+  "notes": "NEXORA 8.11 brings the PHANTOM animated circuit background across the entire app, including Home, Transfers, Apps, History and Settings. Background circuit colours follow the selected NEXORA theme."
 }
