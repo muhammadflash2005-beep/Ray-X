@@ -110,7 +110,7 @@ class GameOverlayService : Service() {
         var touchX = 0f
         var touchY = 0f
         var moved = false
-        panel.setOnTouchListener { _, event ->
+        header.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = params.x
