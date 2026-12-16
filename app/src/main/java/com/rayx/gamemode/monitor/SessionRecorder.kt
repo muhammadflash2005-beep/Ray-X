@@ -27,7 +27,7 @@ class SessionRecorder(context: Context) {
         require(packageName.isNotBlank()) { "A game package is required." }
         require(profileId.isNotBlank()) { "A profile is required." }
         val session = GameSession(UUID.randomUUID().toString(), packageName, profileId, nowMillis, null, null, null)
-        val records = readAll().filterNot { it.endedAtMillis == null }.toMutableList()
+        val records = closeOpenSessions(readAll(), nowMillis).toMutableList()
         records.add(session)
         persist(records)
         return session
@@ -103,5 +103,13 @@ class SessionRecorder(context: Context) {
     companion object {
         private const val KEY_HISTORY = "history"
         private const val MAX_HISTORY = 100
+
+        /** Close stale active records instead of silently dropping them on a new start. */
+        internal fun closeOpenSessions(records: List<GameSession>, nowMillis: Long): List<GameSession> =
+            records.map { session ->
+                if (session.endedAtMillis == null) {
+                    session.copy(endedAtMillis = nowMillis.coerceAtLeast(session.startedAtMillis))
+                } else session
+            }
     }
 }
