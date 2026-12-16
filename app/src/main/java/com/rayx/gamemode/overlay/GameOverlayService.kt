@@ -109,21 +109,26 @@ class GameOverlayService : Service() {
 
     private fun showOverlay() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val themePrefs = getSharedPreferences("rayx_theme", MODE_PRIVATE)
+        val panelBackground = themePrefs.getInt("background_rgb", 0xFF171717.toInt())
+        val accentColor = themePrefs.getInt("accent_rgb", 0xFFB32635.toInt())
         val panel = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(20, 16, 20, 16)
+            setPadding(16, 12, 16, 12)
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xF01B1B1B.toInt())
+                setColor((panelBackground and 0x00FFFFFF) or 0xF0000000.toInt())
                 cornerRadius = 28f
-                setStroke(2, 0xFFB32635.toInt())
+                setStroke(2, accentColor)
             }
         }
+        var expanded = false
         val header = TextView(this).apply {
-            text = "NEXORA  •  GAMEMODE"
+            text = "N  GAME ARENA   ▾"
             textSize = 13f
-            setTextColor(0xFFFFFFFF.toInt())
+            setTextColor(accentColor)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setPadding(0, 0, 0, 12)
+            setPadding(2, 2, 2, 4)
+            contentDescription = "Expand or collapse NEXORA Game Arena controls"
         }
         val details = TextView(this).apply {
             text = buildStatusText()
@@ -132,6 +137,7 @@ class GameOverlayService : Service() {
             setPadding(0, 0, 0, 12)
         }
         detailsView = details
+        details.visibility = android.view.View.GONE
         val openDashboard = android.widget.Button(this).apply {
             text = "OPEN GAMEMODE DASHBOARD"
             isAllCaps = false
@@ -149,6 +155,8 @@ class GameOverlayService : Service() {
                 stopSelf()
             }
         }
+        openDashboard.visibility = android.view.View.GONE
+        stop.visibility = android.view.View.GONE
         panel.addView(header)
         panel.addView(details)
         panel.addView(openDashboard)
@@ -197,11 +205,12 @@ class GameOverlayService : Service() {
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     if (!moved && event.action == MotionEvent.ACTION_UP) {
-                        details.text = if (details.text.toString().contains("active")) {
-                            "Session panel ready • Stop below to close"
-                        } else {
-                            "Floating game tools active"
-                        }
+                        expanded = !expanded
+                        details.visibility = if (expanded) android.view.View.VISIBLE else android.view.View.GONE
+                        openDashboard.visibility = if (expanded) android.view.View.VISIBLE else android.view.View.GONE
+                        stop.visibility = if (expanded) android.view.View.VISIBLE else android.view.View.GONE
+                        header.text = if (expanded) "N  GAME ARENA   ▴" else "N  GAME ARENA   ▾"
+                        if (expanded) details.text = buildStatusText()
                     }
                     true
                 }
