@@ -115,7 +115,14 @@ class GameDetectionManager(context: Context) {
             }
             if ((isForeground || isBackground) && event.timeStamp >= latestTime) {
                 latestTime = event.timeStamp
-                foreground = if (isForeground) event.packageName else null
+                if (isForeground) {
+                    // A resume always establishes the current foreground package.
+                    foreground = event.packageName
+                } else if (event.packageName == foreground) {
+                    // A pause/stop from an older app must not clear a newer
+                    // foreground app, especially when OEM events share timestamps.
+                    foreground = null
+                }
             }
         }
         return foreground to now
