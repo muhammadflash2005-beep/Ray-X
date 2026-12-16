@@ -1,5 +1,5 @@
 {
-  "version": "8.7",
+  "version": "8.8",
   "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/latest/download/app-release.apk",
-  "notes": "NEXORA 8.7 combines Ray-X file transfer with the integrated PHANTOM device-control centre. Includes the NEXORA name and supplied red arrow launcher icon, plus PHANTOM call-screening, carrier forwarding setup, Android Do Not Disturb controls, and network information."
+  "notes": "NEXORA 8.8 completes user-facing NEXORA branding and makes PHANTOM follow the selected NEXORA theme, including its animated circuit background, glow and moving accent pulses. Existing app identity, preferences and transfer compatibility are retained."
 }
