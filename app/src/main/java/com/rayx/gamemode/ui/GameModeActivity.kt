@@ -64,6 +64,7 @@ class GameModeActivity : ComponentActivity() {
                     var usageGranted by remember { mutableStateOf(detector.hasUsageAccess()) }
                     var profileChoice by remember { mutableStateOf(saved.getString("default_profile", "balanced") ?: "balanced") }
                     var searchQuery by remember { mutableStateOf("") }
+                    var customProfileName by remember { mutableStateOf("") }
                     val assignments = remember { mutableStateMapOf<String, String>().apply { putAll(repository.assignedGames()) } }
                     var suppressNotifications by remember { mutableStateOf(saved.getBoolean("suppress_notifications", false)) }
                     var notificationPolicyGranted by remember {
@@ -75,7 +76,7 @@ class GameModeActivity : ComponentActivity() {
                     var thermalReading by remember { mutableStateOf(thermalMonitor.read()) }
                     var performanceReading by remember { mutableStateOf(performanceMonitor.read()) }
                     var networkReading by remember { mutableStateOf(networkMonitor.read()) }
-                    val profiles = remember { repository.allProfiles() }
+                    val profiles = remember { mutableStateListOf<GameProfile>().apply { addAll(repository.allProfiles()) } }
                     val games = remember { detector.installedGames() }
                     val visibleGames = games.filter { it.loadLabel(packageManager).toString().contains(searchQuery, ignoreCase = true) }
 
@@ -159,9 +160,9 @@ class GameModeActivity : ComponentActivity() {
                                         Text("Profile: ${if (assignedId == "focus") "Focus" else profiles.firstOrNull { it.id == assignedId }?.displayName ?: "Balanced"}")
                                     }
                                     DropdownMenu(expanded = profileMenuOpen, onDismissRequest = { profileMenuOpen = false }) {
-                                        listOf("performance", "balanced", "battery", "focus").forEach { id ->
+                                        (profiles.map { it.id } + "focus").distinct().forEach { id ->
                                             DropdownMenuItem(
-                                                text = { Text(when (id) { "performance" -> "Performance"; "battery" -> "Battery Saver"; "focus" -> "Focus (DND)"; else -> "Balanced" }) },
+                                                text = { Text(when (id) { "focus" -> "Focus (DND)"; else -> profiles.firstOrNull { it.id == id }?.displayName ?: "Balanced" }) },
                                                 onClick = {
                                                     if (id == "focus") repository.saveCustomProfile(GameProfile(
                                                         id = "focus", displayName = "Focus", mode = GameProfileMode.CUSTOM,
@@ -174,6 +175,36 @@ class GameModeActivity : ComponentActivity() {
                                             )
                                         }
                                     }
+                                }
+                            }
+                        }
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("CREATE CUSTOM PROFILE", style = MaterialTheme.typography.titleMedium)
+                                    OutlinedTextField(
+                                        value = customProfileName,
+                                        onValueChange = { customProfileName = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("Profile name") },
+                                        singleLine = true
+                                    )
+                                    Button(onClick = {
+                                        val name = customProfileName.trim()
+                                        if (name.isNotEmpty()) {
+                                            val id = "custom_" + name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+                                            val profile = GameProfile(
+                                                id = id, displayName = name, mode = GameProfileMode.CUSTOM,
+                                                keepScreenOn = true, suppressNotifications = false
+                                            )
+                                            repository.saveCustomProfile(profile)
+                                            profiles.removeAll { it.id == id }
+                                            profiles.add(profile)
+                                            customProfileName = ""
+                                            Toast.makeText(this@GameModeActivity, "Custom profile saved.", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }, enabled = customProfileName.isNotBlank()) { Text("SAVE PROFILE") }
+                                    Text("Custom profiles are stored locally on this device.", style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
