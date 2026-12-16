@@ -20,7 +20,9 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="NEXORA" android:icon="@drawable/rayx_icon" android:allowBackup="false" android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
@@ -35,6 +37,9 @@
         <receiver android:name=".phantom.InstallStatusReceiver" android:exported="false" />
         <service android:name=".ReceiveService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <service android:name=".OutgoingTransferService" android:exported="false" android:foregroundServiceType="dataSync"/>
+        <service android:name=".gamemode.overlay.GameOverlayService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled floating GameMode controls overlay"/>
+        </service>
         <receiver android:name=".PackageChangeReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.PACKAGE_ADDED"/><action android:name="android.intent.action.PACKAGE_REPLACED"/><action android:name="android.intent.action.PACKAGE_REMOVED"/><data android:scheme="package"/></intent-filter></receiver>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="com.rayx.fileprovider" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
