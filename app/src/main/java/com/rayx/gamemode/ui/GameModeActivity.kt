@@ -37,6 +37,7 @@ import com.rayx.gamemode.detection.GameDetectionManager
 import com.rayx.gamemode.detection.GameDetectionService
 import com.rayx.gamemode.monitor.BatteryMonitor
 import com.rayx.gamemode.monitor.PerformanceMonitor
+import com.rayx.gamemode.monitor.DisplayModeAdvisor
 import com.rayx.gamemode.monitor.SessionRecorder
 import com.rayx.gamemode.monitor.ThermalMonitor
 import com.rayx.gamemode.network.NetworkMonitor
@@ -54,6 +55,7 @@ class GameModeActivity : ComponentActivity() {
         val thermalMonitor = ThermalMonitor(this)
         val performanceMonitor = PerformanceMonitor(this)
         val networkMonitor = NetworkMonitor(this)
+        val displayAdvisor = DisplayModeAdvisor(this)
 
         setContent {
             MaterialTheme {
@@ -77,6 +79,8 @@ class GameModeActivity : ComponentActivity() {
                     var thermalReading by remember { mutableStateOf(thermalMonitor.read()) }
                     var performanceReading by remember { mutableStateOf(performanceMonitor.read()) }
                     var networkReading by remember { mutableStateOf(networkMonitor.read()) }
+                    val displayModes = remember { displayAdvisor.supportedModes() }
+                    val currentRefreshRate = remember { displayAdvisor.currentRefreshRateHz() }
                     val profiles = remember { mutableStateListOf<GameProfile>().apply { addAll(repository.allProfiles()) } }
                     val games = remember { detector.installedGames() }
                     val visibleGames = games.filter { it.loadLabel(packageManager).toString().contains(searchQuery, ignoreCase = true) }
@@ -124,7 +128,8 @@ class GameModeActivity : ComponentActivity() {
                                     Text("Thermal state: ${thermalReading.statusLabel}")
                                     Text("App memory: ${performanceReading.processMemoryBytes?.let { "${it / (1024L * 1024L)} MB" } ?: "Unavailable"}")
                                     Text("Network: ${networkReading.networkType ?: "Offline / unavailable"} • RX ${networkReading.rxBytesPerSecond?.let { "${it / 1024L} KB/s" } ?: "Sampling"} • TX ${networkReading.txBytesPerSecond?.let { "${it / 1024L} KB/s" } ?: "Sampling"}")
-                                    Text("Game FPS: Not exposed by standard Android APIs on this device; no estimated FPS is shown.", style = MaterialTheme.typography.bodySmall)
+                                    Text("Display refresh: ${currentRefreshRate?.let { String.format("%.0f Hz", it) } ?: "Unavailable"} • Supported: ${displayModes.map { it.refreshRateHz.toInt() }.distinct().joinToString(", ").ifBlank { "Unavailable" }} Hz", style = MaterialTheme.typography.bodySmall)
+                                    Text("Refresh-rate information is advisory; GameMode does not force display modes. Game FPS is not exposed by standard Android APIs here, so no estimated FPS is shown.", style = MaterialTheme.typography.bodySmall)
                                     Button(onClick = {
                                         batteryReading = batteryMonitor.read()
                                         thermalReading = thermalMonitor.read()
