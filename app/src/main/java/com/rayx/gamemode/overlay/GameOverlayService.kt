@@ -22,7 +22,7 @@ import com.rayx.R
  */
 class GameOverlayService : Service() {
     private var windowManager: WindowManager? = null
-    private var overlayView: TextView? = null
+    private var overlayView: android.view.View? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -59,14 +59,37 @@ class GameOverlayService : Service() {
 
     private fun showOverlay() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        val label = TextView(this).apply {
-            text = "NEXORA  •  GameMode\nTap to close"
+        val panel = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(20, 16, 20, 16)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xF01B1B1B.toInt())
+                cornerRadius = 28f
+                setStroke(2, 0xFFB32635.toInt())
+            }
+        }
+        val header = TextView(this).apply {
+            text = "NEXORA  •  GAMEMODE"
             textSize = 13f
             setTextColor(0xFFFFFFFF.toInt())
-            setPadding(24, 16, 24, 16)
-            setBackgroundColor(0xE61B1B1B.toInt())
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(0, 0, 0, 12)
+        }
+        val details = TextView(this).apply {
+            text = "Floating game tools active"
+            textSize = 11f
+            setTextColor(0xFFCCCCCC.toInt())
+            setPadding(0, 0, 0, 12)
+        }
+        val stop = android.widget.Button(this).apply {
+            text = "STOP GAMEMODE"
+            isAllCaps = false
+            textSize = 12f
             setOnClickListener { stopSelf() }
         }
+        panel.addView(header)
+        panel.addView(details)
+        panel.addView(stop)
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         else
@@ -86,26 +109,41 @@ class GameOverlayService : Service() {
         var startY = 0
         var touchX = 0f
         var touchY = 0f
-        label.setOnTouchListener { _, event ->
+        var moved = false
+        panel.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = params.x
                     startY = params.y
                     touchX = event.rawX
                     touchY = event.rawY
+                    moved = false
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    params.x = startX - (event.rawX - touchX).toInt()
-                    params.y = startY + (event.rawY - touchY).toInt()
-                    windowManager?.updateViewLayout(label, params)
+                    val dx = event.rawX - touchX
+                    val dy = event.rawY - touchY
+                    if (kotlin.math.abs(dx) > 8f || kotlin.math.abs(dy) > 8f) moved = true
+                    params.x = startX - dx.toInt()
+                    params.y = startY + dy.toInt()
+                    windowManager?.updateViewLayout(panel, params)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (!moved && event.action == MotionEvent.ACTION_UP) {
+                        details.text = if (details.text.toString().contains("active")) {
+                            "Session panel ready • Stop below to close"
+                        } else {
+                            "Floating game tools active"
+                        }
+                    }
                     true
                 }
                 else -> false
             }
         }
-        overlayView = label
-        windowManager?.addView(label, params)
+        overlayView = panel
+        windowManager?.addView(panel, params)
     }
 
     override fun onDestroy() {
