@@ -10,6 +10,7 @@ on:
       - feature/transfer-item-icons
       - feature/remaining-platform-features
       - feature/nexora-gamemode-8.12
+      - feature/nexora-8.13-gamemode-redesign
       - fix/storage-usage-0.8.6
   workflow_dispatch:
 
