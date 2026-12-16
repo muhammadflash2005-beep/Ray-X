@@ -19,7 +19,7 @@ class InstallStatusReceiver : BroadcastReceiver() {
                 if (userAction != null) context.startActivity(userAction)
                 "Approve the Android installation prompt to finish updating."
             }
-            PackageInstaller.STATUS_SUCCESS -> "Ray-X updated successfully."
+            PackageInstaller.STATUS_SUCCESS -> "NEXORA updated successfully."
             else -> "Installation failed: " + (message ?: "unknown error")
         }
         Toast.makeText(context, text, Toast.LENGTH_LONG).show()

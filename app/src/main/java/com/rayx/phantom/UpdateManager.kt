@@ -17,7 +17,7 @@ import java.net.URL
 import kotlin.concurrent.thread
 
 object UpdateManager {
-    private const val RELEASES_URL = "https://api.github.com/repos/muhammadflash2005-beep/Ray-X/releases/latest"
+    private const val RELEASES_URL = "https://api.github.com/repos/muhammadflash2005-beep/NEXORA/releases/latest"
 
     data class Release(val version: String, val apkUrl: String, val notes: String)
 
@@ -34,7 +34,7 @@ object UpdateManager {
                 connection.connectTimeout = 10000
                 connection.readTimeout = 10000
                 connection.setRequestProperty("Accept", "application/vnd.github+json")
-                connection.setRequestProperty("User-Agent", "Ray-X-Android-Updater")
+                connection.setRequestProperty("User-Agent", "NEXORA-Android-Updater")
                 val body = connection.inputStream.bufferedReader().use { it.readText() }
                 connection.disconnect()
 
@@ -73,7 +73,7 @@ object UpdateManager {
         onError: (String) -> Unit
     ) {
         AlertDialog.Builder(activity)
-            .setTitle("Ray-X update available")
+            .setTitle("NEXORA update available")
             .setMessage("Version " + release.version + " is ready.\\n\\n" + release.notes.take(500) + "\\n\\nDownload and install?")
             .setNegativeButton("Later", null)
             .setPositiveButton("Update") { _, _ ->
@@ -81,7 +81,7 @@ object UpdateManager {
                     val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.packageName))
                     activity.startActivity(intent)
                     AlertDialog.Builder(activity)
-                        .setMessage("Allow Ray-X to install updates, then tap Check for Updates again.")
+                        .setMessage("Allow NEXORA to install updates, then tap Check for Updates again.")
                         .setPositiveButton("OK", null)
                         .show()
                     return@setPositiveButton
@@ -104,7 +104,7 @@ object UpdateManager {
                 val connection = URL(release.apkUrl).openConnection() as HttpURLConnection
                 connection.connectTimeout = 15000
                 connection.readTimeout = 30000
-                connection.setRequestProperty("User-Agent", "Ray-X-Android-Updater")
+                connection.setRequestProperty("User-Agent", "NEXORA-Android-Updater")
                 connection.connect()
                 val totalBytes = connection.contentLengthLong
                 val installer = activity.packageManager.packageInstaller
