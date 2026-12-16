@@ -65,15 +65,14 @@ class RestoreGuard(context: Context) {
 
     fun restoreDndIfUnchanged(): Boolean {
         if (Build.VERSION.SDK_INT < 23 || !prefs.contains(KEY_SNAPSHOT)) return false
+        // Keep the snapshot if access was revoked; a later app start can retry
+        // after the user grants Notification Policy Access again.
+        if (!hasNotificationPolicyAccess()) return false
 
         val originalFilter = prefs.getInt(KEY_SNAPSHOT, NotificationManager.INTERRUPTION_FILTER_ALL)
         val appliedFilter = prefs.getInt(KEY_APPLIED_FILTER, NotificationManager.INTERRUPTION_FILTER_PRIORITY)
         val currentFilter = notificationManager.currentInterruptionFilter
-        if (!hasNotificationPolicyAccess() || currentFilter != appliedFilter) {
-            // The user or Android changed DND while GameMode was active. Do not overwrite it.
-            clearSnapshot()
-            return false
-        }
+        val filterStillOurs = currentFilter == appliedFilter
 
         val currentPolicy = notificationManager.notificationPolicy
         val policyStillOurs =
@@ -82,6 +81,9 @@ class RestoreGuard(context: Context) {
             currentPolicy.priorityMessageSenders == prefs.getInt(KEY_APPLIED_MESSAGE_SENDERS, -1) &&
             currentPolicy.suppressedVisualEffects == prefs.getInt(KEY_APPLIED_SUPPRESSED, -1)
 
+        // Restore each setting independently. If the user changed the DND
+        // filter, leave that choice untouched; if the policy is still exactly
+        // ours, roll it back so no GameMode policy is left behind.
         val restored = runCatching {
             if (policyStillOurs) {
                 val originalPolicy = NotificationManager.Policy(
@@ -92,7 +94,9 @@ class RestoreGuard(context: Context) {
                 )
                 notificationManager.setNotificationPolicy(originalPolicy)
             }
-            notificationManager.setInterruptionFilter(originalFilter)
+            if (filterStillOurs) {
+                notificationManager.setInterruptionFilter(originalFilter)
+            }
             true
         }.getOrDefault(false)
 
