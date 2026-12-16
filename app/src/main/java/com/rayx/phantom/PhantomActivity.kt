@@ -1114,11 +1114,7 @@ class PhantomActivity : Activity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_NOTIFICATION_PERMISSION) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                applyPhantomDndAndEnable()
-            } else {
-                ghostStatus.text = "Notification permission is needed for the active status icon"
-            }
+            ghostStatus.text = "Ghost Mode does not require notification permission. Call protection works without changing DND or volume."
         } else if (requestCode == REQUEST_NETWORK_PERMISSIONS) {
             networkPermissionPromptShown = false
             refreshNetworkInfo()
