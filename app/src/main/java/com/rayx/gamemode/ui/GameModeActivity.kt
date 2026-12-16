@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.net.Uri
 import android.widget.Toast
+import android.app.NotificationManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -53,6 +55,10 @@ class GameModeActivity : ComponentActivity() {
                     var selected by remember { mutableStateOf(saved.getStringSet(GameDetectionService.KEY_SELECTED_GAMES, emptySet()).orEmpty().toSet()) }
                     var usageGranted by remember { mutableStateOf(detector.hasUsageAccess()) }
                     var profileChoice by remember { mutableStateOf("balanced") }
+                    var suppressNotifications by remember { mutableStateOf(false) }
+                    var notificationPolicyGranted by remember {
+                        mutableStateOf(getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted)
+                    }
                     var activeSession by remember { mutableStateOf(recorder.activeSession()) }
                     var recentSessions by remember { mutableStateOf(recorder.history().take(5)) }
                     var batteryReading by remember { mutableStateOf(batteryMonitor.read()) }
@@ -88,6 +94,7 @@ class GameModeActivity : ComponentActivity() {
                                     activeSession = recorder.activeSession()
                                     recentSessions = recorder.history().take(5)
                                     usageGranted = detector.hasUsageAccess()
+                                    notificationPolicyGranted = getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
                                 }) { Text("REFRESH STATUS") }
                             }
                         }
@@ -99,7 +106,15 @@ class GameModeActivity : ComponentActivity() {
                                     Checkbox(checked = app.packageName in selected, onCheckedChange = { checked ->
                                         selected = if (checked) selected + app.packageName else selected - app.packageName
                                         saved.edit().putStringSet(GameDetectionService.KEY_SELECTED_GAMES, selected).apply()
-                                        repository.assignGame(app.packageName, profileChoice)
+                                        if (suppressNotifications) {
+                                            repository.saveCustomProfile(com.rayx.gamemode.profile.GameProfile(
+                                                id = "focus", displayName = "Focus", mode = com.rayx.gamemode.profile.GameProfileMode.CUSTOM,
+                                                keepScreenOn = true, suppressNotifications = true
+                                            ))
+                                            repository.assignGame(app.packageName, "focus")
+                                        } else {
+                                            repository.assignGame(app.packageName, profileChoice)
+                                        }
                                     })
                                     Column(Modifier.weight(1f)) {
                                         Text(label)
@@ -113,8 +128,33 @@ class GameModeActivity : ComponentActivity() {
                             listOf("performance", "balanced", "battery").forEach { id ->
                                 Button(onClick = {
                                     profileChoice = id
-                                    selected.forEach { repository.assignGame(it, id) }
+                                    if (!suppressNotifications) selected.forEach { repository.assignGame(it, id) }
                                 }) { Text(profiles.firstOrNull { it.id == id }?.displayName ?: id) }
+                            }
+                        }
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("FOCUS / DND")
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Suppress notifications during selected games", modifier = Modifier.weight(1f))
+                                    Switch(checked = suppressNotifications, onCheckedChange = { enabled ->
+                                        suppressNotifications = enabled
+                                        if (enabled) {
+                                            repository.saveCustomProfile(com.rayx.gamemode.profile.GameProfile(
+                                                id = "focus", displayName = "Focus", mode = com.rayx.gamemode.profile.GameProfileMode.CUSTOM,
+                                                keepScreenOn = true, suppressNotifications = true
+                                            ))
+                                        }
+                                        selected.forEach { packageName ->
+                                            repository.assignGame(packageName, if (enabled) "focus" else profileChoice)
+                                        }
+                                    })
+                                }
+                                Text(if (notificationPolicyGranted) "Notification policy access: enabled" else "Notification policy access: required only for DND")
+                                Button(onClick = {
+                                    startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                                }) { Text("DND PERMISSION SETTINGS") }
+                                Text("GameMode changes notification interruption only. It does not lower media, ringtone or alarm volume.", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                         Text("Active session: ${activeSession?.packageName ?: "none"}")
