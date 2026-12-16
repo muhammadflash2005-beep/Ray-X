@@ -52,7 +52,7 @@ object UpdateManager {
                 }
 
                 when {
-                    apkUrl.isNullOrBlank() -> Result.Failed("The latest release has no app-release.apk")
+                    apkUrl.isNullOrBlank() -> Result.Failed("The latest release has no app-debug.apk")
                     compareVersions(tag, BuildConfig.VERSION_NAME) > 0 ->
                         Result.Available(Release(tag, apkUrl!!, json.optString("body")))
                     else -> Result.Current
