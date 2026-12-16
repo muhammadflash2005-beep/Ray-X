@@ -1,5 +1,5 @@
 {
-  "version": "8.9",
+  "version": "8.10",
   "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/latest/download/app-release.apk",
-  "notes": "NEXORA 8.9 fixes PHANTOM Ghost Mode so it only handles calls and never changes phone volume, audio streams or Android Do Not Disturb. Any Do Not Disturb settings previously changed by PHANTOM are restored when permission allows. Manual DND controls remain separate."
+  "notes": "NEXORA 8.10 updates PHANTOM Ghost Mode to suppress notification interruptions and pop-ups using Android Do Not Disturb. It preserves and restores the previous DND policy when Ghost Mode is turned off. Media, ringtone and alarm volume levels are never changed; volume buttons remain usable. Manual DND controls are separate while Ghost Mode is off."
 }
