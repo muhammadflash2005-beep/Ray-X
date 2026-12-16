@@ -59,9 +59,20 @@ class GameDetectionManager(context: Context) {
         var lastPackage: String? = null
         var candidatePackage: String? = null
         var candidateSince = 0L
+        var knownForeground: String? = null
+        var lastQueryTime = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
         while (true) {
             val now = System.currentTimeMillis()
-            val foreground = if (hasUsageAccess()) queryForegroundPackage(now)?.takeIf { it in selectedPackages } else null
+            if (hasUsageAccess()) {
+                val result = queryForegroundPackage(now, lastQueryTime, knownForeground)
+                knownForeground = result.first
+                // Keep a small overlap to avoid missing events at the polling boundary.
+                lastQueryTime = (now - 2_000L).coerceAtLeast(lastQueryTime)
+            } else {
+                knownForeground = null
+                lastQueryTime = now - 2_000L
+            }
+            val foreground = knownForeground?.takeIf { it in selectedPackages }
             if (foreground != candidatePackage) {
                 candidatePackage = foreground
                 candidateSince = now
@@ -77,13 +88,18 @@ class GameDetectionManager(context: Context) {
     }.distinctUntilChanged()
 
     @Suppress("DEPRECATION")
-    private fun queryForegroundPackage(now: Long): String? {
-        // Search a full day: a game may remain foreground for much longer than
-        // the polling interval, with no new UsageEvents emitted while it stays open.
-        val events = usageStats.queryEvents(now - 24L * 60L * 60L * 1000L, now)
+    private fun queryForegroundPackage(
+        now: Long,
+        fromTime: Long,
+        currentForeground: String?
+    ): Pair<String?, Long> {
+        // Bootstrap from a day of history once, then process only the recent event
+        // window. This keeps long-running games visible without rescanning a full day
+        // every second.
+        val events = usageStats.queryEvents(fromTime, now)
         val event = UsageEvents.Event()
-        var foreground: String? = null
-        var latestTime = 0L
+        var foreground = currentForeground
+        var latestTime = fromTime
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             val isForeground = if (Build.VERSION.SDK_INT >= 29) {
@@ -102,6 +118,6 @@ class GameDetectionManager(context: Context) {
                 foreground = if (isForeground) event.packageName else null
             }
         }
-        return foreground
+        return foreground to now
     }
 }
