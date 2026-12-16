@@ -184,7 +184,7 @@ class GameModeActivity : ComponentActivity() {
                                     Button(onClick = {
                                         profileChoice = id
                                         saved.edit().putString("default_profile", id).apply()
-                                        if (!suppressNotifications) selected.forEach { packageName -> assignments[packageName] = id; repository.assignGame(packageName, id) }
+
                                     }) { Text(profiles.firstOrNull { it.id == id }?.displayName ?: id) }
                                 }
                             }
