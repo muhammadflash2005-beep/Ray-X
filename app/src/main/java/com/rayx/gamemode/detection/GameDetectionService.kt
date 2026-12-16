@@ -28,6 +28,8 @@ class GameDetectionService : Service() {
     override fun onCreate() {
         super.onCreate()
         controller = GameSessionController(this)
+        // Recover any session/DND snapshot left behind by a prior process death.
+        controller.stop()
         createNotificationChannel()
         startAsForeground()
     }
