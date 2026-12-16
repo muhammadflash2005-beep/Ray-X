@@ -9,6 +9,7 @@ on:
       - feature/solo-leveling-system
       - feature/transfer-item-icons
       - feature/remaining-platform-features
+      - feature/nexora-gamemode-8.12
       - fix/storage-usage-0.8.6
   workflow_dispatch:
 
