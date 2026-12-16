@@ -244,7 +244,7 @@ class PhantomActivity : Activity() {
         }
         when (page) {
             "Home" -> {
-                heading("Ghost Mode", "Call handling status and activation.")
+                heading("Ghost Mode", "Call protection with notification interruption blocking.")
                 val control = card()
                 control.gravity = Gravity.CENTER_HORIZONTAL
                 ghostStatus = TextView(this).apply {
@@ -761,7 +761,7 @@ class PhantomActivity : Activity() {
             return
         }
         if (!isSetupReady()) {
-            statusDetail.text = "Verify call forwarding first. Do Not Disturb is optional and does not block Ghost Mode."
+            statusDetail.text = "Verify call forwarding first. Allow Android DND access so Ghost Mode can suppress notification interruptions without changing volume."
             refreshSetupUi()
             return
         }
@@ -890,14 +890,20 @@ class PhantomActivity : Activity() {
                 .show()
             return
         }
+        if (getSharedPreferences("phantom_settings", MODE_PRIVATE)
+                .getBoolean("ghost_mode_enabled", false)) {
+            AlertDialog.Builder(this)
+                .setMessage("Ghost Mode is currently managing Do Not Disturb. Turn Ghost Mode off before changing DND manually.")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
         val currentlyOn = nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
         try {
             nm.setInterruptionFilter(
                 if (currentlyOn) NotificationManager.INTERRUPTION_FILTER_ALL
                 else NotificationManager.INTERRUPTION_FILTER_PRIORITY
             )
-            getSharedPreferences("phantom_settings", MODE_PRIVATE).edit()
-                .putBoolean("dnd_changed_by_phantom", false).apply()
             refreshDndUi()
         } catch (_: SecurityException) {
             AlertDialog.Builder(this)
@@ -926,11 +932,51 @@ class PhantomActivity : Activity() {
     }
 
     private fun requestNotificationPermissionThenEnable() {
-        // Ghost Mode is call screening only. Do not request notification access,
-        // change Android Do Not Disturb, or alter any volume/audio stream.
+        val nm = getSystemService(NotificationManager::class.java)
+        if (!nm.isNotificationPolicyAccessGranted) {
+            AlertDialog.Builder(this)
+                .setTitle("Allow notification control")
+                .setMessage("Ghost Mode needs Android DND access to suppress notification alerts and pop-ups. It will not change media, ringtone or alarm volume, and your volume buttons will remain usable.")
+                .setNegativeButton("Not now", null)
+                .setPositiveButton("Open settings") { _, _ -> openDndSetup() }
+                .show()
+            return
+        }
         restorePhantomDndIfNeeded()
+        if (!enableGhostModeDnd()) return
         setGhostModeEnabled(true)
-        statusDetail.text = "Ghost Mode is active. Phone volume and Do Not Disturb settings are unchanged."
+        statusDetail.text = "Ghost Mode is active. Notification alerts and pop-ups are suppressed; volume levels and volume buttons are unchanged."
+    }
+
+    private fun enableGhostModeDnd(): Boolean {
+        val nm = getSystemService(NotificationManager::class.java)
+        val prefs = getSharedPreferences("phantom_settings", MODE_PRIVATE)
+        if (!prefs.getBoolean("dnd_changed_by_phantom", false)) {
+            val previous = nm.notificationPolicy
+            prefs.edit()
+                .putInt("previous_dnd_categories", previous.priorityCategories)
+                .putInt("previous_dnd_call_senders", previous.priorityCallSenders)
+                .putInt("previous_dnd_message_senders", previous.priorityMessageSenders)
+                .putInt("previous_dnd_suppressed_effects", previous.suppressedVisualEffects)
+                .putInt("previous_dnd_filter", nm.currentInterruptionFilter)
+                .putBoolean("dnd_changed_by_phantom", true)
+                .commit()
+        }
+        val suppressedPopups =
+            NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK or
+            NotificationManager.Policy.SUPPRESSED_EFFECT_FULL_SCREEN_INTENT
+        return try {
+            // Empty priority categories suppress notification interruptions.
+            // This changes DND policy only; it never writes to an audio stream or volume.
+            nm.notificationPolicy = NotificationManager.Policy(0, 0, 0, suppressedPopups)
+            nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+            refreshDndUi()
+            true
+        } catch (_: SecurityException) {
+            restorePhantomDndIfNeeded()
+            statusDetail.text = "Android did not allow Ghost Mode to enable notification suppression. Check DND access and try again."
+            false
+        }
     }
 
     private fun restorePhantomDndIfNeeded() {
@@ -991,7 +1037,7 @@ class PhantomActivity : Activity() {
             .putBoolean("forwarding_sim2_enabled_by_phantom", false)
             .putBoolean("forwarding_sim2_skipped", false).apply()
         setGhostModeEnabled(false)
-        statusDetail.text = "Ghost Mode is off. PHANTOM-managed Do Not Disturb settings have been restored when permitted."
+        statusDetail.text = "Ghost Mode is off. Your previous Android DND policy has been restored; volume levels were never changed."
     }
 
     private fun setGhostModeEnabled(enabled: Boolean) {
@@ -1015,8 +1061,8 @@ class PhantomActivity : Activity() {
         }
         val hasDestination = !prefs.getString("forward_destination_number", null).isNullOrBlank()
         ghostStatus.text = when {
-            enabled && hasDestination -> "●  GHOST MODE ACTIVE · DND POP-UP BLOCKING ON"
-            enabled -> "●  REJECTION FALLBACK ACTIVE · SELECT A DESTINATION"
+            enabled && hasDestination -> "●  GHOST MODE ACTIVE · NOTIFICATION DND ON"
+            enabled -> "●  CALL PROTECTION ACTIVE · SELECT A DESTINATION"
             !roleHeld -> "Call-screening access is required first"
             else -> "○  Ghost Mode is off"
         }
