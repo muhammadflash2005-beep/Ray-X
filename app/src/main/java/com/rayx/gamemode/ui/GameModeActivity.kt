@@ -98,11 +98,11 @@ class GameModeActivity : ComponentActivity() {
                             Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Text("DEVICE STATUS", style = MaterialTheme.typography.titleMedium)
-                                    Text("Battery: \${batteryReading.percent?.let { "$it%" } ?: "Unavailable"} • \${if (batteryReading.isCharging == true) "Charging" else if (batteryReading.isCharging == false) "On battery" else "Power state unavailable"}")
-                                    Text("Battery temperature: \${batteryReading.temperatureCelsius?.let { String.format("%.1f°C", it) } ?: "Unavailable"}")
-                                    Text("Thermal state: \${thermalReading.statusLabel}")
-                                    Text("App memory: \${performanceReading.processMemoryBytes?.let { "\${it / (1024L * 1024L)} MB" } ?: "Unavailable"}")
-                                    Text("Network: \${networkReading.networkType ?: "Offline / unavailable"} • RX \${networkReading.rxBytesPerSecond?.let { "\${it / 1024L} KB/s" } ?: "Sampling"} • TX \${networkReading.txBytesPerSecond?.let { "\${it / 1024L} KB/s" } ?: "Sampling"}")
+                                    Text("Battery: ${batteryReading.percent?.let { "$it%" } ?: "Unavailable"} • ${if (batteryReading.isCharging == true) "Charging" else if (batteryReading.isCharging == false) "On battery" else "Power state unavailable"}")
+                                    Text("Battery temperature: ${batteryReading.temperatureCelsius?.let { String.format("%.1f°C", it) } ?: "Unavailable"}")
+                                    Text("Thermal state: ${thermalReading.statusLabel}")
+                                    Text("App memory: ${performanceReading.processMemoryBytes?.let { "${it / (1024L * 1024L)} MB" } ?: "Unavailable"}")
+                                    Text("Network: ${networkReading.networkType ?: "Offline / unavailable"} • RX ${networkReading.rxBytesPerSecond?.let { "${it / 1024L} KB/s" } ?: "Sampling"} • TX ${networkReading.txBytesPerSecond?.let { "${it / 1024L} KB/s" } ?: "Sampling"}")
                                     Text("Game FPS: Not exposed by standard Android APIs on this device; no estimated FPS is shown.", style = MaterialTheme.typography.bodySmall)
                                     Button(onClick = {
                                         batteryReading = batteryMonitor.read()
@@ -117,7 +117,7 @@ class GameModeActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        item { Text("YOUR GAMES (\${games.size})", style = MaterialTheme.typography.titleMedium) }
+                        item { Text("YOUR GAMES (${games.size})", style = MaterialTheme.typography.titleMedium) }
                         items(games, key = { it.packageName }) { app ->
                             val label = app.loadLabel(packageManager).toString()
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -179,7 +179,7 @@ class GameModeActivity : ComponentActivity() {
                             }
                         }
                         item {
-                            Text("Active session: \${activeSession?.packageName ?: "none"}")
+                            Text("Active session: ${activeSession?.packageName ?: "none"}")
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(modifier = Modifier.weight(1f), onClick = {
                                     usageGranted = detector.hasUsageAccess()
@@ -202,7 +202,7 @@ class GameModeActivity : ComponentActivity() {
                         }
                         item { Text("Recent sessions", style = MaterialTheme.typography.titleMedium) }
                         items(recentSessions, key = { it.id }) { session ->
-                            Text("\${session.packageName} • \${if (session.endedAtMillis == null) "Active" else "Completed"}")
+                            Text("${session.packageName} • ${if (session.endedAtMillis == null) "Active" else "Completed"}")
                         }
                     }
                 }
