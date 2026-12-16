@@ -8,6 +8,8 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -82,6 +84,34 @@ class GameModeActivity : ComponentActivity() {
                     val displayModes = remember { displayAdvisor.supportedModes() }
                     val currentRefreshRate = remember { displayAdvisor.currentRefreshRateHz() }
                     val profiles = remember { mutableStateListOf<GameProfile>().apply { addAll(repository.allProfiles()) } }
+                    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+                        if (uri != null) {
+                            val result = runCatching {
+                                val csv = buildString {
+                                    appendLine("package,profile,started_at,ended_at,duration_seconds,peak_battery_temperature_c,highest_thermal_status")
+                                    recorder.history().forEach { session ->
+                                        val duration = session.durationMillis ?: (System.currentTimeMillis() - session.startedAtMillis).coerceAtLeast(0L)
+                                        val values = listOf(
+                                            session.packageName, session.profileId,
+                                            session.startedAtMillis.toString(), session.endedAtMillis?.toString().orEmpty(),
+                                            (duration / 1000L).toString(),
+                                            session.peakBatteryTemperatureCelsius?.toString().orEmpty(),
+                                            session.highestThermalStatus?.toString().orEmpty()
+                                        )
+                                        appendLine(values.joinToString(",") { value -> "\"" + value.replace("\"", "\"\"") + "\"" })
+                                    }
+                                }
+                                contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(csv) }
+                                    ?: error("Could not open the selected file.")
+                            }
+                            Toast.makeText(
+                                this@GameModeActivity,
+                                if (result.isSuccess) "Session CSV exported." else "CSV export failed.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+
                     val games = remember { detector.installedGames() }
                     val visibleGames = games.filter { it.loadLabel(packageManager).toString().contains(searchQuery, ignoreCase = true) }
 
@@ -290,7 +320,16 @@ class GameModeActivity : ComponentActivity() {
                                 }) { Text("STOP") }
                             }
                         }
-                        item { Text("Recent sessions", style = MaterialTheme.typography.titleMedium) }
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("Recent sessions", style = MaterialTheme.typography.titleMedium)
+                                Button(onClick = { exportLauncher.launch("nexora-gamemode-sessions.csv") }) { Text("EXPORT CSV") }
+                            }
+                        }
                         items(recentSessions, key = { it.id }) { session ->
                             Text("${session.packageName} • ${if (session.endedAtMillis == null) "Active" else "Completed"}")
                         }
