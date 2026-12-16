@@ -22,6 +22,10 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -59,6 +63,8 @@ class GameModeActivity : ComponentActivity() {
                     }
                     var usageGranted by remember { mutableStateOf(detector.hasUsageAccess()) }
                     var profileChoice by remember { mutableStateOf(saved.getString("default_profile", "balanced") ?: "balanced") }
+                    var searchQuery by remember { mutableStateOf("") }
+                    val assignments = remember { mutableStateMapOf<String, String>().apply { putAll(repository.assignedGames()) } }
                     var suppressNotifications by remember { mutableStateOf(saved.getBoolean("suppress_notifications", false)) }
                     var notificationPolicyGranted by remember {
                         mutableStateOf(getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted)
@@ -71,6 +77,7 @@ class GameModeActivity : ComponentActivity() {
                     var networkReading by remember { mutableStateOf(networkMonitor.read()) }
                     val profiles = remember { repository.allProfiles() }
                     val games = remember { detector.installedGames() }
+                    val visibleGames = games.filter { it.loadLabel(packageManager).toString().contains(searchQuery, ignoreCase = true) }
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().padding(18.dp),
@@ -117,26 +124,56 @@ class GameModeActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        item { Text("YOUR GAMES (${games.size})", style = MaterialTheme.typography.titleMedium) }
-                        items(games, key = { it.packageName }) { app ->
+                        item {
+                            Text("YOUR GAMES (${games.size})", style = MaterialTheme.typography.titleMedium)
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Search installed apps") },
+                                singleLine = true
+                            )
+                        }
+                        items(visibleGames, key = { it.packageName }) { app ->
                             val label = app.loadLabel(packageManager).toString()
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(checked = app.packageName in selected, onCheckedChange = { checked ->
                                     selected = if (checked) selected + app.packageName else selected - app.packageName
                                     saved.edit().putStringSet(GameDetectionService.KEY_SELECTED_GAMES, selected).apply()
+                                    val assigned = if (suppressNotifications) "focus" else assignments[app.packageName] ?: profileChoice
                                     if (suppressNotifications) {
                                         repository.saveCustomProfile(GameProfile(
                                             id = "focus", displayName = "Focus", mode = GameProfileMode.CUSTOM,
                                             keepScreenOn = true, suppressNotifications = true
                                         ))
-                                        repository.assignGame(app.packageName, "focus")
-                                    } else {
-                                        repository.assignGame(app.packageName, profileChoice)
                                     }
+                                    assignments[app.packageName] = assigned
+                                    repository.assignGame(app.packageName, assigned)
                                 })
                                 Column(Modifier.weight(1f)) {
                                     Text(label)
                                     Text(app.packageName, style = MaterialTheme.typography.labelSmall)
+                                    var profileMenuOpen by remember(app.packageName) { mutableStateOf(false) }
+                                    val assignedId = assignments[app.packageName] ?: "balanced"
+                                    TextButton(onClick = { profileMenuOpen = true }) {
+                                        Text("Profile: ${if (assignedId == "focus") "Focus" else profiles.firstOrNull { it.id == assignedId }?.displayName ?: "Balanced"}")
+                                    }
+                                    DropdownMenu(expanded = profileMenuOpen, onDismissRequest = { profileMenuOpen = false }) {
+                                        listOf("performance", "balanced", "battery", "focus").forEach { id ->
+                                            DropdownMenuItem(
+                                                text = { Text(when (id) { "performance" -> "Performance"; "battery" -> "Battery Saver"; "focus" -> "Focus (DND)"; else -> "Balanced" }) },
+                                                onClick = {
+                                                    if (id == "focus") repository.saveCustomProfile(GameProfile(
+                                                        id = "focus", displayName = "Focus", mode = GameProfileMode.CUSTOM,
+                                                        keepScreenOn = true, suppressNotifications = true
+                                                    ))
+                                                    assignments[app.packageName] = id
+                                                    repository.assignGame(app.packageName, id)
+                                                    profileMenuOpen = false
+                                                }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -147,7 +184,7 @@ class GameModeActivity : ComponentActivity() {
                                     Button(onClick = {
                                         profileChoice = id
                                         saved.edit().putString("default_profile", id).apply()
-                                        if (!suppressNotifications) selected.forEach { repository.assignGame(it, id) }
+                                        if (!suppressNotifications) selected.forEach { packageName -> assignments[packageName] = id; repository.assignGame(packageName, id) }
                                     }) { Text(profiles.firstOrNull { it.id == id }?.displayName ?: id) }
                                 }
                             }
@@ -168,7 +205,9 @@ class GameModeActivity : ComponentActivity() {
                                                 ))
                                             }
                                             selected.forEach { packageName ->
-                                                repository.assignGame(packageName, if (enabled) "focus" else profileChoice)
+                                                val id = if (enabled) "focus" else profileChoice
+                                                assignments[packageName] = id
+                                                repository.assignGame(packageName, id)
                                             }
                                         })
                                     }
