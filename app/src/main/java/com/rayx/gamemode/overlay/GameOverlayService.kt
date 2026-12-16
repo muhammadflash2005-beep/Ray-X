@@ -15,6 +15,8 @@ import android.view.WindowManager
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import com.rayx.R
+import com.rayx.gamemode.monitor.SessionRecorder
+import com.rayx.gamemode.detection.GameDetectionService
 
 /**
  * Minimal opt-in game overlay. It is started only after the user grants
@@ -76,7 +78,7 @@ class GameOverlayService : Service() {
             setPadding(0, 0, 0, 12)
         }
         val details = TextView(this).apply {
-            text = "Floating game tools active"
+            text = SessionRecorder(this@GameOverlayService).activeSession()?.let { "Active: ${it.packageName}" } ?: "Monitoring selected games"
             textSize = 11f
             setTextColor(0xFFCCCCCC.toInt())
             setPadding(0, 0, 0, 12)
@@ -85,7 +87,10 @@ class GameOverlayService : Service() {
             text = "STOP GAMEMODE"
             isAllCaps = false
             textSize = 12f
-            setOnClickListener { stopSelf() }
+            setOnClickListener {
+                stopService(Intent(this@GameOverlayService, GameDetectionService::class.java))
+                stopSelf()
+            }
         }
         panel.addView(header)
         panel.addView(details)
