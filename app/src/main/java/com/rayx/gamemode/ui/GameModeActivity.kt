@@ -46,6 +46,12 @@ import com.rayx.gamemode.network.NetworkMonitor
 import com.rayx.gamemode.profile.GameProfile
 import com.rayx.gamemode.profile.GameProfileMode
 import com.rayx.gamemode.profile.GameProfileRepository
+import com.rayx.RayXThemeTokens
+import com.rayx.buildRayXPalette
+import com.rayx.LocalRayXPalette
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
 
 class GameModeActivity : ComponentActivity() {
     private var refreshPermissionState: (() -> Unit)? = null
@@ -66,8 +72,14 @@ class GameModeActivity : ComponentActivity() {
         val networkMonitor = NetworkMonitor(this)
         val displayAdvisor = DisplayModeAdvisor(this)
 
+        val themePrefs = getSharedPreferences("rayx_theme", MODE_PRIVATE)
+        val storedBackground = themePrefs.getInt("background_rgb", RayXThemeTokens.DarkThemes.first().background)
+        val storedAccent = themePrefs.getInt("accent_rgb", RayXThemeTokens.DarkThemes.first().accent)
+        val appPalette = buildRayXPalette(storedBackground, storedAccent)
         setContent {
-            MaterialTheme {
+            CompositionLocalProvider(LocalRayXPalette provides appPalette) {
+                val scheme = if (appPalette.isDark) darkColorScheme(primary = appPalette.accent, background = appPalette.background, surface = appPalette.panel, onBackground = appPalette.text, onSurface = appPalette.text) else lightColorScheme(primary = appPalette.accent, background = appPalette.background, surface = appPalette.panel, onBackground = appPalette.text, onSurface = appPalette.text)
+                MaterialTheme(colorScheme = scheme) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val saved = remember { getSharedPreferences(GameDetectionService.PREFS, MODE_PRIVATE) }
                     var selected by remember {
@@ -151,8 +163,7 @@ class GameModeActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         item {
-                            Text("GAMEMODE", style = MaterialTheme.typography.headlineMedium)
-                            Text("Choose which games NEXORA should detect. Monitoring runs only while you enable it.")
+                            GameModeHeroHeader(gameCount = games.size, selectedCount = selected.size)
                         }
                         item {
                             Card(Modifier.fillMaxWidth()) {
@@ -204,6 +215,7 @@ class GameModeActivity : ComponentActivity() {
                         }
                         items(visibleGames, key = { it.packageName }) { app ->
                             val label = app.loadLabel(packageManager).toString()
+                            GameCardSurface {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(checked = app.packageName in selected, onCheckedChange = { checked ->
                                     selected = if (checked) selected + app.packageName else selected - app.packageName
@@ -243,6 +255,7 @@ class GameModeActivity : ComponentActivity() {
                                         }
                                     }
                                 }
+                            }
                             }
                         }
                         item {
@@ -353,6 +366,7 @@ class GameModeActivity : ComponentActivity() {
                             Text("${session.packageName} • ${if (session.endedAtMillis == null) "Active" else "Completed"}")
                         }
                     }
+                }
                 }
             }
         }
