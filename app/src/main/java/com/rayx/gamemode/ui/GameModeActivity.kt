@@ -48,6 +48,13 @@ import com.rayx.gamemode.profile.GameProfileMode
 import com.rayx.gamemode.profile.GameProfileRepository
 
 class GameModeActivity : ComponentActivity() {
+    private var refreshPermissionState: (() -> Unit)? = null
+
+    override fun onResume() {
+        super.onResume()
+        refreshPermissionState?.invoke()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val detector = GameDetectionManager(this)
@@ -84,6 +91,18 @@ class GameModeActivity : ComponentActivity() {
                     val displayModes = remember { displayAdvisor.supportedModes() }
                     val currentRefreshRate = remember { displayAdvisor.currentRefreshRateHz() }
                     val profiles = remember { mutableStateListOf<GameProfile>().apply { addAll(repository.allProfiles()) } }
+                    SideEffect {
+                        refreshPermissionState = {
+                            usageGranted = detector.hasUsageAccess()
+                            notificationPolicyGranted = getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
+                            batteryReading = batteryMonitor.read()
+                            thermalReading = thermalMonitor.read()
+                            performanceReading = performanceMonitor.read()
+                            networkReading = networkMonitor.read()
+                            activeSession = recorder.activeSession()
+                            recentSessions = recorder.history().take(5)
+                        }
+                    }
                     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
                         if (uri != null) {
                             val result = runCatching {
