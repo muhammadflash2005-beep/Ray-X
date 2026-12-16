@@ -1,5 +1,5 @@
 {
-  "version": "8.8",
+  "version": "8.9",
   "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/latest/download/app-release.apk",
-  "notes": "NEXORA 8.8 completes user-facing NEXORA branding and makes PHANTOM follow the selected NEXORA theme, including its animated circuit background, glow and moving accent pulses. Existing app identity, preferences and transfer compatibility are retained."
+  "notes": "NEXORA 8.9 fixes PHANTOM Ghost Mode so it only handles calls and never changes phone volume, audio streams or Android Do Not Disturb. Any Do Not Disturb settings previously changed by PHANTOM are restored when permission allows. Manual DND controls remain separate."
 }
