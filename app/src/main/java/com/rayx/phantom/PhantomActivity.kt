@@ -1055,9 +1055,16 @@ class PhantomActivity : Activity() {
         val prefs = getSharedPreferences("phantom_settings", MODE_PRIVATE)
         var enabled = prefs.getBoolean("ghost_mode_enabled", false)
         if (!roleHeld && enabled) {
+            restorePhantomDndIfNeeded()
             prefs.edit().putBoolean("ghost_mode_enabled", false).commit()
             getSystemService(NotificationManager::class.java).cancel(GHOST_NOTIFICATION_ID)
             enabled = false
+        } else if (enabled &&
+            getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted &&
+            !prefs.getBoolean("dnd_changed_by_phantom", false)) {
+            // Re-apply notification suppression after upgrading from a build where
+            // Ghost Mode did not manage DND.
+            enableGhostModeDnd()
         }
         val hasDestination = !prefs.getString("forward_destination_number", null).isNullOrBlank()
         ghostStatus.text = when {
