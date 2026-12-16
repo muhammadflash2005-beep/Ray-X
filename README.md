@@ -37,3 +37,8 @@ NEXORA is a native Android connectivity app built with Kotlin and Jetpack Compos
 ## Project status
 
 Version 8.8 aligns all user-facing branding with NEXORA, synchronizes PHANTOM with the selected app theme and animated circuit background, and retains the existing application ID and stored preferences. CI compilation does not replace physical-device testing.
+
+
+## NEXORA 8.13 GameMode redesign
+
+The feature branch introduces a theme-aware Game Arena dashboard header and redesigned game selection cards. Existing detection, profile assignment, monitoring, focus/DND and session history actions are retained.

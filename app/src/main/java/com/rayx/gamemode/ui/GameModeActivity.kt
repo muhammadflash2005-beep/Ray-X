@@ -10,12 +10,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -30,10 +32,13 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.delay
 import com.rayx.gamemode.detection.GameDetectionManager
 import com.rayx.gamemode.detection.GameDetectionService
@@ -46,6 +51,12 @@ import com.rayx.gamemode.network.NetworkMonitor
 import com.rayx.gamemode.profile.GameProfile
 import com.rayx.gamemode.profile.GameProfileMode
 import com.rayx.gamemode.profile.GameProfileRepository
+import com.rayx.RayXThemeTokens
+import com.rayx.buildRayXPalette
+import com.rayx.LocalRayXPalette
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
 
 class GameModeActivity : ComponentActivity() {
     private var refreshPermissionState: (() -> Unit)? = null
@@ -66,8 +77,14 @@ class GameModeActivity : ComponentActivity() {
         val networkMonitor = NetworkMonitor(this)
         val displayAdvisor = DisplayModeAdvisor(this)
 
+        val themePrefs = getSharedPreferences("rayx_theme", MODE_PRIVATE)
+        val storedBackground = themePrefs.getInt("background_rgb", RayXThemeTokens.DarkThemes.first().background)
+        val storedAccent = themePrefs.getInt("accent_rgb", RayXThemeTokens.DarkThemes.first().accent)
+        val appPalette = buildRayXPalette(storedBackground, storedAccent)
         setContent {
-            MaterialTheme {
+            CompositionLocalProvider(LocalRayXPalette provides appPalette) {
+                val scheme = if (appPalette.isDark) darkColorScheme(primary = appPalette.accent, background = appPalette.background, surface = appPalette.panel, onBackground = appPalette.text, onSurface = appPalette.text) else lightColorScheme(primary = appPalette.accent, background = appPalette.background, surface = appPalette.panel, onBackground = appPalette.text, onSurface = appPalette.text)
+                MaterialTheme(colorScheme = scheme) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val saved = remember { getSharedPreferences(GameDetectionService.PREFS, MODE_PRIVATE) }
                     var selected by remember {
@@ -151,8 +168,7 @@ class GameModeActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         item {
-                            Text("GAMEMODE", style = MaterialTheme.typography.headlineMedium)
-                            Text("Choose which games NEXORA should detect. Monitoring runs only while you enable it.")
+                            GameModeHeroHeader(gameCount = games.size, selectedCount = selected.size)
                         }
                         item {
                             Card(Modifier.fillMaxWidth()) {
@@ -204,7 +220,15 @@ class GameModeActivity : ComponentActivity() {
                         }
                         items(visibleGames, key = { it.packageName }) { app ->
                             val label = app.loadLabel(packageManager).toString()
+                            GameCardSurface {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                val gameIcon = remember(app.packageName) { app.loadIcon(packageManager).toBitmap().asImageBitmap() }
+                                Image(
+                                    bitmap = gameIcon,
+                                    contentDescription = "$label icon",
+                                    modifier = Modifier.padding(end = 10.dp).size(42.dp),
+                                    contentScale = ContentScale.Fit
+                                )
                                 Checkbox(checked = app.packageName in selected, onCheckedChange = { checked ->
                                     selected = if (checked) selected + app.packageName else selected - app.packageName
                                     saved.edit().putStringSet(GameDetectionService.KEY_SELECTED_GAMES, selected).apply()
@@ -243,6 +267,12 @@ class GameModeActivity : ComponentActivity() {
                                         }
                                     }
                                 }
+                                TextButton(onClick = {
+                                    val launchIntent = packageManager.getLaunchIntentForPackage(app.packageName)
+                                    if (launchIntent != null) startActivity(launchIntent)
+                                    else Toast.makeText(this@GameModeActivity, "This game cannot be launched from NEXORA.", Toast.LENGTH_SHORT).show()
+                                }) { Text("PLAY") }
+                            }
                             }
                         }
                         item {
@@ -353,6 +383,7 @@ class GameModeActivity : ComponentActivity() {
                             Text("${session.packageName} • ${if (session.endedAtMillis == null) "Active" else "Completed"}")
                         }
                     }
+                }
                 }
             }
         }
