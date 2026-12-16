@@ -62,7 +62,7 @@ class GameOverlayService : Service() {
         network = NetworkMonitor(this)
         startAsForeground()
         showOverlay()
-        handler.post(refreshPanel)
+        if (overlayView != null) handler.post(refreshPanel)
     }
 
     private fun buildStatusText(): String {
@@ -189,7 +189,10 @@ class GameOverlayService : Service() {
                     if (kotlin.math.abs(dx) > 8f || kotlin.math.abs(dy) > 8f) moved = true
                     params.x = startX - dx.toInt()
                     params.y = startY + dy.toInt()
-                    windowManager?.updateViewLayout(panel, params)
+                    val updated = runCatching {
+                        windowManager?.updateViewLayout(panel, params)
+                    }.isSuccess
+                    if (!updated) stopSelf()
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -205,8 +208,19 @@ class GameOverlayService : Service() {
                 else -> false
             }
         }
-        overlayView = panel
-        windowManager?.addView(panel, params)
+        // Overlay permission can be revoked or OEM window managers can reject
+        // the token between the permission check and addView. Fail closed rather
+        // than crashing the foreground service.
+        val added = runCatching {
+            windowManager?.addView(panel, params)
+            true
+        }.getOrDefault(false)
+        if (added) {
+            overlayView = panel
+        } else {
+            detailsView = null
+            stopSelf()
+        }
     }
 
     override fun onDestroy() {
