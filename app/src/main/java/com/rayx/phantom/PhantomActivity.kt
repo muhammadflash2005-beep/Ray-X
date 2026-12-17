@@ -34,6 +34,8 @@ import android.view.Gravity
 import android.widget.FrameLayout
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
+import android.text.InputType
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -174,7 +176,7 @@ class PhantomActivity : Activity() {
             setPadding(0, dp(8), 0, dp(4))
             background = rounded(surface, dp(18))
         }
-        listOf("Home", "Forwarding", "DND", "Network", "Settings").forEach { page ->
+        listOf("Home", "Forwarding", "Barring", "DND", "Network", "Settings").forEach { page ->
             val item = TextView(this).apply {
                 text = page
                 textSize = 11f
@@ -327,6 +329,27 @@ class PhantomActivity : Activity() {
                 }
                 body.addView(verify, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
             }
+            "Barring" -> {
+                heading("Call Barring", "Restrict calls through your mobile network. Choose a SIM and confirm each request in the dialler.")
+                val info = card()
+                label(info, "NETWORK-LEVEL RESTRICTIONS", 11f)
+                label(info, "These controls use standard GSM supplementary-service codes. Your carrier must support the service and may require a call-barring password. Nexora does not store that password or claim success without the carrier's confirmation.", 12f)
+                body.addView(info, matchWrap())
+
+                fun barringCard(title: String, detail: String, serviceCode: String) {
+                    val item = card()
+                    label(item, title, 16f)
+                    label(item, detail, 12f)
+                    action(item, "Enable") { chooseBarringSim(serviceCode, "enable") }
+                    action(item, "Disable") { chooseBarringSim(serviceCode, "disable") }
+                    action(item, "Check status") { chooseBarringSim(serviceCode, "check") }
+                    body.addView(item, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+                }
+                barringCard("Incoming calls", "Reject incoming calls on the selected SIM.", "35")
+                barringCard("Outgoing calls", "Prevent outgoing calls from the selected SIM.", "33")
+                barringCard("International outgoing", "Block outgoing international calls.", "331")
+                barringCard("Incoming while roaming", "Block incoming calls while this SIM is roaming.", "351")
+            }
             "DND" -> {
                 heading("DND & Notifications", "Control the phone's system Do Not Disturb mode.")
                 val dnd = card()
@@ -455,6 +478,71 @@ class PhantomActivity : Activity() {
         }
     }
 
+
+    private fun chooseBarringSim(serviceCode: String, action: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Choose SIM")
+            .setItems(arrayOf("SIM 1", "SIM 2")) { _, which ->
+                requestCallBarring(serviceCode, action, which + 1)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun requestCallBarring(serviceCode: String, action: String, sim: Int) {
+        if (action == "check") {
+            launchCallBarringDialler(serviceCode, action, sim, null)
+            return
+        }
+        val passwordInput = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            hint = "Carrier call-barring password"
+            setSingleLine(true)
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), 0)
+            addView(passwordInput, matchWrap())
+            addView(TextView(this@PhantomActivity).apply {
+                text = "This password is supplied by your mobile operator. Nexora will use it only to prepare this request and will not save it."
+                textSize = 12f
+                setTextColor(secondaryText)
+                setPadding(0, dp(8), 0, 0)
+            }, matchWrap())
+        }
+        AlertDialog.Builder(this)
+            .setTitle(if (action == "enable") "Enable call barring" else "Disable call barring")
+            .setMessage("Enter the call-barring password for SIM $sim. Leave it blank only if your carrier says no password is required.")
+            .setView(content)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Continue") { _, _ ->
+                val password = passwordInput.text?.toString()?.trim().orEmpty()
+                launchCallBarringDialler(serviceCode, action, sim, password)
+            }
+            .show()
+    }
+
+    private fun launchCallBarringDialler(serviceCode: String, action: String, sim: Int, password: String?) {
+        val dialString = when (action) {
+            "enable" -> if (password.isNullOrBlank()) "*$serviceCode#" else "*$serviceCode*$password#"
+            "disable" -> if (password.isNullOrBlank()) "#$serviceCode#" else "#$serviceCode*$password#"
+            else -> "*#$serviceCode#"
+        }
+        val intent = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", dialString, null))
+        try {
+            startActivity(intent)
+            AlertDialog.Builder(this)
+                .setTitle("SIM $sim request ready")
+                .setMessage("The dialler is open with the carrier code. Confirm SIM $sim, then press Call to submit it. Nexora cannot read the carrier's response automatically, so check the network message before assuming the restriction changed.")
+                .setPositiveButton("Got it", null)
+                .show()
+        } catch (error: Exception) {
+            AlertDialog.Builder(this)
+                .setMessage("Could not open the carrier dialler: " + (error.message ?: "unknown error"))
+                .setPositiveButton("OK", null)
+                .show()
+        }
+    }
 
     private fun requestNetworkPermissionsIfNeeded(forcePrompt: Boolean = false) {
         val required = mutableListOf(
