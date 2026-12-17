@@ -1799,7 +1799,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                         }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
                                             TransferItemIcon(context, item.name, uri = item.uri, mime = item.mime, modifier = Modifier.size(42.dp), accent = Accent)
                                             Spacer(Modifier.width(10.dp))
-                                            Column(Modifier.weight(1f)) { Text(item.name, maxLines = 1); Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
+                                            Column(Modifier.weight(1f)) { Text(if (mediaCategory == "Videos") "VIDEO" else "IMAGE", maxLines = 1); Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
                                             if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
                                         }
                                     }
@@ -1881,7 +1881,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     }
                     Column(Modifier.fillMaxSize().background(Color.Black).padding(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(preview.name, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
+                            Text("IMAGE", color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
                             TextButton(onClick = { selectedImagePreview = null }) { Text("CLOSE", color = Color.White) }
                         }
                         var swipeDistance by remember(preview.uri) { mutableFloatStateOf(0f) }
@@ -1896,7 +1896,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 onDragCancel = { swipeDistance = 0f }
                             )
                         }, contentAlignment = Alignment.Center) {
-                            if (bitmap != null) Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = preview.name, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                            if (bitmap != null) Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "Image preview", modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                             else CircularProgressIndicator(color = Color.White)
                         }
                     }
@@ -1908,7 +1908,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 Dialog(onDismissRequest = { activePlayerItem = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                     Column(Modifier.fillMaxSize().background(Color.Black).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(playingItem.name, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
+                            Text(if (isVideo) "VIDEO" else "AUDIO", color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
                             TextButton(onClick = { activePlayerItem = null }) { Text("CLOSE", color = Color.White) }
                         }
                         if (isVideo) {
@@ -1970,7 +1970,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Icon(Icons.Rounded.FolderOpen, null, tint = Accent, modifier = Modifier.size(76.dp))
                                     Text("NOW PLAYING", color = Accent, style = MaterialTheme.typography.labelLarge)
-                                    Text(playingItem.name, color = Color.White, maxLines = 2)
+                                    Text("AUDIO", color = Color.White, maxLines = 2)
                                 }
                             }
                         }
@@ -2257,7 +2257,7 @@ private fun MediaGridTile(modifier: Modifier = Modifier, item: MediaItemInfo, is
                 }
             }
         }
-        Text(item.name, maxLines = 1, minLines = 1, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
+        Text(if (isVideo) "VIDEO" else "IMAGE", maxLines = 1, minLines = 1, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
         Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
         Text(java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(item.modified * 1000L)), color = Color.Gray, style = MaterialTheme.typography.labelSmall)
     }
