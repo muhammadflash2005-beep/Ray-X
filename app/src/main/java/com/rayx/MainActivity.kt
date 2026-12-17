@@ -1908,7 +1908,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 Dialog(onDismissRequest = { activePlayerItem = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                     Column(Modifier.fillMaxSize().background(Color.Black).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (isVideo) "VIDEO" else "AUDIO", color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
+                            Text(if (isVideo) "VIDEO" else playingItem.name, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
                             TextButton(onClick = { activePlayerItem = null }) { Text("CLOSE", color = Color.White) }
                         }
                         if (isVideo) {
@@ -1970,7 +1970,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Icon(Icons.Rounded.FolderOpen, null, tint = Accent, modifier = Modifier.size(76.dp))
                                     Text("NOW PLAYING", color = Accent, style = MaterialTheme.typography.labelLarge)
-                                    Text("AUDIO", color = Color.White, maxLines = 2)
+                                    Text(playingItem.name, color = Color.White, maxLines = 2)
                                 }
                             }
                         }
