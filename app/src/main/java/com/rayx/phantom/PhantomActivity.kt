@@ -273,32 +273,8 @@ class PhantomActivity : Activity() {
                 control.addView(ghostButton, LinearLayout.LayoutParams(dp(224), dp(224)).apply {
                     gravity = Gravity.CENTER
                 })
-                label(control, "Ghost Mode requires verified call forwarding and Android call-screening access.", 12f)
+                label(control, "Ghost Mode requires verified call forwarding and Android call-screening access. Manage required access in Settings.", 12f)
                 body.addView(control, matchWrap())
-                val access = card()
-                access.addView(TextView(this).apply {
-                    text = "CALL-SCREENING ACCESS"
-                    textSize = 11f
-                    letterSpacing = 0.12f
-                    setTextColor(accent)
-                    setTypeface(null, Typeface.BOLD)
-                }, matchWrap())
-                statusText = TextView(this).apply {
-                    text = "Checking permission…"
-                    textSize = 15f
-                    setTextColor(primaryText)
-                    setTypeface(null, Typeface.BOLD)
-                    setPadding(0, dp(12), 0, dp(5))
-                }
-                access.addView(statusText, matchWrap())
-                statusDetail = TextView(this).apply {
-                    text = "Android call-screening role status."
-                    textSize = 12f
-                    setTextColor(secondaryText)
-                }
-                access.addView(statusDetail, matchWrap())
-                requestButton = action(access, "Set up call screening") { requestScreeningRole() }
-                body.addView(access, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
             }
             "Management" -> {
                 heading("Management", "Manage call forwarding and network call restrictions for each detected SIM.")
@@ -1516,15 +1492,17 @@ class PhantomActivity : Activity() {
         val manager = getSystemService(RoleManager::class.java)
         val available = manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)
         val held = available && manager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
-        statusText.text = if (held) "Permission granted" else "Permission not set up"
-        statusDetail.text = if (held) {
-            "Android has assigned the call-screening role to PHANTOM."
-        } else {
-            "Tap below to open Android's permission screen."
+        if (::statusText.isInitialized && ::statusDetail.isInitialized && ::requestButton.isInitialized) {
+            statusText.text = if (held) "Permission granted" else "Permission not set up"
+            statusDetail.text = if (held) {
+                "Android has assigned the call-screening role to PHANTOM."
+            } else {
+                "Tap below to open Android's permission screen."
+            }
+            requestButton.text = if (held) "Call-screening access granted" else "Set up call screening"
+            requestButton.isEnabled = !held && available
+            requestButton.alpha = if (requestButton.isEnabled) 1f else 0.65f
         }
-        requestButton.text = if (held) "Call-screening access granted" else "Set up call screening"
-        requestButton.isEnabled = !held && available
-        requestButton.alpha = if (requestButton.isEnabled) 1f else 0.65f
         if (::settingsRoleStatus.isInitialized && ::settingsRoleButton.isInitialized) {
             settingsRoleStatus.text = when {
                 !available -> "Call-screening role is not available on this Android device."
