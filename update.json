@@ -1,5 +1,5 @@
 {
-  "version": "8.14",
+  "version": "8.15",
   "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/latest/download/app-release.apk",
-  "notes": "NEXORA 8.14 removes Game Mode and all related dashboards, overlays, detection services, gaming profiles and permissions. The core file-transfer and PHANTOM device-control features remain."
+  "notes": "NEXORA 8.15 adds dual-SIM carrier call-barring controls for incoming, outgoing, international outgoing and roaming incoming calls. Requests are confirmed by the user in the dialler; carrier support and the operator call-barring password are required."
 }
