@@ -349,7 +349,7 @@ class PhantomActivity : Activity() {
                     // CALL BARRING
                     heading("Call Barring", "Check which SIMs are available and manage carrier restrictions.")
                     val detected = card()
-                    rowLabel(detected, "DETECTED SIM CARDS", "${detectedSlots.size} detected")
+                    label(detected, "DETECTED SIM CARDS · ${detectedSlots.size} detected", 11f)
                     detectedSlots.forEach { sim ->
                         val simLine = LinearLayout(this).apply {
                             orientation = LinearLayout.HORIZONTAL
@@ -413,7 +413,7 @@ class PhantomActivity : Activity() {
                             gravity = Gravity.CENTER
                             setPadding(dp(3), dp(8), dp(3), dp(8))
                             background = android.graphics.drawable.GradientDrawable().apply {
-                                setColor(panelColor)
+                                setColor(0xFF1C1C22.toInt())
                                 cornerRadius = dp(12).toFloat()
                                 setStroke(dp(1), accent)
                             }
@@ -445,7 +445,8 @@ class PhantomActivity : Activity() {
                         })
                     }
                     body.addView(restrictionGrid, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-                    val checkAll = action(card(), "Check all restrictions") {
+                    val checkAllCard = card()
+                    action(checkAllCard, "Check all restrictions") {
                         AlertDialog.Builder(this@PhantomActivity)
                             .setTitle("Check restrictions · SIM $selectedBarringSim")
                             .setMessage("PHANTOM must submit each carrier status code separately. The dialler will open for incoming-call barring first. Repeat for outgoing, international and roaming restrictions, and read each carrier response.")
@@ -455,7 +456,7 @@ class PhantomActivity : Activity() {
                             .setNegativeButton("Cancel", null)
                             .show()
                     }
-                    body.addView(checkAll, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+                    body.addView(checkAllCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
                     val note = card()
                     label(note, "CARRIER CONFIRMATION REQUIRED", 11f)
                     label(note, "These are network-level services. PHANTOM opens the dialler with the carrier code; select the correct SIM and submit it. The carrier's response determines whether a restriction is active.", 12f)
