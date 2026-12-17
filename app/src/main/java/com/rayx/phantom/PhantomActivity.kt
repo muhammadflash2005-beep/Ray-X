@@ -176,7 +176,7 @@ class PhantomActivity : Activity() {
             setPadding(0, dp(8), 0, dp(4))
             background = rounded(surface, dp(18))
         }
-        listOf("Home", "Forwarding", "Barring", "DND", "Network", "Settings").forEach { page ->
+        listOf("Home", "Management", "Barring", "DND", "Network", "Settings").forEach { page ->
             val item = TextView(this).apply {
                 text = page
                 textSize = 11f
@@ -495,7 +495,7 @@ class PhantomActivity : Activity() {
             refreshRoleStatus()
             refreshGhostModeUi()
         }
-        if (page == "Forwarding") refreshDestinationUi()
+        if (page == "Management") refreshDestinationUi()
         if (page == "DND") {
             refreshSetupUi()
             refreshDndUi()
