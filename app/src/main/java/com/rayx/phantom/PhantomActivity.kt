@@ -523,9 +523,16 @@ class PhantomActivity : Activity() {
     }
 
     private fun launchCallBarringDialler(serviceCode: String, action: String, sim: Int, password: String?) {
+        if (action != "check" && password.isNullOrBlank()) {
+            AlertDialog.Builder(this)
+                .setMessage("Enter the call-barring password supplied by your mobile operator. Nexora cannot guess or reset this password.")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
         val dialString = when (action) {
-            "enable" -> if (password.isNullOrBlank()) "*$serviceCode#" else "*$serviceCode*$password#"
-            "disable" -> if (password.isNullOrBlank()) "#$serviceCode#" else "#$serviceCode*$password#"
+            "enable" -> "*$serviceCode*$password#"
+            "disable" -> "#$serviceCode*$password#"
             else -> "*#$serviceCode#"
         }
         val intent = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", dialString, null))
