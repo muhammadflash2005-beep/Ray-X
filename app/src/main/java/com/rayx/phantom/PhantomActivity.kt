@@ -246,21 +246,20 @@ class PhantomActivity : Activity() {
         }
         when (page) {
             "Home" -> {
-                heading("Ghost Mode", "Call protection with notification interruption blocking.")
+                heading("GHOST MODE", " ")
                 val control = card()
                 control.gravity = Gravity.CENTER_HORIZONTAL
                 ghostStatus = TextView(this).apply {
-                    text = "Checking status…"
-                    textSize = 14f
-                    gravity = Gravity.CENTER
-                    setTextColor(primaryText)
-                    setPadding(0, dp(8), 0, dp(18))
+                    text = "Checking Ghost Mode status…"
+                    visibility = View.GONE
                 }
                 control.addView(ghostStatus, matchWrap())
                 ghostButton = Button(this).apply {
-                    text = "OFF"
-                    textSize = 22f
+                    text = "👻\\nOFF"
+                    textSize = 27f
                     isAllCaps = false
+                    gravity = Gravity.CENTER
+                    setLineSpacing(dp(5).toFloat(), 1f)
                     setTextColor(if (isLightColor(accent)) Color.BLACK else Color.WHITE)
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
@@ -270,10 +269,10 @@ class PhantomActivity : Activity() {
                     elevation = dp(10).toFloat()
                     setOnClickListener { toggleGhostMode() }
                 }
-                control.addView(ghostButton, LinearLayout.LayoutParams(dp(224), dp(224)).apply {
+                control.addView(ghostButton, LinearLayout.LayoutParams(dp(248), dp(248)).apply {
                     gravity = Gravity.CENTER
                 })
-                label(control, "Ghost Mode requires verified call forwarding and Android call-screening access. Manage required access in Settings.", 12f)
+                label(control, "GHOST MODE REQUIRES VERIFIED CALL FORWARDING, CALL BARRING AND ANDROID CALL-SCREENING ACCESS.", 12f)
                 body.addView(control, matchWrap())
             }
             "Management" -> {
@@ -1293,7 +1292,7 @@ class PhantomActivity : Activity() {
             val ready = isSetupReady()
             ghostButton.isEnabled = enabled || ready
             ghostButton.alpha = if (enabled || ready) 1f else 0.55f
-            ghostButton.text = if (enabled) "ON" else "OFF"
+            ghostButton.text = if (enabled) "👻\\nON" else "👻\\nOFF"
             ghostButton.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(if (enabled) surface else accent)
