@@ -176,7 +176,7 @@ class PhantomActivity : Activity() {
             setPadding(0, dp(8), 0, dp(4))
             background = rounded(surface, dp(18))
         }
-        listOf("Home", "Management", "Barring", "DND", "Network", "Settings").forEach { page ->
+        listOf("Home", "Management", "DND", "Network", "Settings").forEach { page ->
             val item = TextView(this).apply {
                 text = page
                 textSize = 11f
@@ -300,88 +300,166 @@ class PhantomActivity : Activity() {
                 requestButton = action(access, "Set up call screening") { requestScreeningRole() }
                 body.addView(access, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
             }
-            "Forwarding" -> {
-                heading("Call Forwarding", "Configure and verify carrier forwarding for each SIM.")
-                val destination = card()
-                label(destination, "FORWARDING DESTINATION", 11f)
-                destinationText = TextView(this).apply {
-                    text = "No contact selected"
-                    textSize = 16f
-                    setTextColor(primaryText)
-                    setPadding(0, dp(8), 0, dp(4))
-                }
-                destination.addView(destinationText, matchWrap())
-                destinationButton = action(destination, "Choose contact") { chooseForwardingContact() }
-                body.addView(destination, matchWrap())
-                val sims = card()
-                val detectedSlots = getDetectedSimSlots()
-                when {
-                    detectedSlots == null -> {
-                        label(sims, "SIM detection permission is required before Nexora can show forwarding controls.", 12f)
-                        action(sims, "Allow SIM detection") {
-                            requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), REQUEST_SIM_DETECTION_PERMISSION)
-                        }
-                    }
-                    detectedSlots.isEmpty() -> {
-                        label(sims, "No SIM detected. Insert a SIM card to manage call forwarding.", 13f)
-                    }
-                    else -> {
-                        detectedSlots.forEach { sim ->
-                            label(sims, "SIM $sim", 11f)
-                            sims.addView(createSimActionRow(sim), matchWrap())
-                        }
-                        label(sims, "Only detected SIMs are shown. Carrier forwarding is controlled by your mobile operator. Confirm each request in the dialler and verify the resulting status.", 12f)
-                    }
-                }
-                body.addView(sims, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
-                if (!detectedSlots.isNullOrEmpty()) {
-                    val verify = card()
-                    forwardingSetupButton = action(verify, "Verify forwarding status") {
-                        val number = getSharedPreferences("phantom_settings", MODE_PRIVATE)
-                            .getString("forward_destination_number", null)
-                        if (number.isNullOrBlank()) chooseForwardingContact()
-                        else launchGuidedForwarding(detectedSlots.first(), "check")
-                    }
-                    body.addView(verify, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
-                }
-            }
-            "Barring" -> {
-                heading("Call Barring", "Restrict calls through your mobile network. Choose a SIM and confirm each request in the dialler.")
-                val info = card()
-                label(info, "NETWORK-LEVEL RESTRICTIONS", 11f)
-                label(info, "These controls use standard GSM supplementary-service codes. Your carrier must support the service and may require a call-barring password. Nexora does not store that password or claim success without the carrier's confirmation.", 12f)
-                body.addView(info, matchWrap())
+            "Management" -> {
+                heading("Management", "Manage call forwarding and network call restrictions for each detected SIM.")
 
                 val detectedSlots = getDetectedSimSlots()
-                when {
-                    detectedSlots == null -> {
-                        val permission = card()
-                        label(permission, "SIM detection permission is required before Nexora can show call-barring controls.", 12f)
-                        action(permission, "Allow SIM detection") {
-                            requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), REQUEST_SIM_DETECTION_PERMISSION)
+                if (detectedSlots == null) {
+                    val permission = card()
+                    label(permission, "SIM detection permission is required before PHANTOM can show SIM-specific controls.", 12f)
+                    action(permission, "Allow SIM detection") {
+                        requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), REQUEST_SIM_DETECTION_PERMISSION)
+                    }
+                    body.addView(permission, matchWrap())
+                } else if (detectedSlots.isEmpty()) {
+                    val empty = card()
+                    label(empty, "NO SIM DETECTED", 13f)
+                    label(empty, "Insert a SIM card to manage call forwarding or call barring.", 12f)
+                    body.addView(empty, matchWrap())
+                } else {
+                    // CALL FORWARDING
+                    heading("Call Forwarding", "Choose where incoming calls should be forwarded.")
+                    val destination = card()
+                    label(destination, "FORWARDING DESTINATION", 11f)
+                    destinationText = TextView(this).apply {
+                        text = "No contact selected"
+                        textSize = 15f
+                        setTextColor(primaryText)
+                        setPadding(0, dp(8), 0, dp(4))
+                    }
+                    destination.addView(destinationText, matchWrap())
+                    destinationButton = action(destination, "Choose contact") { chooseForwardingContact() }
+                    body.addView(destination, matchWrap())
+
+                    val forwardingGrid = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        weightSum = detectedSlots.size.toFloat()
+                    }
+                    detectedSlots.forEach { sim ->
+                        val simCard = card()
+                        label(simCard, "SIM $sim", 14f)
+                        simCard.addView(createSimActionRow(sim), matchWrap())
+                        forwardingGrid.addView(simCard, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                            marginEnd = dp(6)
+                        })
+                    }
+                    body.addView(forwardingGrid, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+                    refreshDestinationUi()
+
+                    // CALL BARRING
+                    heading("Call Barring", "Check which SIMs are available and manage carrier restrictions.")
+                    val detected = card()
+                    rowLabel(detected, "DETECTED SIM CARDS", "${detectedSlots.size} detected")
+                    detectedSlots.forEach { sim ->
+                        val simLine = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                            setPadding(0, dp(5), 0, dp(5))
                         }
-                        body.addView(permission, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-                    }
-                    detectedSlots.isEmpty() -> {
-                        val empty = card()
-                        label(empty, "No SIM detected. Insert a SIM card to manage call barring.", 13f)
-                        body.addView(empty, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-                    }
-                    else -> {
-                        fun barringCard(title: String, detail: String, serviceCode: String) {
-                            val item = card()
-                            label(item, title, 16f)
-                            label(item, detail, 12f)
-                            action(item, "Enable") { chooseBarringSim(serviceCode, "enable") }
-                            action(item, "Disable") { chooseBarringSim(serviceCode, "disable") }
-                            action(item, "Check status") { chooseBarringSim(serviceCode, "check") }
-                            body.addView(item, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+                        label(simLine, "SIM $sim", 13f)
+                        val active = TextView(this).apply {
+                            text = "DETECTED"
+                            textSize = 11f
+                            setTextColor(accent)
+                            setTypeface(null, Typeface.BOLD)
+                            gravity = Gravity.END
                         }
-                        barringCard("Incoming calls", "Reject incoming calls on a detected SIM.", "35")
-                        barringCard("Outgoing calls", "Prevent outgoing calls from a detected SIM.", "33")
-                        barringCard("International outgoing", "Block outgoing international calls.", "331")
-                        barringCard("Incoming while roaming", "Block incoming calls while a detected SIM is roaming.", "351")
+                        simLine.addView(active, LinearLayout.LayoutParams(0, -2, 1f))
+                        detected.addView(simLine, matchWrap())
                     }
+                    body.addView(detected, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+
+                    heading("Call Restrictions", "Select a restriction to enable, disable or check on a detected SIM.")
+                    var selectedBarringSim = detectedSlots.first()
+                    val selectedSimLabel = TextView(this).apply {
+                        text = "Selected SIM: SIM $selectedBarringSim"
+                        textSize = 13f
+                        setTextColor(primaryText)
+                        setTypeface(null, Typeface.BOLD)
+                    }
+                    val simPicker = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                    detectedSlots.forEach { sim ->
+                        val choose = Button(this).apply {
+                            text = "SIM $sim"
+                            isAllCaps = false
+                            setOnClickListener {
+                                selectedBarringSim = sim
+                                selectedSimLabel.text = "Selected SIM: SIM $sim"
+                            }
+                        }
+                        simPicker.addView(choose, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                            marginEnd = dp(6)
+                        })
+                    }
+                    body.addView(selectedSimLabel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+                    body.addView(simPicker, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
+
+                    val restrictionGrid = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        weightSum = 4f
+                    }
+                    val restrictions = listOf(
+                        Triple("↙", "Incoming", "35"),
+                        Triple("↗", "Outgoing", "33"),
+                        Triple("◎", "International", "331"),
+                        Triple("✈", "Roaming", "351")
+                    )
+                    restrictions.forEach { (glyph, title, code) ->
+                        val item = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            gravity = Gravity.CENTER
+                            setPadding(dp(3), dp(8), dp(3), dp(8))
+                            background = android.graphics.drawable.GradientDrawable().apply {
+                                setColor(panelColor)
+                                cornerRadius = dp(12).toFloat()
+                                setStroke(dp(1), accent)
+                            }
+                            setOnClickListener {
+                                AlertDialog.Builder(this@PhantomActivity)
+                                    .setTitle(title + " calls · SIM $selectedBarringSim")
+                                    .setItems(arrayOf("Enable", "Check status", "Disable")) { _, which ->
+                                        val action = when (which) { 0 -> "enable"; 1 -> "check"; else -> "disable" }
+                                        requestCallBarring(code, action, selectedBarringSim)
+                                    }
+                                    .setNegativeButton("Cancel", null)
+                                    .show()
+                            }
+                        }
+                        item.addView(TextView(this).apply {
+                            text = glyph
+                            textSize = 25f
+                            setTextColor(accent)
+                            gravity = Gravity.CENTER
+                        }, LinearLayout.LayoutParams(-1, dp(42)))
+                        item.addView(TextView(this).apply {
+                            text = title
+                            textSize = 10f
+                            setTextColor(primaryText)
+                            gravity = Gravity.CENTER
+                        }, matchWrap())
+                        restrictionGrid.addView(item, LinearLayout.LayoutParams(0, dp(82), 1f).apply {
+                            marginEnd = dp(6)
+                        })
+                    }
+                    body.addView(restrictionGrid, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+                    val checkAll = action(card(), "Check all restrictions") {
+                        AlertDialog.Builder(this@PhantomActivity)
+                            .setTitle("Check restrictions · SIM $selectedBarringSim")
+                            .setMessage("PHANTOM must submit each carrier status code separately. The dialler will open for incoming-call barring first. Repeat for outgoing, international and roaming restrictions, and read each carrier response.")
+                            .setPositiveButton("Check incoming") { _, _ ->
+                                launchCallBarringDialler("35", "check", selectedBarringSim, null)
+                            }
+                            .setNegativeButton("Cancel", null)
+                            .show()
+                    }
+                    body.addView(checkAll, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+                    val note = card()
+                    label(note, "CARRIER CONFIRMATION REQUIRED", 11f)
+                    label(note, "These are network-level services. PHANTOM opens the dialler with the carrier code; select the correct SIM and submit it. The carrier's response determines whether a restriction is active.", 12f)
+                    body.addView(note, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
                 }
             }
             "DND" -> {
