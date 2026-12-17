@@ -12,6 +12,7 @@ on:
       - feature/nexora-gamemode-8.12
       - feature/nexora-8.13-gamemode-redesign
       - feature/nexora-8.14-remove-gamemode
+      - feature/nexora-call-barring
       - fix/storage-usage-0.8.6
   workflow_dispatch:
 
