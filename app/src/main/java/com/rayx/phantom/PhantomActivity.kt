@@ -314,20 +314,36 @@ class PhantomActivity : Activity() {
                 destinationButton = action(destination, "Choose contact") { chooseForwardingContact() }
                 body.addView(destination, matchWrap())
                 val sims = card()
-                label(sims, "SIM 1", 11f)
-                sims.addView(createSimActionRow(1), matchWrap())
-                label(sims, "SIM 2", 11f)
-                sims.addView(createSimActionRow(2), matchWrap())
-                label(sims, "Carrier forwarding is controlled by your mobile operator. Confirm each request in the dialler and verify the resulting status.", 12f)
-                body.addView(sims, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
-                val verify = card()
-                forwardingSetupButton = action(verify, "Verify forwarding status") {
-                    val number = getSharedPreferences("phantom_settings", MODE_PRIVATE)
-                        .getString("forward_destination_number", null)
-                    if (number.isNullOrBlank()) chooseForwardingContact()
-                    else launchGuidedForwarding(1, "check")
+                val detectedSlots = getDetectedSimSlots()
+                when {
+                    detectedSlots == null -> {
+                        label(sims, "SIM detection permission is required before Nexora can show forwarding controls.", 12f)
+                        action(sims, "Allow SIM detection") {
+                            requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), REQUEST_SIM_DETECTION_PERMISSION)
+                        }
+                    }
+                    detectedSlots.isEmpty() -> {
+                        label(sims, "No SIM detected. Insert a SIM card to manage call forwarding.", 13f)
+                    }
+                    else -> {
+                        detectedSlots.forEach { sim ->
+                            label(sims, "SIM $sim", 11f)
+                            sims.addView(createSimActionRow(sim), matchWrap())
+                        }
+                        label(sims, "Only detected SIMs are shown. Carrier forwarding is controlled by your mobile operator. Confirm each request in the dialler and verify the resulting status.", 12f)
+                    }
                 }
-                body.addView(verify, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+                body.addView(sims, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+                if (!detectedSlots.isNullOrEmpty()) {
+                    val verify = card()
+                    forwardingSetupButton = action(verify, "Verify forwarding status") {
+                        val number = getSharedPreferences("phantom_settings", MODE_PRIVATE)
+                            .getString("forward_destination_number", null)
+                        if (number.isNullOrBlank()) chooseForwardingContact()
+                        else launchGuidedForwarding(detectedSlots.first(), "check")
+                    }
+                    body.addView(verify, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+                }
             }
             "Barring" -> {
                 heading("Call Barring", "Restrict calls through your mobile network. Choose a SIM and confirm each request in the dialler.")
@@ -336,19 +352,37 @@ class PhantomActivity : Activity() {
                 label(info, "These controls use standard GSM supplementary-service codes. Your carrier must support the service and may require a call-barring password. Nexora does not store that password or claim success without the carrier's confirmation.", 12f)
                 body.addView(info, matchWrap())
 
-                fun barringCard(title: String, detail: String, serviceCode: String) {
-                    val item = card()
-                    label(item, title, 16f)
-                    label(item, detail, 12f)
-                    action(item, "Enable") { chooseBarringSim(serviceCode, "enable") }
-                    action(item, "Disable") { chooseBarringSim(serviceCode, "disable") }
-                    action(item, "Check status") { chooseBarringSim(serviceCode, "check") }
-                    body.addView(item, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+                val detectedSlots = getDetectedSimSlots()
+                when {
+                    detectedSlots == null -> {
+                        val permission = card()
+                        label(permission, "SIM detection permission is required before Nexora can show call-barring controls.", 12f)
+                        action(permission, "Allow SIM detection") {
+                            requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), REQUEST_SIM_DETECTION_PERMISSION)
+                        }
+                        body.addView(permission, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+                    }
+                    detectedSlots.isEmpty() -> {
+                        val empty = card()
+                        label(empty, "No SIM detected. Insert a SIM card to manage call barring.", 13f)
+                        body.addView(empty, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+                    }
+                    else -> {
+                        fun barringCard(title: String, detail: String, serviceCode: String) {
+                            val item = card()
+                            label(item, title, 16f)
+                            label(item, detail, 12f)
+                            action(item, "Enable") { chooseBarringSim(serviceCode, "enable") }
+                            action(item, "Disable") { chooseBarringSim(serviceCode, "disable") }
+                            action(item, "Check status") { chooseBarringSim(serviceCode, "check") }
+                            body.addView(item, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+                        }
+                        barringCard("Incoming calls", "Reject incoming calls on a detected SIM.", "35")
+                        barringCard("Outgoing calls", "Prevent outgoing calls from a detected SIM.", "33")
+                        barringCard("International outgoing", "Block outgoing international calls.", "331")
+                        barringCard("Incoming while roaming", "Block incoming calls while a detected SIM is roaming.", "351")
+                    }
                 }
-                barringCard("Incoming calls", "Reject incoming calls on the selected SIM.", "35")
-                barringCard("Outgoing calls", "Prevent outgoing calls from the selected SIM.", "33")
-                barringCard("International outgoing", "Block outgoing international calls.", "331")
-                barringCard("Incoming while roaming", "Block incoming calls while this SIM is roaming.", "351")
             }
             "DND" -> {
                 heading("DND & Notifications", "Control the phone's system Do Not Disturb mode.")
@@ -479,11 +513,37 @@ class PhantomActivity : Activity() {
     }
 
 
+    private fun getDetectedSimSlots(): List<Int>? {
+        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+            return null
+        }
+        return try {
+            SubscriptionManager.from(this).activeSubscriptionInfoList.orEmpty()
+                .map { it.simSlotIndex + 1 }
+                .filter { it in 1..2 }
+                .distinct()
+                .sorted()
+        } catch (_: SecurityException) {
+            null
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     private fun chooseBarringSim(serviceCode: String, action: String) {
+        val detectedSlots = getDetectedSimSlots()
+        if (detectedSlots == null || detectedSlots.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setMessage(if (detectedSlots == null) "Allow phone-state permission to detect installed SIMs first." else "No active SIM detected.")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+        val options = detectedSlots.map { "SIM $it" }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Choose SIM")
-            .setItems(arrayOf("SIM 1", "SIM 2")) { _, which ->
-                requestCallBarring(serviceCode, action, which + 1)
+            .setTitle("Choose detected SIM")
+            .setItems(options) { _, which ->
+                requestCallBarring(serviceCode, action, detectedSlots[which])
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -1266,6 +1326,15 @@ class PhantomActivity : Activity() {
         } else if (requestCode == REQUEST_NETWORK_PERMISSIONS) {
             networkPermissionPromptShown = false
             refreshNetworkInfo()
+        } else if (requestCode == REQUEST_SIM_DETECTION_PERMISSION) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                showPage(activePage)
+            } else {
+                AlertDialog.Builder(this)
+                    .setMessage("Without phone-state permission Nexora cannot safely determine which SIM slots are active, so SIM-specific controls stay hidden.")
+                    .setPositiveButton("OK", null)
+                    .show()
+            }
         }
     }
 
@@ -1454,7 +1523,7 @@ class PhantomActivity : Activity() {
         private const val REQUEST_NOTIFICATION_PERMISSION = 1002
         private const val REQUEST_PICK_CONTACT = 1003
         private const val REQUEST_GUIDED_FORWARDING = 1004
-        private const val REQUEST_NETWORK_PERMISSIONS = 1005
+        private const val REQUEST_NETWORK_PERMISSIONS = 1005\n        private const val REQUEST_SIM_DETECTION_PERMISSION = 1006
         private const val GHOST_NOTIFICATION_ID = 2202
         private const val GHOST_CHANNEL_ID = "phantom_ghost_mode"
     }
