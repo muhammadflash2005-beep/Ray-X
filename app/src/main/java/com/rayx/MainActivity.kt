@@ -732,7 +732,43 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 }
             }
         }
-        Surface(Modifier.weight(1f).fillMaxWidth(), color = Color.Transparent) {
+        var sectionSwipeDistance by remember { mutableFloatStateOf(0f) }
+        Surface(
+            Modifier.weight(1f).fillMaxWidth().pointerInput(page, mediaCategory) {
+                val destinations = listOf("history", "apps", "photos", "videos", "music", "files", "contacts")
+                val current = when {
+                    page == "media" && mediaCategory == "Images" -> "photos"
+                    page == "media" && mediaCategory == "Videos" -> "videos"
+                    page == "media" && mediaCategory == "Audio" -> "music"
+                    page == "folders" -> "files"
+                    else -> page
+                }
+                detectHorizontalDragGestures(
+                    onHorizontalDrag = { _, amount -> sectionSwipeDistance += amount },
+                    onDragEnd = {
+                        val currentIndex = destinations.indexOf(current)
+                        val nextIndex = when {
+                            currentIndex < 0 -> -1
+                            sectionSwipeDistance <= -70f -> (currentIndex + 1).coerceAtMost(destinations.lastIndex)
+                            sectionSwipeDistance >= 70f -> (currentIndex - 1).coerceAtLeast(0)
+                            else -> currentIndex
+                        }
+                        if (nextIndex >= 0 && nextIndex != currentIndex) {
+                            when (destinations[nextIndex]) {
+                                "photos" -> { page = "media"; mediaCategory = "Images" }
+                                "videos" -> { page = "media"; mediaCategory = "Videos" }
+                                "music" -> { page = "media"; mediaCategory = "Audio" }
+                                "files" -> page = "folders"
+                                else -> page = destinations[nextIndex]
+                            }
+                        }
+                        sectionSwipeDistance = 0f
+                    },
+                    onDragCancel = { sectionSwipeDistance = 0f }
+                )
+            },
+            color = Color.Transparent
+        ) {
         Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = if (page == "apps") 8.dp else 16.dp, top = 16.dp, end = if (page == "apps") 8.dp else 16.dp, bottom = 92.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             filePendingDelete?.let { file ->
                 AlertDialog(
