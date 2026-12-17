@@ -1,5 +1,5 @@
 {
-  "version": "8.13",
+  "version": "8.15",
   "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/latest/download/app-release.apk",
-  "notes": "NEXORA 8.13 refreshes Game Arena with theme-aware game cards, installed-game icons and one-tap launch, plus an expandable floating Game Arena overlay. Includes Compose build fix and verified GameMode unit tests."
+  "notes": "NEXORA 8.15 adds dual-SIM carrier call-barring controls for incoming, outgoing, international outgoing and roaming incoming calls. Requests are confirmed by the user in the dialler; carrier support and the operator call-barring password are required."
 }

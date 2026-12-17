@@ -34,6 +34,8 @@ import android.view.Gravity
 import android.widget.FrameLayout
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
+import android.text.InputType
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -174,7 +176,7 @@ class PhantomActivity : Activity() {
             setPadding(0, dp(8), 0, dp(4))
             background = rounded(surface, dp(18))
         }
-        listOf("Home", "Forwarding", "DND", "Network", "Settings").forEach { page ->
+        listOf("Home", "Management", "DND", "Network", "Settings").forEach { page ->
             val item = TextView(this).apply {
                 text = page
                 textSize = 11f
@@ -244,21 +246,20 @@ class PhantomActivity : Activity() {
         }
         when (page) {
             "Home" -> {
-                heading("Ghost Mode", "Call protection with notification interruption blocking.")
+                heading("GHOST MODE", " ")
                 val control = card()
                 control.gravity = Gravity.CENTER_HORIZONTAL
                 ghostStatus = TextView(this).apply {
-                    text = "Checking status…"
-                    textSize = 14f
-                    gravity = Gravity.CENTER
-                    setTextColor(primaryText)
-                    setPadding(0, dp(8), 0, dp(18))
+                    text = "Checking Ghost Mode status…"
+                    visibility = View.GONE
                 }
                 control.addView(ghostStatus, matchWrap())
                 ghostButton = Button(this).apply {
-                    text = "OFF"
-                    textSize = 22f
+                    text = "👻\\nOFF"
+                    textSize = 27f
                     isAllCaps = false
+                    gravity = Gravity.CENTER
+                    setLineSpacing(dp(5).toFloat(), 1f)
                     setTextColor(if (isLightColor(accent)) Color.BLACK else Color.WHITE)
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
@@ -268,64 +269,174 @@ class PhantomActivity : Activity() {
                     elevation = dp(10).toFloat()
                     setOnClickListener { toggleGhostMode() }
                 }
-                control.addView(ghostButton, LinearLayout.LayoutParams(dp(224), dp(224)).apply {
+                control.addView(ghostButton, LinearLayout.LayoutParams(dp(248), dp(248)).apply {
                     gravity = Gravity.CENTER
                 })
-                label(control, "Ghost Mode requires verified call forwarding and Android call-screening access.", 12f)
+                label(control, "GHOST MODE REQUIRES VERIFIED CALL FORWARDING, CALL BARRING AND ANDROID CALL-SCREENING ACCESS.", 12f)
                 body.addView(control, matchWrap())
-                val access = card()
-                access.addView(TextView(this).apply {
-                    text = "CALL-SCREENING ACCESS"
-                    textSize = 11f
-                    letterSpacing = 0.12f
-                    setTextColor(accent)
-                    setTypeface(null, Typeface.BOLD)
-                }, matchWrap())
-                statusText = TextView(this).apply {
-                    text = "Checking permission…"
-                    textSize = 15f
-                    setTextColor(primaryText)
-                    setTypeface(null, Typeface.BOLD)
-                    setPadding(0, dp(12), 0, dp(5))
-                }
-                access.addView(statusText, matchWrap())
-                statusDetail = TextView(this).apply {
-                    text = "Android call-screening role status."
-                    textSize = 12f
-                    setTextColor(secondaryText)
-                }
-                access.addView(statusDetail, matchWrap())
-                requestButton = action(access, "Set up call screening") { requestScreeningRole() }
-                body.addView(access, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
             }
-            "Forwarding" -> {
-                heading("Call Forwarding", "Configure and verify carrier forwarding for each SIM.")
-                val destination = card()
-                label(destination, "FORWARDING DESTINATION", 11f)
-                destinationText = TextView(this).apply {
-                    text = "No contact selected"
-                    textSize = 16f
-                    setTextColor(primaryText)
-                    setPadding(0, dp(8), 0, dp(4))
+            "Management" -> {
+                heading("Management", "Manage call forwarding and network call restrictions for each detected SIM.")
+
+                val detectedSlots = getDetectedSimSlots()
+                if (detectedSlots == null) {
+                    val permission = card()
+                    label(permission, "SIM detection permission is required before PHANTOM can show SIM-specific controls.", 12f)
+                    action(permission, "Allow SIM detection") {
+                        requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), REQUEST_SIM_DETECTION_PERMISSION)
+                    }
+                    body.addView(permission, matchWrap())
+                } else if (detectedSlots.isEmpty()) {
+                    val empty = card()
+                    label(empty, "NO SIM DETECTED", 13f)
+                    label(empty, "Insert a SIM card to manage call forwarding or call barring.", 12f)
+                    body.addView(empty, matchWrap())
+                } else {
+                    // CALL FORWARDING
+                    heading("Call Forwarding", "Choose where incoming calls should be forwarded.")
+                    val destination = card()
+                    label(destination, "FORWARDING DESTINATION", 11f)
+                    destinationText = TextView(this).apply {
+                        text = "No contact selected"
+                        textSize = 15f
+                        setTextColor(primaryText)
+                        setPadding(0, dp(8), 0, dp(4))
+                    }
+                    destination.addView(destinationText, matchWrap())
+                    destinationButton = action(destination, "Choose contact") { chooseForwardingContact() }
+                    body.addView(destination, matchWrap())
+
+                    val forwardingGrid = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        weightSum = detectedSlots.size.toFloat()
+                    }
+                    detectedSlots.forEach { sim ->
+                        val simCard = card()
+                        label(simCard, "SIM $sim", 14f)
+                        simCard.addView(createSimActionRow(sim), matchWrap())
+                        forwardingGrid.addView(simCard, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                            marginEnd = dp(6)
+                        })
+                    }
+                    body.addView(forwardingGrid, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+                    refreshDestinationUi()
+
+                    // CALL BARRING
+                    heading("Call Barring", "Check which SIMs are available and manage carrier restrictions.")
+                    val detected = card()
+                    label(detected, "DETECTED SIM CARDS · ${detectedSlots.size} detected", 11f)
+                    detectedSlots.forEach { sim ->
+                        val simLine = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                            setPadding(0, dp(5), 0, dp(5))
+                        }
+                        label(simLine, "SIM $sim", 13f)
+                        val active = TextView(this).apply {
+                            text = "DETECTED"
+                            textSize = 11f
+                            setTextColor(accent)
+                            setTypeface(null, Typeface.BOLD)
+                            gravity = Gravity.END
+                        }
+                        simLine.addView(active, LinearLayout.LayoutParams(0, -2, 1f))
+                        detected.addView(simLine, matchWrap())
+                    }
+                    body.addView(detected, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+
+                    heading("Call Restrictions", "Select a restriction to enable, disable or check on a detected SIM.")
+                    var selectedBarringSim = detectedSlots.first()
+                    val selectedSimLabel = TextView(this).apply {
+                        text = "Selected SIM: SIM $selectedBarringSim"
+                        textSize = 13f
+                        setTextColor(primaryText)
+                        setTypeface(null, Typeface.BOLD)
+                    }
+                    val simPicker = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                    detectedSlots.forEach { sim ->
+                        val choose = Button(this).apply {
+                            text = "SIM $sim"
+                            isAllCaps = false
+                            setOnClickListener {
+                                selectedBarringSim = sim
+                                selectedSimLabel.text = "Selected SIM: SIM $sim"
+                            }
+                        }
+                        simPicker.addView(choose, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                            marginEnd = dp(6)
+                        })
+                    }
+                    body.addView(selectedSimLabel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+                    body.addView(simPicker, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
+
+                    val restrictionGrid = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        weightSum = 4f
+                    }
+                    val restrictions = listOf(
+                        Triple("↙", "Incoming", "35"),
+                        Triple("↗", "Outgoing", "33"),
+                        Triple("◎", "International", "331"),
+                        Triple("✈", "Roaming", "351")
+                    )
+                    restrictions.forEach { (glyph, title, code) ->
+                        val item = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            gravity = Gravity.CENTER
+                            setPadding(dp(3), dp(8), dp(3), dp(8))
+                            background = android.graphics.drawable.GradientDrawable().apply {
+                                setColor(0xFF1C1C22.toInt())
+                                cornerRadius = dp(12).toFloat()
+                                setStroke(dp(1), accent)
+                            }
+                            setOnClickListener {
+                                AlertDialog.Builder(this@PhantomActivity)
+                                    .setTitle(title + " calls · SIM $selectedBarringSim")
+                                    .setItems(arrayOf("Enable", "Check status", "Disable")) { _, which ->
+                                        val action = when (which) { 0 -> "enable"; 1 -> "check"; else -> "disable" }
+                                        requestCallBarring(code, action, selectedBarringSim)
+                                    }
+                                    .setNegativeButton("Cancel", null)
+                                    .show()
+                            }
+                        }
+                        item.addView(TextView(this).apply {
+                            text = glyph
+                            textSize = 25f
+                            setTextColor(accent)
+                            gravity = Gravity.CENTER
+                        }, LinearLayout.LayoutParams(-1, dp(42)))
+                        item.addView(TextView(this).apply {
+                            text = title
+                            textSize = 10f
+                            setTextColor(primaryText)
+                            gravity = Gravity.CENTER
+                        }, matchWrap())
+                        restrictionGrid.addView(item, LinearLayout.LayoutParams(0, dp(82), 1f).apply {
+                            marginEnd = dp(6)
+                        })
+                    }
+                    body.addView(restrictionGrid, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+                    val checkAllCard = card()
+                    action(checkAllCard, "Check all restrictions") {
+                        AlertDialog.Builder(this@PhantomActivity)
+                            .setTitle("Check restrictions · SIM $selectedBarringSim")
+                            .setMessage("PHANTOM must submit each carrier status code separately. The dialler will open for incoming-call barring first. Repeat for outgoing, international and roaming restrictions, and read each carrier response.")
+                            .setPositiveButton("Check incoming") { _, _ ->
+                                launchCallBarringDialler("35", "check", selectedBarringSim, null)
+                            }
+                            .setNegativeButton("Cancel", null)
+                            .show()
+                    }
+                    body.addView(checkAllCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+                    val note = card()
+                    label(note, "CARRIER CONFIRMATION REQUIRED", 11f)
+                    label(note, "These are network-level services. PHANTOM opens the dialler with the carrier code; select the correct SIM and submit it. The carrier's response determines whether a restriction is active.", 12f)
+                    body.addView(note, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
                 }
-                destination.addView(destinationText, matchWrap())
-                destinationButton = action(destination, "Choose contact") { chooseForwardingContact() }
-                body.addView(destination, matchWrap())
-                val sims = card()
-                label(sims, "SIM 1", 11f)
-                sims.addView(createSimActionRow(1), matchWrap())
-                label(sims, "SIM 2", 11f)
-                sims.addView(createSimActionRow(2), matchWrap())
-                label(sims, "Carrier forwarding is controlled by your mobile operator. Confirm each request in the dialler and verify the resulting status.", 12f)
-                body.addView(sims, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
-                val verify = card()
-                forwardingSetupButton = action(verify, "Verify forwarding status") {
-                    val number = getSharedPreferences("phantom_settings", MODE_PRIVATE)
-                        .getString("forward_destination_number", null)
-                    if (number.isNullOrBlank()) chooseForwardingContact()
-                    else launchGuidedForwarding(1, "check")
-                }
-                body.addView(verify, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
             }
             "DND" -> {
                 heading("DND & Notifications", "Control the phone's system Do Not Disturb mode.")
@@ -372,7 +483,7 @@ class PhantomActivity : Activity() {
                 body.addView(note, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
             }
             "Settings" -> {
-                heading("Settings", "Access controls, updates and technical information.")
+                heading("Settings", "Access controls and technical information.")
                 val settings = card()
                 label(settings, "CALL-SCREENING ACCESS")
                 settingsRoleStatus = TextView(this).apply {
@@ -387,38 +498,6 @@ class PhantomActivity : Activity() {
                 }
                 label(settings, "PHANTOM uses Android's call-screening role to reject cellular calls routed to its service. Android controls removal of this role.")
                 body.addView(settings, matchWrap())
-
-                val updates = card()
-                label(updates, "UPDATE CENTER")
-                updates.addView(TextView(this).apply {
-                    text = "Installed version  " + BuildConfig.VERSION_NAME
-                    textSize = 17f
-                    setTextColor(primaryText)
-                    setTypeface(null, Typeface.BOLD)
-                    setPadding(0, dp(8), 0, dp(2))
-                }, matchWrap())
-                versionStatus = TextView(this).apply {
-                    text = "Latest available version: Checking…"
-                    textSize = 13f
-                    setTextColor(secondaryText)
-                    setPadding(0, dp(10), 0, dp(6))
-                }
-                updates.addView(versionStatus, matchWrap())
-                updateProgressText = TextView(this).apply {
-                    text = "Preparing update download…"
-                    textSize = 12f
-                    setTextColor(secondaryText)
-                    visibility = View.GONE
-                    setPadding(0, dp(10), 0, dp(5))
-                }
-                updates.addView(updateProgressText, matchWrap())
-                updateProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-                    max = 100
-                    visibility = View.GONE
-                }
-                updates.addView(updateProgress, LinearLayout.LayoutParams(-1, dp(8)))
-                updateButton = action(updates, "Check for updates") { checkLatestVersion() }
-                body.addView(updates, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
 
                 val info = card()
                 label(info, "Carrier forwarding status is determined by your mobile operator. Mobile-data continuity during calls depends on device, network and VoLTE support.")
@@ -438,7 +517,7 @@ class PhantomActivity : Activity() {
             refreshRoleStatus()
             refreshGhostModeUi()
         }
-        if (page == "Forwarding") refreshDestinationUi()
+        if (page == "Management") refreshDestinationUi()
         if (page == "DND") {
             refreshSetupUi()
             refreshDndUi()
@@ -455,6 +534,104 @@ class PhantomActivity : Activity() {
         }
     }
 
+
+    private fun getDetectedSimSlots(): List<Int>? {
+        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+            return null
+        }
+        return try {
+            SubscriptionManager.from(this).activeSubscriptionInfoList.orEmpty()
+                .map { it.simSlotIndex + 1 }
+                .filter { it in 1..2 }
+                .distinct()
+                .sorted()
+        } catch (_: SecurityException) {
+            null
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun chooseBarringSim(serviceCode: String, action: String) {
+        val detectedSlots = getDetectedSimSlots()
+        if (detectedSlots == null || detectedSlots.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setMessage(if (detectedSlots == null) "Allow phone-state permission to detect installed SIMs first." else "No active SIM detected.")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+        val options = detectedSlots.map { "SIM $it" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Choose detected SIM")
+            .setItems(options) { _, which ->
+                requestCallBarring(serviceCode, action, detectedSlots[which])
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun requestCallBarring(serviceCode: String, action: String, sim: Int) {
+        if (action == "check") {
+            launchCallBarringDialler(serviceCode, action, sim, null)
+            return
+        }
+        val passwordInput = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            hint = "Carrier call-barring password"
+            setSingleLine(true)
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), 0)
+            addView(passwordInput, matchWrap())
+            addView(TextView(this@PhantomActivity).apply {
+                text = "This password is supplied by your mobile operator. Nexora will use it only to prepare this request and will not save it."
+                textSize = 12f
+                setTextColor(secondaryText)
+                setPadding(0, dp(8), 0, 0)
+            }, matchWrap())
+        }
+        AlertDialog.Builder(this)
+            .setTitle(if (action == "enable") "Enable call barring" else "Disable call barring")
+            .setMessage("Enter the call-barring password for SIM $sim. Leave it blank only if your carrier says no password is required.")
+            .setView(content)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Continue") { _, _ ->
+                val password = passwordInput.text?.toString()?.trim().orEmpty()
+                launchCallBarringDialler(serviceCode, action, sim, password)
+            }
+            .show()
+    }
+
+    private fun launchCallBarringDialler(serviceCode: String, action: String, sim: Int, password: String?) {
+        if (action != "check" && password.isNullOrBlank()) {
+            AlertDialog.Builder(this)
+                .setMessage("Enter the call-barring password supplied by your mobile operator. Nexora cannot guess or reset this password.")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+        val dialString = when (action) {
+            "enable" -> "*$serviceCode*$password#"
+            "disable" -> "#$serviceCode*$password#"
+            else -> "*#$serviceCode#"
+        }
+        val intent = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", dialString, null))
+        try {
+            startActivity(intent)
+            AlertDialog.Builder(this)
+                .setTitle("SIM $sim request ready")
+                .setMessage("The dialler is open with the carrier code. Confirm SIM $sim, then press Call to submit it. Nexora cannot read the carrier's response automatically, so check the network message before assuming the restriction changed.")
+                .setPositiveButton("Got it", null)
+                .show()
+        } catch (error: Exception) {
+            AlertDialog.Builder(this)
+                .setMessage("Could not open the carrier dialler: " + (error.message ?: "unknown error"))
+                .setPositiveButton("OK", null)
+                .show()
+        }
+    }
 
     private fun requestNetworkPermissionsIfNeeded(forcePrompt: Boolean = false) {
         val required = mutableListOf(
@@ -900,10 +1077,13 @@ class PhantomActivity : Activity() {
         }
         val currentlyOn = nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
         try {
-            nm.setInterruptionFilter(
-                if (currentlyOn) NotificationManager.INTERRUPTION_FILTER_ALL
-                else NotificationManager.INTERRUPTION_FILTER_PRIORITY
-            )
+            if (currentlyOn) {
+                restorePhantomDndIfNeeded()
+            } else {
+                saveDndStateIfNeeded(nm)
+                applyPhantomQuietPolicy(nm)
+                nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+            }
             refreshDndUi()
         } catch (_: SecurityException) {
             AlertDialog.Builder(this)
@@ -936,7 +1116,7 @@ class PhantomActivity : Activity() {
         if (!nm.isNotificationPolicyAccessGranted) {
             AlertDialog.Builder(this)
                 .setTitle("Allow notification control")
-                .setMessage("Ghost Mode needs Android DND access to suppress notification alerts and pop-ups. It will not change media, ringtone or alarm volume, and your volume buttons will remain usable.")
+                .setMessage("Ghost Mode uses Android DND to suppress notification and call interruptions. Media playback and alarms remain allowed; PHANTOM never changes volume levels or volume-button behaviour.")
                 .setNegativeButton("Not now", null)
                 .setPositiveButton("Open settings") { _, _ -> openDndSetup() }
                 .show()
@@ -945,30 +1125,42 @@ class PhantomActivity : Activity() {
         restorePhantomDndIfNeeded()
         if (!enableGhostModeDnd()) return
         setGhostModeEnabled(true)
-        statusDetail.text = "Ghost Mode is active. Notification alerts and pop-ups are suppressed; volume levels and volume buttons are unchanged."
+        statusDetail.text = "Ghost Mode is active. Notification and call interruptions are suppressed. Media playback and alarms remain allowed; volume levels are unchanged."
+    }
+
+    private fun saveDndStateIfNeeded(nm: NotificationManager) {
+        val prefs = getSharedPreferences("phantom_settings", MODE_PRIVATE)
+        if (prefs.getBoolean("dnd_changed_by_phantom", false)) return
+        val previous = nm.notificationPolicy
+        prefs.edit()
+            .putInt("previous_dnd_categories", previous.priorityCategories)
+            .putInt("previous_dnd_call_senders", previous.priorityCallSenders)
+            .putInt("previous_dnd_message_senders", previous.priorityMessageSenders)
+            .putInt("previous_dnd_suppressed_effects", previous.suppressedVisualEffects)
+            .putInt("previous_dnd_filter", nm.currentInterruptionFilter)
+            .putBoolean("dnd_changed_by_phantom", true)
+            .commit()
+    }
+
+    private fun applyPhantomQuietPolicy(nm: NotificationManager) {
+        val suppressedVisuals =
+            NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK or
+            NotificationManager.Policy.SUPPRESSED_EFFECT_FULL_SCREEN_INTENT
+        val allowedCategories =
+            NotificationManager.Policy.PRIORITY_CATEGORY_MEDIA or
+            NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS or
+            NotificationManager.Policy.PRIORITY_CATEGORY_SYSTEM
+        // Keep media, alarms and system sounds allowed. DND suppresses notification/call interruptions.
+        // No AudioManager calls or volume writes are made by PHANTOM.
+        nm.notificationPolicy = NotificationManager.Policy(allowedCategories, 0, 0, suppressedVisuals)
     }
 
     private fun enableGhostModeDnd(): Boolean {
         val nm = getSystemService(NotificationManager::class.java)
         val prefs = getSharedPreferences("phantom_settings", MODE_PRIVATE)
-        if (!prefs.getBoolean("dnd_changed_by_phantom", false)) {
-            val previous = nm.notificationPolicy
-            prefs.edit()
-                .putInt("previous_dnd_categories", previous.priorityCategories)
-                .putInt("previous_dnd_call_senders", previous.priorityCallSenders)
-                .putInt("previous_dnd_message_senders", previous.priorityMessageSenders)
-                .putInt("previous_dnd_suppressed_effects", previous.suppressedVisualEffects)
-                .putInt("previous_dnd_filter", nm.currentInterruptionFilter)
-                .putBoolean("dnd_changed_by_phantom", true)
-                .commit()
-        }
-        val suppressedPopups =
-            NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK or
-            NotificationManager.Policy.SUPPRESSED_EFFECT_FULL_SCREEN_INTENT
+        saveDndStateIfNeeded(nm)
         return try {
-            // Empty priority categories suppress notification interruptions.
-            // This changes DND policy only; it never writes to an audio stream or volume.
-            nm.notificationPolicy = NotificationManager.Policy(0, 0, 0, suppressedPopups)
+            applyPhantomQuietPolicy(nm)
             nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
             refreshDndUi()
             true
@@ -1115,7 +1307,7 @@ class PhantomActivity : Activity() {
             val ready = isSetupReady()
             ghostButton.isEnabled = enabled || ready
             ghostButton.alpha = if (enabled || ready) 1f else 0.55f
-            ghostButton.text = if (enabled) "ON" else "OFF"
+            ghostButton.text = if (enabled) "👻\\nON" else "👻\\nOFF"
             ghostButton.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(if (enabled) surface else accent)
@@ -1171,6 +1363,15 @@ class PhantomActivity : Activity() {
         } else if (requestCode == REQUEST_NETWORK_PERMISSIONS) {
             networkPermissionPromptShown = false
             refreshNetworkInfo()
+        } else if (requestCode == REQUEST_SIM_DETECTION_PERMISSION) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                showPage(activePage)
+            } else {
+                AlertDialog.Builder(this)
+                    .setMessage("Without phone-state permission Nexora cannot safely determine which SIM slots are active, so SIM-specific controls stay hidden.")
+                    .setPositiveButton("OK", null)
+                    .show()
+            }
         }
     }
 
@@ -1305,15 +1506,17 @@ class PhantomActivity : Activity() {
         val manager = getSystemService(RoleManager::class.java)
         val available = manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)
         val held = available && manager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
-        statusText.text = if (held) "Permission granted" else "Permission not set up"
-        statusDetail.text = if (held) {
-            "Android has assigned the call-screening role to PHANTOM."
-        } else {
-            "Tap below to open Android's permission screen."
+        if (::statusText.isInitialized && ::statusDetail.isInitialized && ::requestButton.isInitialized) {
+            statusText.text = if (held) "Permission granted" else "Permission not set up"
+            statusDetail.text = if (held) {
+                "Android has assigned the call-screening role to PHANTOM."
+            } else {
+                "Tap below to open Android's permission screen."
+            }
+            requestButton.text = if (held) "Call-screening access granted" else "Set up call screening"
+            requestButton.isEnabled = !held && available
+            requestButton.alpha = if (requestButton.isEnabled) 1f else 0.65f
         }
-        requestButton.text = if (held) "Call-screening access granted" else "Set up call screening"
-        requestButton.isEnabled = !held && available
-        requestButton.alpha = if (requestButton.isEnabled) 1f else 0.65f
         if (::settingsRoleStatus.isInitialized && ::settingsRoleButton.isInitialized) {
             settingsRoleStatus.text = when {
                 !available -> "Call-screening role is not available on this Android device."
@@ -1360,6 +1563,7 @@ class PhantomActivity : Activity() {
         private const val REQUEST_PICK_CONTACT = 1003
         private const val REQUEST_GUIDED_FORWARDING = 1004
         private const val REQUEST_NETWORK_PERMISSIONS = 1005
+        private const val REQUEST_SIM_DETECTION_PERMISSION = 1006
         private const val GHOST_NOTIFICATION_ID = 2202
         private const val GHOST_CHANNEL_ID = "phantom_ghost_mode"
     }

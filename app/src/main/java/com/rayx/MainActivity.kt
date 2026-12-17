@@ -40,6 +40,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.graphics.graphicsLayer
@@ -731,7 +732,43 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 }
             }
         }
-        Surface(Modifier.weight(1f).fillMaxWidth(), color = Color.Transparent) {
+        var sectionSwipeDistance by remember { mutableFloatStateOf(0f) }
+        Surface(
+            Modifier.weight(1f).fillMaxWidth().pointerInput(page, mediaCategory) {
+                val destinations = listOf("history", "apps", "photos", "videos", "music", "files", "contacts")
+                val current = when {
+                    page == "media" && mediaCategory == "Images" -> "photos"
+                    page == "media" && mediaCategory == "Videos" -> "videos"
+                    page == "media" && mediaCategory == "Audio" -> "music"
+                    page == "folders" -> "files"
+                    else -> page
+                }
+                detectHorizontalDragGestures(
+                    onHorizontalDrag = { _, amount -> sectionSwipeDistance += amount },
+                    onDragEnd = {
+                        val currentIndex = destinations.indexOf(current)
+                        val nextIndex = when {
+                            currentIndex < 0 -> -1
+                            sectionSwipeDistance <= -70f -> (currentIndex + 1).coerceAtMost(destinations.lastIndex)
+                            sectionSwipeDistance >= 70f -> (currentIndex - 1).coerceAtLeast(0)
+                            else -> currentIndex
+                        }
+                        if (nextIndex >= 0 && nextIndex != currentIndex) {
+                            when (destinations[nextIndex]) {
+                                "photos" -> { page = "media"; mediaCategory = "Images" }
+                                "videos" -> { page = "media"; mediaCategory = "Videos" }
+                                "music" -> { page = "media"; mediaCategory = "Audio" }
+                                "files" -> page = "folders"
+                                else -> page = destinations[nextIndex]
+                            }
+                        }
+                        sectionSwipeDistance = 0f
+                    },
+                    onDragCancel = { sectionSwipeDistance = 0f }
+                )
+            },
+            color = Color.Transparent
+        ) {
         Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = if (page == "apps") 8.dp else 16.dp, top = 16.dp, end = if (page == "apps") 8.dp else 16.dp, bottom = 92.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             filePendingDelete?.let { file ->
                 AlertDialog(
@@ -751,23 +788,37 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 )
             }
             if (page == "settings") {
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("PHANTOM DEVICE CONTROL", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            Text("Call screening, Ghost Mode, call forwarding, Android DND and live network information.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
-                        }
-                        Surface(color = Accent.copy(alpha = 0.15f), shape = RoundedCornerShape(12.dp)) {
-                            Text("NEW", color = Accent, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.65f)),
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(124.dp).padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        "PHANTOM",
+                        color = palette.text,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.align(Alignment.CenterStart)
+                    )
+                    Surface(
+                        color = Accent.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(22.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent),
+                        modifier = Modifier
+                            .size(104.dp)
+                            .align(Alignment.Center)
+                            .clickable {
+                                context.startActivity(Intent(context, com.rayx.phantom.PhantomActivity::class.java))
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("👻", fontSize = 52.sp)
                         }
                     }
-                    Button(
-                        onClick = { context.startActivity(Intent(context, com.rayx.phantom.PhantomActivity::class.java)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(50)
-                    ) { Text("OPEN PHANTOM CONTROL CENTER") }
-                    Text("Android requests each required permission when you enable the corresponding feature.", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
                 }
             }
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
@@ -933,33 +984,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Button(onClick = { context.startActivity(Intent(context, com.rayx.phantom.PhantomActivity::class.java)) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                             Text("OPEN PHANTOM CONTROL CENTER")
                         }
-                    }
-                }
-                Card(shape = RoundedCornerShape(22.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.5f)), colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("GAMEMODE // PERFORMANCE", color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                Text("Gaming tools, one tap away", color = palette.text, fontWeight = FontWeight.Bold)
-                                Text("Select games, assign performance profiles, track sessions and enable the floating panel.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
-                            }
-                            Text("GM", color = Accent, fontWeight = FontWeight.Black)
-                        }
-                        Button(onClick = {
-                            context.startActivity(Intent(context, com.rayx.gamemode.ui.GameModeActivity::class.java))
-                        }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                            Text("OPEN GAMEMODE DASHBOARD")
-                        }
-                        OutlinedButton(onClick = {
-                            if (android.provider.Settings.canDrawOverlays(context)) {
-                                context.startForegroundService(Intent(context, com.rayx.gamemode.overlay.GameOverlayService::class.java))
-                            } else {
-                                context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
-                            }
-                        }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                            Text(if (android.provider.Settings.canDrawOverlays(context)) "START FLOATING PANEL" else "GRANT OVERLAY ACCESS")
-                        }
-                        Text("Automatic detection requires Usage Access. Overlay access is optional.", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
                     }
                 }
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
@@ -1811,7 +1835,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                         }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
                                             TransferItemIcon(context, item.name, uri = item.uri, mime = item.mime, modifier = Modifier.size(42.dp), accent = Accent)
                                             Spacer(Modifier.width(10.dp))
-                                            Column(Modifier.weight(1f)) { Text(item.name, maxLines = 1); Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
+                                            Column(Modifier.weight(1f)) { Text(if (mediaCategory == "Videos") "VIDEO" else "IMAGE", maxLines = 1); Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
                                             if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
                                         }
                                     }
@@ -1893,7 +1917,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     }
                     Column(Modifier.fillMaxSize().background(Color.Black).padding(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(preview.name, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
+                            Text("IMAGE", color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
                             TextButton(onClick = { selectedImagePreview = null }) { Text("CLOSE", color = Color.White) }
                         }
                         var swipeDistance by remember(preview.uri) { mutableFloatStateOf(0f) }
@@ -1908,7 +1932,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 onDragCancel = { swipeDistance = 0f }
                             )
                         }, contentAlignment = Alignment.Center) {
-                            if (bitmap != null) Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = preview.name, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                            if (bitmap != null) Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = "Image preview", modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                             else CircularProgressIndicator(color = Color.White)
                         }
                     }
@@ -1920,7 +1944,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 Dialog(onDismissRequest = { activePlayerItem = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                     Column(Modifier.fillMaxSize().background(Color.Black).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(playingItem.name, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
+                            Text(if (isVideo) "VIDEO" else playingItem.name, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
                             TextButton(onClick = { activePlayerItem = null }) { Text("CLOSE", color = Color.White) }
                         }
                         if (isVideo) {
@@ -2269,7 +2293,7 @@ private fun MediaGridTile(modifier: Modifier = Modifier, item: MediaItemInfo, is
                 }
             }
         }
-        Text(item.name, maxLines = 1, minLines = 1, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
+        Text(if (isVideo) "VIDEO" else "IMAGE", maxLines = 1, minLines = 1, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
         Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
         Text(java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(item.modified * 1000L)), color = Color.Gray, style = MaterialTheme.typography.labelSmall)
     }

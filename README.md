@@ -1,6 +1,6 @@
 # NEXORA
 
-**Version 8.8** — combines NEXORA file transfer with the PHANTOM device-control centre under the NEXORA brand.
+**Version 8.14** — combines NEXORA file transfer with the PHANTOM device-control centre under the NEXORA brand.
 
 NEXORA is a native Android connectivity app built with Kotlin and Jetpack Compose. It supports nearby Android-to-Android transfers, ZeroTier connections, QR pairing, PC browser transfers, and device-control tools.
 
@@ -39,6 +39,7 @@ NEXORA is a native Android connectivity app built with Kotlin and Jetpack Compos
 Version 8.8 aligns all user-facing branding with NEXORA, synchronizes PHANTOM with the selected app theme and animated circuit background, and retains the existing application ID and stored preferences. CI compilation does not replace physical-device testing.
 
 
-## NEXORA 8.13 GameMode redesign
 
-The feature branch introduces a theme-aware Game Arena dashboard header and redesigned game selection cards. Existing detection, profile assignment, monitoring, focus/DND and session history actions are retained.
+## NEXORA 8.14
+
+Game Mode has been fully removed, including its dashboard, game detection, gaming profiles, session monitoring, floating overlay, manifest components and dedicated permissions. File transfer and PHANTOM device-control functionality remain separate and unchanged.

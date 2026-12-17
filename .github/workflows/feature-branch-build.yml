@@ -11,6 +11,8 @@ on:
       - feature/remaining-platform-features
       - feature/nexora-gamemode-8.12
       - feature/nexora-8.13-gamemode-redesign
+      - feature/nexora-8.14-remove-gamemode
+      - feature/nexora-call-barring
       - fix/storage-usage-0.8.6
   workflow_dispatch:
 
@@ -38,7 +40,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Run GameMode unit tests
+      - name: Run remaining unit tests
         run: gradle --no-daemon --max-workers=2 testDebugUnitTest
       - name: Assemble debug APK
         run: gradle --no-daemon --max-workers=2 assembleDebug
