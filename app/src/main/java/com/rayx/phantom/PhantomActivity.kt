@@ -255,17 +255,14 @@ class PhantomActivity : Activity() {
                 }
                 control.addView(ghostStatus, matchWrap())
                 ghostButton = Button(this).apply {
-                    text = "👻\\nOFF"
-                    textSize = 27f
+                    text = "OFF"
+                    textSize = 23f
                     isAllCaps = false
                     gravity = Gravity.CENTER
-                    setLineSpacing(dp(5).toFloat(), 1f)
+                    compoundDrawablePadding = dp(10)
                     setTextColor(if (isLightColor(accent)) Color.BLACK else Color.WHITE)
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(accent)
-                        setStroke(dp(3), lighten(accent))
-                    }
+                    setCompoundDrawablesWithIntrinsicBounds(null, getGhostArtwork(), null, null)
+                    background = createGhostButtonBackground(false)
                     elevation = dp(10).toFloat()
                     setOnClickListener { toggleGhostMode() }
                 }
@@ -1307,12 +1304,10 @@ class PhantomActivity : Activity() {
             val ready = isSetupReady()
             ghostButton.isEnabled = enabled || ready
             ghostButton.alpha = if (enabled || ready) 1f else 0.55f
-            ghostButton.text = if (enabled) "👻\\nON" else "👻\\nOFF"
-            ghostButton.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(if (enabled) surface else accent)
-                setStroke(dp(3), if (enabled) secondaryText else lighten(accent))
-            }
+            ghostButton.text = if (enabled) "ON" else "OFF"
+            ghostButton.setTextColor(if (isLightColor(accent)) Color.BLACK else Color.WHITE)
+            ghostButton.setCompoundDrawablesWithIntrinsicBounds(null, getGhostArtwork(), null, null)
+            ghostButton.background = createGhostButtonBackground(enabled)
         }
     }
 
@@ -1534,6 +1529,30 @@ class PhantomActivity : Activity() {
         if (requestCode == REQUEST_CALL_SCREENING_ROLE) refreshRoleStatus()
         if (requestCode == REQUEST_PICK_CONTACT && resultCode == RESULT_OK) savePickedContact(data?.data)
         if (requestCode == REQUEST_GUIDED_FORWARDING) continueGuidedFlowAfterDialler()
+    }
+
+    private fun createGhostButtonBackground(enabled: Boolean): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(if (enabled) blendThemeColor(accent, surface, 0.30f) else accent)
+            setStroke(dp(3), if (enabled) secondaryText else lighten(accent))
+        }
+
+    private fun blendThemeColor(foreground: Int, background: Int, amount: Float): Int {
+        val t = amount.coerceIn(0f, 1f)
+        return Color.rgb(
+            (Color.red(foreground) * (1f - t) + Color.red(background) * t).toInt(),
+            (Color.green(foreground) * (1f - t) + Color.green(background) * t).toInt(),
+            (Color.blue(foreground) * (1f - t) + Color.blue(background) * t).toInt()
+        )
+    }
+
+    private fun getGhostArtwork(): android.graphics.drawable.Drawable {
+        val drawable = androidx.appcompat.content.res.AppCompatResources.getDrawable(
+            this, com.rayx.R.drawable.phantom_ghost_badge
+        ) ?: return android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+        drawable.setBounds(0, 0, dp(104), dp(104))
+        return drawable
     }
 
     private fun isLightColor(color: Int): Boolean =
