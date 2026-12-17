@@ -1547,7 +1547,8 @@ class PhantomActivity : Activity() {
         private const val REQUEST_NOTIFICATION_PERMISSION = 1002
         private const val REQUEST_PICK_CONTACT = 1003
         private const val REQUEST_GUIDED_FORWARDING = 1004
-        private const val REQUEST_NETWORK_PERMISSIONS = 1005\n        private const val REQUEST_SIM_DETECTION_PERMISSION = 1006
+        private const val REQUEST_NETWORK_PERMISSIONS = 1005
+        private const val REQUEST_SIM_DETECTION_PERMISSION = 1006
         private const val GHOST_NOTIFICATION_ID = 2202
         private const val GHOST_CHANNEL_ID = "phantom_ghost_mode"
     }
