@@ -751,23 +751,37 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 )
             }
             if (page == "settings") {
-            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("PHANTOM DEVICE CONTROL", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            Text("Call screening, Ghost Mode, call forwarding, Android DND and live network information.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
-                        }
-                        Surface(color = Accent.copy(alpha = 0.15f), shape = RoundedCornerShape(12.dp)) {
-                            Text("NEW", color = Accent, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.65f)),
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(124.dp).padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        "PHANTOM",
+                        color = palette.text,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.align(Alignment.CenterStart)
+                    )
+                    Surface(
+                        color = Accent.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(22.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent),
+                        modifier = Modifier
+                            .size(104.dp)
+                            .align(Alignment.Center)
+                            .clickable {
+                                context.startActivity(Intent(context, com.rayx.phantom.PhantomActivity::class.java))
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("👻", fontSize = 52.sp)
                         }
                     }
-                    Button(
-                        onClick = { context.startActivity(Intent(context, com.rayx.phantom.PhantomActivity::class.java)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(50)
-                    ) { Text("OPEN PHANTOM CONTROL CENTER") }
-                    Text("Android requests each required permission when you enable the corresponding feature.", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
                 }
             }
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
