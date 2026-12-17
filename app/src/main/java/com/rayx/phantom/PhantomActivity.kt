@@ -1077,10 +1077,13 @@ class PhantomActivity : Activity() {
         }
         val currentlyOn = nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
         try {
-            nm.setInterruptionFilter(
-                if (currentlyOn) NotificationManager.INTERRUPTION_FILTER_ALL
-                else NotificationManager.INTERRUPTION_FILTER_PRIORITY
-            )
+            if (currentlyOn) {
+                restorePhantomDndIfNeeded()
+            } else {
+                saveDndStateIfNeeded(nm)
+                applyPhantomQuietPolicy(nm)
+                nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+            }
             refreshDndUi()
         } catch (_: SecurityException) {
             AlertDialog.Builder(this)
@@ -1113,7 +1116,7 @@ class PhantomActivity : Activity() {
         if (!nm.isNotificationPolicyAccessGranted) {
             AlertDialog.Builder(this)
                 .setTitle("Allow notification control")
-                .setMessage("Ghost Mode needs Android DND access to suppress notification alerts and pop-ups. It will not change media, ringtone or alarm volume, and your volume buttons will remain usable.")
+                .setMessage("Ghost Mode uses Android DND to suppress notification and call interruptions. Media playback and alarms remain allowed; PHANTOM never changes volume levels or volume-button behaviour.")
                 .setNegativeButton("Not now", null)
                 .setPositiveButton("Open settings") { _, _ -> openDndSetup() }
                 .show()
@@ -1122,30 +1125,42 @@ class PhantomActivity : Activity() {
         restorePhantomDndIfNeeded()
         if (!enableGhostModeDnd()) return
         setGhostModeEnabled(true)
-        statusDetail.text = "Ghost Mode is active. Notification alerts and pop-ups are suppressed; volume levels and volume buttons are unchanged."
+        statusDetail.text = "Ghost Mode is active. Notification and call interruptions are suppressed. Media playback and alarms remain allowed; volume levels are unchanged."
+    }
+
+    private fun saveDndStateIfNeeded(nm: NotificationManager) {
+        val prefs = getSharedPreferences("phantom_settings", MODE_PRIVATE)
+        if (prefs.getBoolean("dnd_changed_by_phantom", false)) return
+        val previous = nm.notificationPolicy
+        prefs.edit()
+            .putInt("previous_dnd_categories", previous.priorityCategories)
+            .putInt("previous_dnd_call_senders", previous.priorityCallSenders)
+            .putInt("previous_dnd_message_senders", previous.priorityMessageSenders)
+            .putInt("previous_dnd_suppressed_effects", previous.suppressedVisualEffects)
+            .putInt("previous_dnd_filter", nm.currentInterruptionFilter)
+            .putBoolean("dnd_changed_by_phantom", true)
+            .commit()
+    }
+
+    private fun applyPhantomQuietPolicy(nm: NotificationManager) {
+        val suppressedVisuals =
+            NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK or
+            NotificationManager.Policy.SUPPRESSED_EFFECT_FULL_SCREEN_INTENT
+        val allowedCategories =
+            NotificationManager.Policy.PRIORITY_CATEGORY_MEDIA or
+            NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS or
+            NotificationManager.Policy.PRIORITY_CATEGORY_SYSTEM
+        // Keep media, alarms and system sounds allowed. DND suppresses notification/call interruptions.
+        // No AudioManager calls or volume writes are made by PHANTOM.
+        nm.notificationPolicy = NotificationManager.Policy(allowedCategories, 0, 0, suppressedVisuals)
     }
 
     private fun enableGhostModeDnd(): Boolean {
         val nm = getSystemService(NotificationManager::class.java)
         val prefs = getSharedPreferences("phantom_settings", MODE_PRIVATE)
-        if (!prefs.getBoolean("dnd_changed_by_phantom", false)) {
-            val previous = nm.notificationPolicy
-            prefs.edit()
-                .putInt("previous_dnd_categories", previous.priorityCategories)
-                .putInt("previous_dnd_call_senders", previous.priorityCallSenders)
-                .putInt("previous_dnd_message_senders", previous.priorityMessageSenders)
-                .putInt("previous_dnd_suppressed_effects", previous.suppressedVisualEffects)
-                .putInt("previous_dnd_filter", nm.currentInterruptionFilter)
-                .putBoolean("dnd_changed_by_phantom", true)
-                .commit()
-        }
-        val suppressedPopups =
-            NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK or
-            NotificationManager.Policy.SUPPRESSED_EFFECT_FULL_SCREEN_INTENT
+        saveDndStateIfNeeded(nm)
         return try {
-            // Empty priority categories suppress notification interruptions.
-            // This changes DND policy only; it never writes to an audio stream or volume.
-            nm.notificationPolicy = NotificationManager.Policy(0, 0, 0, suppressedPopups)
+            applyPhantomQuietPolicy(nm)
             nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
             refreshDndUi()
             true
