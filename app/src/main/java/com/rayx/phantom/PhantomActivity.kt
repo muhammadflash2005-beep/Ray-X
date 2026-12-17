@@ -508,7 +508,7 @@ class PhantomActivity : Activity() {
                 body.addView(note, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
             }
             "Settings" -> {
-                heading("Settings", "Access controls, updates and technical information.")
+                heading("Settings", "Access controls and technical information.")
                 val settings = card()
                 label(settings, "CALL-SCREENING ACCESS")
                 settingsRoleStatus = TextView(this).apply {
@@ -523,38 +523,6 @@ class PhantomActivity : Activity() {
                 }
                 label(settings, "PHANTOM uses Android's call-screening role to reject cellular calls routed to its service. Android controls removal of this role.")
                 body.addView(settings, matchWrap())
-
-                val updates = card()
-                label(updates, "UPDATE CENTER")
-                updates.addView(TextView(this).apply {
-                    text = "Installed version  " + BuildConfig.VERSION_NAME
-                    textSize = 17f
-                    setTextColor(primaryText)
-                    setTypeface(null, Typeface.BOLD)
-                    setPadding(0, dp(8), 0, dp(2))
-                }, matchWrap())
-                versionStatus = TextView(this).apply {
-                    text = "Latest available version: Checking…"
-                    textSize = 13f
-                    setTextColor(secondaryText)
-                    setPadding(0, dp(10), 0, dp(6))
-                }
-                updates.addView(versionStatus, matchWrap())
-                updateProgressText = TextView(this).apply {
-                    text = "Preparing update download…"
-                    textSize = 12f
-                    setTextColor(secondaryText)
-                    visibility = View.GONE
-                    setPadding(0, dp(10), 0, dp(5))
-                }
-                updates.addView(updateProgressText, matchWrap())
-                updateProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-                    max = 100
-                    visibility = View.GONE
-                }
-                updates.addView(updateProgress, LinearLayout.LayoutParams(-1, dp(8)))
-                updateButton = action(updates, "Check for updates") { checkLatestVersion() }
-                body.addView(updates, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
 
                 val info = card()
                 label(info, "Carrier forwarding status is determined by your mobile operator. Mobile-data continuity during calls depends on device, network and VoLTE support.")
