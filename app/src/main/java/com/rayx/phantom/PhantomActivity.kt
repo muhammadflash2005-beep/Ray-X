@@ -290,16 +290,30 @@ class PhantomActivity : Activity() {
                     body.addView(empty, matchWrap())
                 } else {
                     // CALL FORWARDING
-                    heading("Call Forwarding", "Choose where incoming calls should be forwarded.")
+                    heading("Call Forwarding", "Choose a contact, then manage forwarding separately for each detected SIM.")
                     val destination = card()
                     label(destination, "FORWARDING DESTINATION", 11f)
+                    val contactRow = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, dp(8), 0, dp(8))
+                    }
+                    val contactIcon = ImageView(this).apply {
+                        setImageResource(android.R.drawable.ic_menu_myplaces)
+                        setColorFilter(accent)
+                        contentDescription = "Forwarding contact"
+                    }
+                    contactRow.addView(contactIcon, LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+                        marginEnd = dp(12)
+                    })
                     destinationText = TextView(this).apply {
                         text = "No contact selected"
                         textSize = 15f
                         setTextColor(primaryText)
-                        setPadding(0, dp(8), 0, dp(4))
+                        setPadding(0, dp(4), 0, dp(4))
                     }
-                    destination.addView(destinationText, matchWrap())
+                    contactRow.addView(destinationText, LinearLayout.LayoutParams(0, -2, 1f))
+                    destination.addView(contactRow, matchWrap())
                     destinationButton = action(destination, "Choose contact") { chooseForwardingContact() }
                     body.addView(destination, matchWrap())
 
@@ -417,6 +431,14 @@ class PhantomActivity : Activity() {
                         })
                     }
                     body.addView(restrictionGrid, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+                    val passwordHelpCard = card()
+                    label(passwordHelpCard, "CALL-BARRING PASSWORD", 11f)
+                    label(passwordHelpCard, "Need the password for this SIM? PHANTOM can guide you through getting it reset by your network or changing it if you already know the current password.", 12f)
+                    action(passwordHelpCard, "Get / reset password") {
+                        showCallBarringPasswordHelp(selectedBarringSim)
+                    }
+                    body.addView(passwordHelpCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+
                     val checkAllCard = card()
                     action(checkAllCard, "Check all restrictions") {
                         AlertDialog.Builder(this@PhantomActivity)
@@ -599,6 +621,82 @@ class PhantomActivity : Activity() {
                 launchCallBarringDialler(serviceCode, action, sim, password)
             }
             .show()
+    }
+
+    private fun showCallBarringPasswordHelp(sim: Int) {
+        AlertDialog.Builder(this)
+            .setTitle("Call-barring password · SIM $sim")
+            .setMessage(
+                "The password is controlled by your mobile network and cannot be read from Android or the SIM.\\n\\n" +
+                "Forgot it? Contact your network operator and ask them to provide or reset the call-barring password for SIM $sim. They may verify your account first.\\n\\n" +
+                "Already know the current password? You can change it using the carrier's call-barring password-change request. Network support and the exact procedure may vary."
+            )
+            .setPositiveButton("Change known password") { _, _ ->
+                showChangeBarringPasswordDialog(sim)
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showChangeBarringPasswordDialog(sim: Int) {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), 0)
+        }
+        val oldPassword = EditText(this).apply {
+            hint = "Current password"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        val newPassword = EditText(this).apply {
+            hint = "New password"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        val confirmPassword = EditText(this).apply {
+            hint = "Confirm new password"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        content.addView(oldPassword, matchWrap())
+        content.addView(newPassword, matchWrap())
+        content.addView(confirmPassword, matchWrap())
+        AlertDialog.Builder(this)
+            .setTitle("Change barring password · SIM $sim")
+            .setMessage("This sends the standard GSM call-barring password-change request. Your carrier must support it.")
+            .setView(content)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Open dialler", null)
+            .create().apply {
+                setOnShowListener {
+                    getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val oldValue = oldPassword.text?.toString()?.trim().orEmpty()
+                        val newValue = newPassword.text?.toString()?.trim().orEmpty()
+                        val confirmValue = confirmPassword.text?.toString()?.trim().orEmpty()
+                        if (oldValue.isBlank() || newValue.isBlank() || newValue != confirmValue) {
+                            AlertDialog.Builder(this@PhantomActivity)
+                                .setMessage("Enter the current password and matching new-password fields.")
+                                .setPositiveButton("OK", null)
+                                .show()
+                            return@setOnClickListener
+                        }
+                        val code = "**03*330*$oldValue*$newValue*$newValue#"
+                        try {
+                            startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", code, null)))
+                            dismiss()
+                            AlertDialog.Builder(this@PhantomActivity)
+                                .setMessage("Dialler opened. Select SIM $sim and submit the request. The carrier confirms whether the password was changed.")
+                                .setPositiveButton("OK", null)
+                                .show()
+                        } catch (error: Exception) {
+                            AlertDialog.Builder(this@PhantomActivity)
+                                .setMessage("Could not open the dialler: " + (error.message ?: "unknown error"))
+                                .setPositiveButton("OK", null)
+                                .show()
+                        }
+                    }
+                }
+            }.show()
     }
 
     private fun launchCallBarringDialler(serviceCode: String, action: String, sim: Int, password: String?) {
@@ -823,16 +921,16 @@ class PhantomActivity : Activity() {
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
             ).apply { bottomMargin = dp(6) })
         }
-        addAction("Set forwarding", "activate")
+        addAction("Set", "activate")
         val checkButton = Button(this).apply {
-            text = "Check status"
+            text = "Check"
             isAllCaps = false
             setOnClickListener { launchGuidedForwarding(sim, "check") }
         }
         row.addView(checkButton, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
         ).apply { bottomMargin = dp(6) })
-        addAction("Cancel forwarding", "cancel")
+        addAction("Cancel", "cancel")
         return row
     }
 
