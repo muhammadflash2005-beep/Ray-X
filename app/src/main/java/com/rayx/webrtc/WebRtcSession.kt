@@ -21,6 +21,7 @@ class WebRtcSession(
     context: Context,
     private val signaling: SignalingClient = SignalingClient(context),
     private val onChannelReady: (DataChannel) -> Unit,
+    private val onDataMessage: (DataChannel.Buffer) -> Unit = {},
     private val onConnectionState: (PeerConnection.IceConnectionState) -> Unit,
     private val onFailure: (String) -> Unit
 ) : AutoCloseable {
@@ -50,7 +51,7 @@ class WebRtcSession(
                         }
                     }
                 }
-                override fun onMessage(buffer: DataChannel.Buffer) = Unit
+                override fun onMessage(buffer: DataChannel.Buffer) = onDataMessage(buffer)
             })
         },
         onState = onConnectionState,
