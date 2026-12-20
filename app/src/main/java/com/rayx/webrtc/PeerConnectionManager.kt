@@ -65,7 +65,7 @@ class PeerConnectionManager(
                 streams: Array<out org.webrtc.MediaStream>
             ) = Unit
             override fun onTrack(transceiver: org.webrtc.RtpTransceiver) = Unit
-        }) != null
+        })
         if (peer == null) onError("Could not create WebRTC peer connection")
         return peer != null
     }
