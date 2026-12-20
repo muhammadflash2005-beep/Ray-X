@@ -1,0 +1,38 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      ".read": false,
+      ".write": false,
+      "$code": {
+        ".read": "auth != null && $code.matches(/^[A-HJ-KM-NP-Z2-9]{8}$/) && data.child('createdAt').isNumber() && data.child('createdAt').val() > now - 600000",
+        ".write": "auth != null && !newData.exists() && data.child('createdAt').isNumber() && data.child('createdAt').val() > now - 600000",
+        "createdAt": {
+          ".write": "auth != null && !data.exists() && newData.isNumber() && newData.val() <= now && newData.val() > now - 600000",
+          ".validate": "newData.isNumber() && newData.val() <= now && newData.val() > now - 600000"
+        },
+        "offer": {
+          ".write": "auth != null && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['type', 'sdp']) && newData.child('type').val() == 'offer' && newData.child('sdp').isString() && newData.child('sdp').val().length <= 200000"
+        },
+        "answer": {
+          ".write": "auth != null && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['type', 'sdp']) && newData.child('type').val() == 'answer' && newData.child('sdp').isString() && newData.child('sdp').val().length <= 200000"
+        },
+        "senderCandidates": {
+          "$candidateId": {
+            ".write": "auth != null && !data.exists() && newData.exists()",
+            ".validate": "newData.hasChildren(['candidate']) && newData.child('candidate').isString() && newData.child('candidate').val().length <= 8192"
+          }
+        },
+        "receiverCandidates": {
+          "$candidateId": {
+            ".write": "auth != null && !data.exists() && newData.exists()",
+            ".validate": "newData.hasChildren(['candidate']) && newData.child('candidate').isString() && newData.child('candidate').val().length <= 8192"
+          }
+        }
+      }
+    }
+  }
+}
