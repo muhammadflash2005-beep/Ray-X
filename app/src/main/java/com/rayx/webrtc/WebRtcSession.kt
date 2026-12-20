@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class WebRtcSession(
     context: Context,
-    private val signaling: SignalingClient = SignalingClient(),
+    private val signaling: SignalingClient = SignalingClient(context),
     private val onChannelReady: (DataChannel) -> Unit,
     private val onConnectionState: (PeerConnection.IceConnectionState) -> Unit,
     private val onFailure: (String) -> Unit
