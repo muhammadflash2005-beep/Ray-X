@@ -46,7 +46,7 @@ class PeerConnectionManager(
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
             continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
         }
-        peer = factory.createPeerConnection(configuration, object : PeerConnection.Observer {
+        peer = checkNotNull(factory) { "WebRTC factory is not initialized" }.createPeerConnection(configuration, object : PeerConnection.Observer {
             override fun onSignalingChange(state: PeerConnection.SignalingState) = Unit
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) = onState(state)
             override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
