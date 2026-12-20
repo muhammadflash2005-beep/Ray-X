@@ -1,6 +1,10 @@
 package com.rayx.webrtc
 
+import android.content.Context
+import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
+import com.rayx.BuildConfig
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
@@ -16,10 +20,17 @@ import org.webrtc.SessionDescription
  * Firebase is used only for short-lived SDP/ICE signaling. File names and file bytes
  * must never be written here. Configure the Firebase project before using this class.
  */
-class SignalingClient(
-    private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
-    private val database: FirebaseDatabase = FirebaseDatabase.getInstance()
-) {
+class SignalingClient(context: Context) {
+    private val app = FirebaseApp.getApps(context).firstOrNull()
+        ?: FirebaseApp.initializeApp(context, FirebaseOptions.Builder()
+            .setApiKey(BuildConfig.FIREBASE_API_KEY)
+            .setApplicationId(BuildConfig.FIREBASE_APP_ID)
+            .setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
+            .setDatabaseUrl(BuildConfig.FIREBASE_DATABASE_URL)
+            .build())
+        ?: throw IllegalStateException("Firebase is not configured. Add the Nexora Firebase project settings.")
+    private val auth = FirebaseAuth.getInstance(app)
+    private val database = FirebaseDatabase.getInstance(app, BuildConfig.FIREBASE_DATABASE_URL)
     enum class Side(val outgoingCandidates: String, val incomingCandidates: String) {
         SENDER("senderCandidates", "receiverCandidates"),
         RECEIVER("receiverCandidates", "senderCandidates")
