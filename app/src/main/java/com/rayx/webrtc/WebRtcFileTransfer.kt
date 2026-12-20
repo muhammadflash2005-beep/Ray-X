@@ -47,20 +47,14 @@ class WebRtcFileTransfer(
     private var sending = false
     private var receiving = false
 
-    private val observer = object : DataChannel.Observer {
-        override fun onBufferedAmountChange(previousAmount: Long) = Unit
-        override fun onStateChange() {
-            if (channel.state() == DataChannel.State.CLOSED) fail("Transfer connection closed")
-        }
-        override fun onMessage(buffer: DataChannel.Buffer) {
-            if (closed.get()) return
-            try {
-                val bytes = ByteArray(buffer.data.remaining())
-                buffer.data.get(bytes)
-                if (buffer.binary) handleBinary(bytes) else handleControl(TransferProtocol.decodeControl(bytes))
-            } catch (error: Exception) {
-                fail(error.message ?: "Invalid transfer message")
-            }
+    fun onMessage(buffer: DataChannel.Buffer) {
+        if (closed.get()) return
+        try {
+            val bytes = ByteArray(buffer.data.remaining())
+            buffer.data.get(bytes)
+            if (buffer.binary) handleBinary(bytes) else handleControl(TransferProtocol.decodeControl(bytes))
+        } catch (error: Exception) {
+            fail(error.message ?: "Invalid transfer message")
         }
     }
 
