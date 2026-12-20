@@ -19,5 +19,5 @@ object PairingCode {
         value.length == LENGTH && value.all { it in ALPHABET }
 
     fun isExpired(createdAt: Long, now: Long = System.currentTimeMillis()): Boolean =
-        createdAt <= 0L || now - createdAt !in 0 until VALIDITY_MS
+        createdAt <= 0L || now - createdAt !in 0L until VALIDITY_MS
 }
