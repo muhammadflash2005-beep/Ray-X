@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import org.webrtc.PeerConnection
 import kotlinx.coroutines.launch
 import com.rayx.createQrBitmap
+import com.rayx.QrScannerDialog
 
 @Composable
 fun WebRtcInternetScreen(
@@ -35,6 +36,7 @@ fun WebRtcInternetScreen(
     val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf("") }
     var joinCode by remember { mutableStateOf("") }
+    var showScanner by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Create a one-time code or enter a code from the sender.") }
     var connected by remember { mutableStateOf(false) }
     var connecting by remember { mutableStateOf(false) }
@@ -159,6 +161,7 @@ fun WebRtcInternetScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedButton(onClick = { showScanner = true }, modifier = Modifier.fillMaxWidth()) { Text("SCAN PAIRING QR") }
                 Button(
                     enabled = !connecting && !connected && PairingCode.isValid(joinCode),
                     onClick = {
@@ -213,7 +216,13 @@ fun WebRtcInternetScreen(
                 }, modifier = Modifier.fillMaxWidth()) { Text("DISCONNECT") }
             }
         }
-        Text("This integration currently uses public STUN only. Some mobile networks require TURN relay credentials, which must be configured before reliable cross-network operation can be claimed.", color = muted, style = MaterialTheme.typography.bodySmall)
+        Text("TURN credentials are fetched at runtime when an HTTPS credential endpoint is configured. Without it, NEXORA tries public STUN only.", color = muted, style = MaterialTheme.typography.bodySmall)
+        if (showScanner) QrScannerDialog(accent = accent, onDismiss = { showScanner = false }, onScanned = { raw ->
+            showScanner = false
+            val scannedCode = raw.trim().uppercase()
+            if (PairingCode.isValid(scannedCode)) joinCode = scannedCode
+            else status = "That QR code does not contain a valid NEXORA Internet pairing code."
+        })
     }
 }
 
