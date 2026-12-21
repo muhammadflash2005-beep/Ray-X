@@ -90,7 +90,7 @@ fun WebRtcInternetScreen(
                 }
             }
         }
-        override fun onFailure(message: String) { mainHandler.post { connecting = false; status = message } }
+        override fun onFailure(message: String) { mainHandler.post { connecting = false; roomReady = false; status = message } }
         override fun onIncomingFile(name: String, size: Long, mimeType: String) {
             mainHandler.post {
                 incomingName = name
