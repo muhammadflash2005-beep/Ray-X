@@ -174,18 +174,39 @@ class PhantomActivity : Activity() {
         navigation = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(4))
-            background = rounded(surface, dp(18))
+            setPadding(dp(4), dp(5), dp(4), dp(5))
+            background = rounded(surface, dp(20))
+            elevation = dp(5).toFloat()
         }
-        listOf("Home", "Management", "DND", "Network", "Settings").forEach { page ->
-            val item = TextView(this).apply {
-                text = page
-                textSize = 11f
+        listOf(
+            Triple("Home", android.R.drawable.ic_menu_view, "Ghost"),
+            Triple("Management", android.R.drawable.ic_menu_manage, "Manage"),
+            Triple("DND", android.R.drawable.ic_lock_silent_mode, "DND"),
+            Triple("Network", android.R.drawable.ic_menu_compass, "Network"),
+            Triple("Settings", android.R.drawable.ic_menu_preferences, "Settings")
+        ).forEach { (page, iconRes, caption) ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(3), dp(14), dp(3), dp(14))
+                setPadding(dp(2), dp(5), dp(2), dp(5))
+                isClickable = true
+                isFocusable = true
                 setOnClickListener { showPage(page) }
             }
-            navigation.addView(item, LinearLayout.LayoutParams(0, dp(48), 1f))
+            item.addView(ImageView(this).apply {
+                setImageResource(iconRes)
+                setColorFilter(if (activePage == page) accent else secondaryText)
+                contentDescription = caption
+            }, LinearLayout.LayoutParams(dp(23), dp(23)))
+            item.addView(TextView(this).apply {
+                text = caption
+                textSize = 10f
+                gravity = Gravity.CENTER
+                setTextColor(if (activePage == page) accent else secondaryText)
+                setTypeface(null, if (activePage == page) Typeface.BOLD else Typeface.NORMAL)
+                setPadding(0, dp(3), 0, 0)
+            }, matchWrap())
+            navigation.addView(item, LinearLayout.LayoutParams(0, dp(54), 1f))
         }
         layout.addView(navigation, matchWrap())
         shell.addView(layout, FrameLayout.LayoutParams(
@@ -232,16 +253,37 @@ class PhantomActivity : Activity() {
             }, matchWrap())
         }
         fun action(parent: LinearLayout, value: String, click: () -> Unit): Button {
+            val destructive = value.contains("cancel", true) || value.contains("delete", true) ||
+                value.contains("remove", true) || value.contains("disable", true)
+            val iconRes = when {
+                value.contains("contact", true) -> android.R.drawable.ic_menu_myplaces
+                value.contains("forward", true) || value.contains("send", true) -> android.R.drawable.ic_menu_directions
+                value.contains("check", true) || value.contains("verify", true) -> android.R.drawable.ic_menu_info_details
+                value.contains("refresh", true) || value.contains("retry", true) -> android.R.drawable.ic_popup_sync
+                value.contains("network", true) || value.contains("wifi", true) -> android.R.drawable.ic_menu_compass
+                value.contains("setting", true) || value.contains("permission", true) || value.contains("access", true) -> android.R.drawable.ic_menu_preferences
+                value.contains("download", true) || value.contains("install", true) -> android.R.drawable.stat_sys_download
+                value.contains("scan", true) || value.contains("detect", true) -> android.R.drawable.ic_menu_search
+                value.contains("password", true) -> android.R.drawable.ic_lock_lock
+                value.contains("dialler", true) || value.contains("phone", true) -> android.R.drawable.ic_menu_call
+                value.contains("enable", true) || value.contains("allow", true) || value.contains("confirm", true) -> android.R.drawable.checkbox_on_background
+                else -> android.R.drawable.ic_menu_info_details
+            }
+            val foreground = if (destructive) Color.rgb(220, 55, 65) else if (isLightColor(accent)) Color.BLACK else Color.WHITE
             val b = Button(this).apply {
                 text = value
                 isAllCaps = false
-                textSize = 14f
-                setTextColor(if (isLightColor(accent)) Color.BLACK else Color.WHITE)
-                background = rounded(accent, dp(13))
+                textSize = 12f
+                gravity = Gravity.CENTER
+                compoundDrawablePadding = dp(5)
+                setCompoundDrawablesWithIntrinsicBounds(null, getDrawable(iconRes)?.mutate()?.apply { setTint(foreground) }, null, null)
+                setTextColor(foreground)
+                background = rounded(if (destructive) Color.argb(28, 220, 55, 65) else accent, dp(13))
+                minHeight = dp(64)
                 setOnClickListener { click() }
             }
             parent.addView(b, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(50)
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(66)
             ).apply { topMargin = dp(10) })
             return b
         }
@@ -256,18 +298,19 @@ class PhantomActivity : Activity() {
                 }
                 control.addView(ghostStatus, matchWrap())
                 ghostButton = Button(this).apply {
-                    text = "OFF"
-                    textSize = 23f
+                    text = "GHOST MODE OFF"
+                    textSize = 15f
                     isAllCaps = false
                     gravity = Gravity.CENTER
-                    compoundDrawablePadding = dp(10)
+                    compoundDrawablePadding = dp(12)
                     setTextColor(if (isLightColor(accent)) Color.BLACK else Color.WHITE)
-                    setCompoundDrawablesWithIntrinsicBounds(null, getGhostArtwork(), null, null)
+                    setCompoundDrawablesWithIntrinsicBounds(null, getGhostIconDrawable(), null, null)
                     background = createGhostButtonBackground(false)
                     elevation = dp(10).toFloat()
+                    contentDescription = "Toggle Ghost Mode"
                     setOnClickListener { toggleGhostMode() }
                 }
-                control.addView(ghostButton, LinearLayout.LayoutParams(dp(248), dp(248)).apply {
+                control.addView(ghostButton, LinearLayout.LayoutParams(dp(224), dp(224)).apply {
                     gravity = Gravity.CENTER
                 })
                 label(control, "GHOST MODE REQUIRES VERIFIED CALL FORWARDING, CALL BARRING AND ANDROID CALL-SCREENING ACCESS.", 12f)
@@ -1403,9 +1446,9 @@ class PhantomActivity : Activity() {
             val ready = isSetupReady()
             ghostButton.isEnabled = enabled || ready
             ghostButton.alpha = if (enabled || ready) 1f else 0.55f
-            ghostButton.text = if (enabled) "ON" else "OFF"
+            ghostButton.text = if (enabled) "GHOST MODE ON" else "GHOST MODE OFF"
             ghostButton.setTextColor(if (isLightColor(accent)) Color.BLACK else Color.WHITE)
-            ghostButton.setCompoundDrawablesWithIntrinsicBounds(null, getGhostArtwork(), null, null)
+            ghostButton.setCompoundDrawablesWithIntrinsicBounds(null, getGhostIconDrawable(), null, null)
             ghostButton.background = createGhostButtonBackground(enabled)
         }
     }
@@ -1645,6 +1688,9 @@ class PhantomActivity : Activity() {
             (Color.blue(foreground) * (1f - t) + Color.blue(background) * t).toInt()
         )
     }
+
+    private fun getGhostIconDrawable(): android.graphics.drawable.Drawable =
+        PhantomGlyphDrawable("ghost", accent, dp(112))
 
     private fun getGhostArtwork(): android.graphics.drawable.Drawable {
         val drawable = getDrawable(com.rayx.R.drawable.phantom_ghost_badge)
