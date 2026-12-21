@@ -65,7 +65,7 @@ class WebRtcSession(
         }
     }
 
-    fun startSender(code: String, turnServers: List<PeerConnectionManager.IceServerConfig> = emptyList()) {
+    fun startSender(code: String, turnServers: List<PeerConnectionManager.IceServerConfig> = emptyList(), onRoomReady: () -> Unit = {}) {
         require(PairingCode.isValid(code)) { "Enter a valid 8-character pairing code" }
         check(activeCode == null) { "A WebRTC session is already active" }
         activeCode = code
@@ -73,6 +73,7 @@ class WebRtcSession(
         scope.launch {
             try {
                 signaling.createRoom(code)
+                onRoomReady()
                 check(manager.create(serversWithStun(turnServers))) { "Could not create peer connection" }
                 manager.createReliableDataChannel()
                 listeners += signaling.observeCandidates(code, SignalingClient.Side.SENDER, manager::addRemoteCandidate, onFailure)
