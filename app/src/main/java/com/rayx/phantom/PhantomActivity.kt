@@ -485,7 +485,7 @@ class PhantomActivity : Activity() {
                                         requestCallBarring(code, action, selectedBarringSim)
                                     }
                                     .setNegativeButton("Cancel", null)
-                                    .show().also { styleDialogButtons(it) }.also { styleDialogButtons(it) }
+                                    .show().also { styleDialogButtons(it) }
                             }
                         }
                         item.addView(TextView(this).apply {
