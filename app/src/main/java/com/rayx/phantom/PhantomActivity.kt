@@ -186,6 +186,7 @@ class PhantomActivity : Activity() {
             Triple("Settings", android.R.drawable.ic_menu_preferences, "Settings")
         ).forEach { (page, iconRes, caption) ->
             val item = LinearLayout(this).apply {
+                tag = page
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 setPadding(dp(2), dp(5), dp(2), dp(5))
@@ -218,6 +219,18 @@ class PhantomActivity : Activity() {
 
     private fun showPage(page: String) {
         activePage = page
+        if (::navigation.isInitialized) {
+            for (index in 0 until navigation.childCount) {
+                val item = navigation.getChildAt(index) as? LinearLayout ?: continue
+                val selected = item.tag == page
+                (item.getChildAt(0) as? ImageView)?.setColorFilter(if (selected) accent else secondaryText)
+                (item.getChildAt(1) as? TextView)?.apply {
+                    setTextColor(if (selected) accent else secondaryText)
+                    setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+                }
+                item.background = if (selected) rounded(Color.argb(24, Color.red(accent), Color.green(accent), Color.blue(accent)), dp(12)) else null
+            }
+        }
         pageHost.removeAllViews()
         val scroll = ScrollView(this).apply { isFillViewport = true }
         val body = LinearLayout(this).apply {
@@ -412,15 +425,32 @@ class PhantomActivity : Activity() {
                         gravity = Gravity.CENTER_VERTICAL
                     }
                     detectedSlots.forEach { sim ->
-                        val choose = Button(this).apply {
-                            text = "SIM $sim"
-                            isAllCaps = false
+                        val choose = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            gravity = Gravity.CENTER
+                            setPadding(dp(5), dp(4), dp(5), dp(4))
+                            background = rounded(surface, dp(11))
+                            isClickable = true
+                            isFocusable = true
                             setOnClickListener {
                                 selectedBarringSim = sim
                                 selectedSimLabel.text = "Selected SIM: SIM $sim"
+                                for (i in 0 until simPicker.childCount) {
+                                    simPicker.getChildAt(i).alpha = if (simPicker.getChildAt(i) === this) 1f else 0.65f
+                                }
                             }
                         }
-                        simPicker.addView(choose, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                        choose.addView(ImageView(this).apply {
+                            setImageResource(android.R.drawable.ic_menu_manage)
+                            setColorFilter(accent)
+                            contentDescription = "SIM $sim"
+                        }, LinearLayout.LayoutParams(dp(22), dp(22)))
+                        choose.addView(TextView(this).apply {
+                            text = "SIM $sim"
+                            textSize = 10f
+                            setTextColor(primaryText)
+                        }, matchWrap())
+                        simPicker.addView(choose, LinearLayout.LayoutParams(0, dp(54), 1f).apply {
                             marginEnd = dp(6)
                         })
                     }
@@ -955,26 +985,26 @@ class PhantomActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(8), 0, 0)
         }
-        fun addAction(label: String, action: String) {
+        fun addAction(label: String, action: String, iconRes: Int, destructive: Boolean = false) {
+            val foreground = if (destructive) Color.rgb(220, 55, 65) else primaryText
             val button = Button(this).apply {
                 text = label
                 isAllCaps = false
+                textSize = 11f
+                gravity = Gravity.CENTER
+                compoundDrawablePadding = dp(2)
+                setCompoundDrawablesWithIntrinsicBounds(null, getDrawable(iconRes)?.mutate()?.apply { setTint(foreground) }, null, null)
+                setTextColor(foreground)
+                background = rounded(if (destructive) Color.argb(28, 220, 55, 65) else surface, dp(11))
                 setOnClickListener { openForwardingMmi(sim, action) }
             }
             row.addView(button, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(58)
             ).apply { bottomMargin = dp(6) })
         }
-        addAction("Set", "activate")
-        val checkButton = Button(this).apply {
-            text = "Check"
-            isAllCaps = false
-            setOnClickListener { launchGuidedForwarding(sim, "check") }
-        }
-        row.addView(checkButton, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
-        ).apply { bottomMargin = dp(6) })
-        addAction("Cancel", "cancel")
+        addAction("Set forwarding", "activate", android.R.drawable.ic_menu_directions)
+        addAction("Check status", "check", android.R.drawable.ic_menu_info_details)
+        addAction("Cancel forwarding", "cancel", android.R.drawable.ic_menu_close_clear_cancel, true)
         return row
     }
 
