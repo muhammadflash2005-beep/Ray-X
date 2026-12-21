@@ -4,11 +4,13 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import org.webrtc.DataChannel
 import java.io.BufferedInputStream
@@ -46,6 +48,7 @@ class WebRtcFileTransfer(
     private var incomingUri: Uri? = null
     private var sending = false
     private var receiving = false
+    private var completionAck: CompletableDeferred<String>? = null
 
     fun onMessage(buffer: DataChannel.Buffer) {
         if (closed.get()) return
@@ -98,6 +101,8 @@ class WebRtcFileTransfer(
         cleanupOutput()
         sending = false
         receiving = false
+        completionAck?.cancel()
+        completionAck = null
         callbacks.onCancelled()
     }
 
@@ -134,7 +139,7 @@ class WebRtcFileTransfer(
             }
             TransferProtocol.MessageType.ERROR -> fail(message.payload.optString("message", "Remote transfer error"))
             TransferProtocol.MessageType.PAUSE, TransferProtocol.MessageType.RESUME -> Unit
-            TransferProtocol.MessageType.TRANSFER_COMPLETE -> Unit
+            TransferProtocol.MessageType.TRANSFER_COMPLETE -> completionAck?.complete(message.payload.optString("sha256", ""))
         }
     }
 
@@ -154,6 +159,7 @@ class WebRtcFileTransfer(
                     hashPass.update(hashBuffer, 0, n)
                 }
                 val hash = hashPass.digest().joinToString("") { "%02x".format(it) }
+                completionAck = CompletableDeferred()
                 sendControl(TransferProtocol.MessageType.FILE_START, JSONObject().put("sha256", hash))
                 val dataInput = resolver.openInputStream(uri)?.buffered(64 * 1024)
                     ?: throw IllegalStateException("Cannot reopen selected file")
@@ -174,7 +180,12 @@ class WebRtcFileTransfer(
                     }
                     if (sent != total) throw IllegalStateException("File size changed during transfer")
                 }
+                val streamedHash = digest.digest().joinToString("") { "%02x".format(it) }
+                check(streamedHash == hash) { "Selected file changed while it was being sent" }
                 sendControl(TransferProtocol.MessageType.FILE_END)
+                val receiverHash = withTimeout(120_000L) { checkNotNull(completionAck).await() }
+                check(receiverHash == hash) { "Receiver checksum acknowledgement did not match" }
+                completionAck = null
                 sending = false
                 callbacks.onComplete(name, total, hash)
             }
@@ -213,7 +224,7 @@ class WebRtcFileTransfer(
         val name = pendingName ?: "file"
         val size = received
         receiving = false
-        sendControl(TransferProtocol.MessageType.TRANSFER_COMPLETE)
+        sendControl(TransferProtocol.MessageType.TRANSFER_COMPLETE, JSONObject().put("sha256", actual))
         callbacks.onComplete(name, size, actual)
         clearPending()
     }
@@ -257,6 +268,8 @@ class WebRtcFileTransfer(
         cleanupOutput()
         sending = false
         receiving = false
+        completionAck?.completeExceptionally(IllegalStateException(message))
+        completionAck = null
         callbacks.onError(message)
     }
 
