@@ -59,7 +59,7 @@ The endpoint must mint short-lived credentials. Do not put a TURN provider's per
 
 ## Current implementation limits
 
-The WebRTC screen currently supports one file offer at a time. Background/closed-app transfer recovery, queued multi-file sending, automatic retry/resume, and a persistent foreground transfer service still require implementation and physical-device testing. CI compilation is not proof of successful transfers between two phones.
+The WebRTC screen accepts multiple selected files and offers them sequentially, with one file in flight at a time. Background/closed-app transfer recovery, automatic retry/resume, and a persistent foreground transfer service still require implementation and physical-device testing. CI compilation is not proof of successful transfers between two phones.
 
 ## Build and verification
 
