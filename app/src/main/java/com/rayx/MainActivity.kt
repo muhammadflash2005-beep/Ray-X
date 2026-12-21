@@ -177,6 +177,43 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+private fun HomeActionButton(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: Color,
+    panel: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .background(panel.copy(alpha = 0.92f))
+            .padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Surface(
+            modifier = Modifier.size(48.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = accent.copy(alpha = 0.13f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.45f))
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(23.dp))
+            }
+        }
+        Text(
+            label,
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
 private fun BrowserTools(query: String, onQuery: (String) -> Unit, sort: String, onSort: (String) -> Unit, ascending: Boolean, onAscending: (Boolean) -> Unit, grid: Boolean, onGrid: (Boolean) -> Unit, accent: Color, showView: Boolean = true) {
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         OutlinedTextField(value = query, onValueChange = onQuery, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search…") })
@@ -963,13 +1000,26 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }
                             RayXCoreGlyph(Modifier.size(96.dp), Accent)
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                            Button(onClick = { page = "files" }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(14.dp)) {
-                                Icon(Icons.Rounded.Send, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("SEND", fontWeight = FontWeight.Bold)
-                            }
-                            OutlinedButton(onClick = { page = "receive" }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(14.dp)) {
-                                Icon(Icons.Rounded.MoveToInbox, contentDescription = "Receive files"); Spacer(Modifier.width(7.dp)); Text("RECEIVE", fontWeight = FontWeight.Bold)
-                            }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            HomeActionButton(
+                                label = "Send",
+                                icon = Icons.Rounded.Send,
+                                accent = Accent,
+                                panel = Panel,
+                                modifier = Modifier.weight(1f),
+                                onClick = { page = "files" }
+                            )
+                            HomeActionButton(
+                                label = "Receive",
+                                icon = Icons.Rounded.MoveToInbox,
+                                accent = Accent,
+                                panel = Panel,
+                                modifier = Modifier.weight(1f),
+                                onClick = { page = "receive" }
+                            )
                         }
                         HorizontalDivider(color = Accent.copy(alpha = 0.22f))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
