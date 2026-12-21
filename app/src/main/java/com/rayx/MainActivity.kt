@@ -1428,7 +1428,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                     connectingIp = ""
                                     busy = false
                                 } else {
-                                    val targetPrefs = if (device.mode == ConnectionMode.LOCAL) localPeerPrefs else zeroTierPeerPrefs
+                                    val targetPrefs = localPeerPrefs
                                     targetPrefs.edit().putString("ip", connection.peerIp).putString("name", connection.name.ifBlank { device.name }).putBoolean("session_active", true).apply()
                                     ip = connection.peerIp
                                     connectedName = connection.name.ifBlank { device.name }
@@ -2688,7 +2688,7 @@ internal fun sendFile(context: android.content.Context, host: String, uri: Uri, 
             socket.connect(InetSocketAddress(targetHost, ReceiveService.PORT), 12_000)
             socket.soTimeout = 30_000
             val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream(), bufferSize))
-            output.writeUTF(if (mode == ConnectionMode.LOCAL) "RAYX4" else "RAYX4_ZT")
+            output.writeUTF("RAYX4")
             output.writeUTF(name)
             output.writeLong(size)
             output.writeUTF(digestHex)
