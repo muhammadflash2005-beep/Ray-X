@@ -94,6 +94,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-auth")
+    // App Check: Play Integrity is enabled for signed release builds.
+    implementation("com.google.firebase:firebase-appcheck-playintegrity:20.1.1")
     implementation("com.google.firebase:firebase-database")
     implementation("io.github.webrtc-sdk:android:125.6422.07")
     debugImplementation("androidx.compose.ui:ui-tooling")
