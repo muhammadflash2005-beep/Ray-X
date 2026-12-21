@@ -1,5 +1,5 @@
 {
-  "version": "8.16",
+  "version": "8.17",
   "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/latest/download/app-release.apk",
-  "notes": "NEXORA 8.16 updates the PHANTOM Ghost Mode control with the supplied ghost badge artwork and theme-reactive styling. The Management screen refreshes Call Forwarding with a contact destination card and separate detected-SIM Set, Check and Cancel controls. Call Barring keeps its existing layout and adds guidance for obtaining or resetting the carrier password, plus a change-password dialler flow for users who know the current password."
+  "notes": "NEXORA 8.17 includes the Firebase App Check Play Integrity integration for signed release builds, alongside the WebRTC internet transfer implementation. This release increments the Android version code and keeps local Wi-Fi transfer and the existing auto-update download URL unchanged."
 }
