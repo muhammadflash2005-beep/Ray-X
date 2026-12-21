@@ -3,6 +3,7 @@ package com.rayx.webrtc
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.provider.DocumentsContract
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +50,7 @@ class WebRtcFileTransfer(
     private var sending = false
     private var receiving = false
     private var completionAck: CompletableDeferred<String>? = null
+    private var deletePartialDestination = false
 
     fun onMessage(buffer: DataChannel.Buffer) {
         if (closed.get()) return
@@ -85,6 +87,7 @@ class WebRtcFileTransfer(
         resolver.openOutputStream(destination, "wt")?.close()
             ?: throw IllegalStateException("Cannot write to the selected destination")
         incomingUri = destination
+        deletePartialDestination = true
         receiveDigest = MessageDigest.getInstance("SHA-256")
         received = 0L
         receiving = true
@@ -226,6 +229,7 @@ class WebRtcFileTransfer(
         val name = pendingName ?: "file"
         val size = received
         receiving = false
+        deletePartialDestination = false
         sendControl(TransferProtocol.MessageType.TRANSFER_COMPLETE, JSONObject().put("sha256", actual))
         callbacks.onComplete(name, size, actual)
         clearPending()
@@ -254,6 +258,13 @@ class WebRtcFileTransfer(
     private fun cleanupOutput() {
         runCatching { output?.close() }
         output = null
+        if (deletePartialDestination) {
+            incomingUri?.let { uri ->
+                runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+                    .onFailure { runCatching { resolver.delete(uri, null, null) } }
+            }
+            deletePartialDestination = false
+        }
     }
 
     private fun clearPending() {
