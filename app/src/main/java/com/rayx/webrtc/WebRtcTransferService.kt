@@ -63,15 +63,32 @@ class WebRtcTransferService : Service() {
     fun startSender(code: String, turnServers: List<PeerConnectionManager.IceServerConfig>, onRoomReady: () -> Unit) {
         sessionActive = true
         connectionEstablished = false
-        ensureClient().connectAsSender(code, turnServers, onRoomReady)
-        updateNotification("Waiting for receiving phone")
+        try {
+            ensureClient().connectAsSender(code, turnServers, onRoomReady)
+            updateNotification("Waiting for receiving phone")
+        } catch (error: Exception) {
+            reportFailure(error.message ?: "Could not start the WebRTC sender.")
+        }
     }
 
     fun startReceiver(code: String, turnServers: List<PeerConnectionManager.IceServerConfig>) {
         sessionActive = true
         connectionEstablished = false
-        ensureClient().connectAsReceiver(code, turnServers)
-        updateNotification("Connecting to sender")
+        try {
+            ensureClient().connectAsReceiver(code, turnServers)
+            updateNotification("Connecting to sender")
+        } catch (error: Exception) {
+            reportFailure(error.message ?: "Could not start the WebRTC receiver.")
+        }
+    }
+
+    private fun reportFailure(message: String) {
+        sessionActive = false
+        connectionEstablished = false
+        runCatching { client?.close() }
+        client = null
+        updateNotification("Connection failed")
+        mainHandler.post { listener?.onFailure(message) }
     }
 
     fun offerFile(uri: Uri) {
