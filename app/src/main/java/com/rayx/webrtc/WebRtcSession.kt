@@ -42,16 +42,11 @@ class WebRtcSession(
             channel.registerObserver(object : DataChannel.Observer {
                 override fun onBufferedAmountChange(previousAmount: Long) = Unit
                 override fun onStateChange() {
-                    if (channel.state() == DataChannel.State.OPEN && channelReady.compareAndSet(false, true)) {
-                        onChannelReady(channel)
-                        val code = activeCode
-                        if (code != null && activeSide == SignalingClient.Side.SENDER) scope.launch {
-                            runCatching { signaling.deleteRoom(code) }
-                        }
-                    }
+                    if (channel.state() == DataChannel.State.OPEN) markChannelReady(channel)
                 }
                 override fun onMessage(buffer: DataChannel.Buffer) = onDataMessage(buffer)
             })
+            if (channel.state() == DataChannel.State.OPEN) markChannelReady(channel)
         },
         onState = onConnectionState,
         onError = onFailure
@@ -60,6 +55,15 @@ class WebRtcSession(
     private var activeSide: SignalingClient.Side? = null
     private val listeners = mutableListOf<AutoCloseable>()
     private val channelReady = AtomicBoolean(false)
+
+    private fun markChannelReady(channel: DataChannel) {
+        if (!channelReady.compareAndSet(false, true)) return
+        onChannelReady(channel)
+        val code = activeCode
+        if (code != null && activeSide == SignalingClient.Side.SENDER) {
+            scope.launch { runCatching { signaling.deleteRoom(code) } }
+        }
+    }
 
     fun startSender(code: String, turnServers: List<PeerConnectionManager.IceServerConfig> = emptyList()) {
         require(PairingCode.isValid(code)) { "Enter a valid 8-character pairing code" }
