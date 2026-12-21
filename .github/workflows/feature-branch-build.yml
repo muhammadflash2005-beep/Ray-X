@@ -23,6 +23,12 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+      FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+      FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+      FIREBASE_DATABASE_URL: ${{ secrets.FIREBASE_DATABASE_URL }}
+      NEXORA_TURN_CREDENTIALS_URL: ${{ secrets.NEXORA_TURN_CREDENTIALS_URL }}
     steps:
       - name: Check out feature branch
         uses: actions/checkout@v4
