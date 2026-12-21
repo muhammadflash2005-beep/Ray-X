@@ -3,6 +3,9 @@ package com.rayx.webrtc
 import android.os.Handler
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.ComponentName
+import android.content.ServiceConnection
+import android.content.Intent
 import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,12 +53,12 @@ fun WebRtcInternetScreen(
     var progress by remember { mutableFloatStateOf(0f) }
     var progressText by remember { mutableStateOf("") }
     var outgoingQueue by remember { mutableStateOf<List<android.net.Uri>>(emptyList()) }
-    var client by remember { mutableStateOf<WebRtcTransferClient?>(null) }
+    var transferService by remember { mutableStateOf<WebRtcTransferService?>(null) }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) runCatching {
             outgoingQueue = uris
-            client?.offerFile(uris.first())
+            transferService?.offerFile(uris.first())
             progress = 0f
             progressText = "Waiting for receiver approval…"
             status = "Offering file 1 of " + uris.size + ". Waiting for receiver approval."
@@ -66,13 +69,13 @@ fun WebRtcInternetScreen(
     }
     val destinationPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(incomingMime)) { uri ->
         if (uri != null) runCatching {
-            client?.acceptIncoming(uri)
+            transferService?.acceptIncoming(uri)
             status = "Approved. Receiving " + incomingName + "…"
             progress = 0f
         }.onFailure { status = it.message ?: "Could not create the destination file." }
     }
 
-    fun newClient(): WebRtcTransferClient = WebRtcTransferClient(context, object : WebRtcTransferClient.Callbacks {
+    val uiCallbacks = remember { object : WebRtcTransferClient.Callbacks {
         override fun onConnected() { mainHandler.post { connected = true; connecting = false; status = "Peer-to-peer connection established. File contents do not pass through Firebase." } }
         override fun onConnectionState(state: PeerConnection.IceConnectionState) {
             mainHandler.post {
@@ -114,7 +117,7 @@ fun WebRtcInternetScreen(
                     val remaining = outgoingQueue.drop(1)
                     outgoingQueue = remaining
                     status = "Completed " + name + ". Offering the next file (" + remaining.size + " remaining)…"
-                    runCatching { client?.offerFile(remaining.first()) }.onFailure { outgoingQueue = emptyList(); status = it.message ?: "Could not offer the next file." }
+                    runCatching { transferService?.offerFile(remaining.first()) }.onFailure { outgoingQueue = emptyList(); status = it.message ?: "Could not offer the next file." }
                 } else {
                     outgoingQueue = emptyList()
                     status = "Transfer complete: " + name
@@ -123,9 +126,33 @@ fun WebRtcInternetScreen(
         }
         override fun onError(message: String) { mainHandler.post { outgoingQueue = emptyList(); status = message } }
         override fun onCancelled() { mainHandler.post { outgoingQueue = emptyList(); status = "Transfer cancelled."; progressText = ""; progress = 0f } }
-    })
+    }
 
-    DisposableEffect(Unit) { onDispose { client?.close() } }
+    val serviceConnection = remember {
+        object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, binder: android.os.IBinder?) {
+                val service = (binder as? WebRtcTransferService.LocalBinder)?.getService()
+                transferService = service
+                service?.setListener(uiCallbacks)
+            }
+            override fun onServiceDisconnected(name: ComponentName?) {
+                transferService = null
+                connected = false
+                connecting = false
+                status = "Internet transfer service disconnected."
+            }
+        }
+    }
+
+    DisposableEffect(context, serviceConnection) {
+        val intent = Intent(context, WebRtcTransferService::class.java)
+        val bound = context.bindService(intent, serviceConnection, android.content.Context.BIND_AUTO_CREATE)
+        onDispose {
+            transferService?.setListener(null)
+            if (bound) runCatching { context.unbindService(serviceConnection) }
+        }
+    }
+
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -144,13 +171,12 @@ fun WebRtcInternetScreen(
                     Text("Valid for 10 minutes. Keep this code private.", color = muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 }
                 Button(
-                    enabled = !connecting && !connected,
+                    enabled = transferService != null && !connecting && !connected,
                     onClick = {
                         runCatching {
                             val nextCode = PairingCode.create()
-                            val nextClient = newClient()
-                            client?.close()
-                            client = nextClient
+                            val service = checkNotNull(transferService) { "Transfer service is still starting. Try again in a moment." }
+                            ContextCompat.startForegroundService(context, Intent(context, WebRtcTransferService::class.java).setAction(WebRtcTransferService.ACTION_START))
                             code = nextCode
                             roomReady = false
                             connecting = true
@@ -160,7 +186,7 @@ fun WebRtcInternetScreen(
                                     status = "TURN relay credentials unavailable; trying STUN only."
                                     emptyList()
                                 }
-                                nextClient.connectAsSender(nextCode, turn) {
+                                service.startSender(nextCode, turn) {
                                     mainHandler.post { roomReady = true; status = "Pairing code ready. Waiting for the receiving phone…" }
                                 }
                             }
@@ -186,12 +212,11 @@ fun WebRtcInternetScreen(
                     else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                 }, modifier = Modifier.fillMaxWidth()) { Text("SCAN PAIRING QR") }
                 Button(
-                    enabled = !connecting && !connected && PairingCode.isValid(joinCode),
+                    enabled = transferService != null && !connecting && !connected && PairingCode.isValid(joinCode),
                     onClick = {
                         runCatching {
-                            val nextClient = newClient()
-                            client?.close()
-                            client = nextClient
+                            val service = checkNotNull(transferService) { "Transfer service is still starting. Try again in a moment." }
+                            ContextCompat.startForegroundService(context, Intent(context, WebRtcTransferService::class.java).setAction(WebRtcTransferService.ACTION_START))
                             connecting = true
                             status = "Looking up the sender's temporary pairing room…"
                             scope.launch {
@@ -199,7 +224,7 @@ fun WebRtcInternetScreen(
                                     status = "TURN relay credentials unavailable; trying STUN only."
                                     emptyList()
                                 }
-                                nextClient.connectAsReceiver(joinCode, turn)
+                                service.startReceiver(joinCode, turn)
                             }
                         }.onFailure { connecting = false; status = it.message ?: "Could not join this transfer." }
                     },
@@ -214,7 +239,7 @@ fun WebRtcInternetScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { destinationPicker.launch(incomingName) }, modifier = Modifier.weight(1f)) { Text("ACCEPT") }
                         OutlinedButton(onClick = {
-                            runCatching { client?.rejectIncoming() }
+                            runCatching { transferService?.rejectIncoming() }
                             incomingName = ""
                             status = "Incoming file rejected."
                         }, modifier = Modifier.weight(1f)) { Text("REJECT") }
@@ -230,10 +255,10 @@ fun WebRtcInternetScreen(
                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = accent)
                     Text(progressText, color = muted, style = MaterialTheme.typography.bodySmall)
                 }
-                if (progressText.isNotBlank() && (progress in 0f..0.999f)) OutlinedButton(onClick = { client?.cancelTransfer() }, modifier = Modifier.fillMaxWidth()) { Text("CANCEL TRANSFER") }
+                if (progressText.isNotBlank() && (progress in 0f..0.999f)) OutlinedButton(onClick = { transferService?.cancelTransfer() }, modifier = Modifier.fillMaxWidth()) { Text("CANCEL TRANSFER") }
                 if (connecting || connected) OutlinedButton(onClick = {
-                    client?.close()
-                    client = null
+                    transferService?.stopSession()
+                    transferService = null
                     connected = false
                     connecting = false
                     roomReady = false
