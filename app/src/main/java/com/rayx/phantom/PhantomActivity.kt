@@ -180,7 +180,7 @@ class PhantomActivity : Activity() {
         }
         listOf(
             Triple("Home", android.R.drawable.ic_menu_view, "Ghost"),
-            Triple("Management", android.R.drawable.ic_menu_manage, "Manage"),
+            Triple("Management", android.R.drawable.ic_menu_directions, "Manage"),
             Triple("DND", android.R.drawable.ic_lock_silent_mode, "DND"),
             Triple("Network", android.R.drawable.ic_menu_compass, "Network"),
             Triple("Settings", android.R.drawable.ic_menu_preferences, "Settings")
@@ -195,9 +195,10 @@ class PhantomActivity : Activity() {
                 setOnClickListener { showPage(page) }
             }
             item.addView(ImageView(this).apply {
-                setImageResource(iconRes)
+                if (page == "Home") setImageDrawable(getGhostIconDrawable()) else setImageResource(iconRes)
                 setColorFilter(if (activePage == page) accent else secondaryText)
                 contentDescription = caption
+                scaleType = ImageView.ScaleType.FIT_CENTER
             }, LinearLayout.LayoutParams(dp(23), dp(23)))
             item.addView(TextView(this).apply {
                 text = caption
