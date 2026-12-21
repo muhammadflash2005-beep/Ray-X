@@ -42,12 +42,11 @@ class WebRtcSession(
             channel.registerObserver(object : DataChannel.Observer {
                 override fun onBufferedAmountChange(previousAmount: Long) = Unit
                 override fun onStateChange() {
-                    if (channel.state() == DataChannel.State.OPEN) {
+                    if (channel.state() == DataChannel.State.OPEN && channelReady.compareAndSet(false, true)) {
                         onChannelReady(channel)
                         val code = activeCode
-                        if (code != null) scope.launch {
+                        if (code != null && activeSide == SignalingClient.Side.SENDER) scope.launch {
                             runCatching { signaling.deleteRoom(code) }
-                                .onFailure { onFailure("Connected, but signaling cleanup failed: ${it.message}") }
                         }
                     }
                 }
@@ -60,6 +59,7 @@ class WebRtcSession(
     private var activeCode: String? = null
     private var activeSide: SignalingClient.Side? = null
     private val listeners = mutableListOf<AutoCloseable>()
+    private val channelReady = AtomicBoolean(false)
 
     fun startSender(code: String, turnServers: List<PeerConnectionManager.IceServerConfig> = emptyList()) {
         require(PairingCode.isValid(code)) { "Enter a valid 8-character pairing code" }
