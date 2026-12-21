@@ -60,7 +60,6 @@ class WebRtcFileTransfer(
 
     init {
         require(channel.state() == DataChannel.State.OPEN) { "DataChannel is not open" }
-        channel.registerObserver(observer)
     }
 
     fun offer(uri: Uri, displayName: String? = null, mimeType: String? = null) {
