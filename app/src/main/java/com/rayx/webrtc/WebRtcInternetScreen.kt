@@ -1,0 +1,212 @@
+package com.rayx.webrtc
+
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import org.webrtc.PeerConnection
+
+@Composable
+fun WebRtcInternetScreen(
+    accent: Color,
+    panel: Color,
+    textColor: Color,
+    muted: Color,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    var code by remember { mutableStateOf("") }
+    var joinCode by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("Create a one-time code or enter a code from the sender.") }
+    var connected by remember { mutableStateOf(false) }
+    var connecting by remember { mutableStateOf(false) }
+    var incomingName by remember { mutableStateOf("") }
+    var incomingSize by remember { mutableLongStateOf(0L) }
+    var incomingMime by remember { mutableStateOf("application/octet-stream") }
+    var progress by remember { mutableFloatStateOf(0f) }
+    var progressText by remember { mutableStateOf("") }
+    var client by remember { mutableStateOf<WebRtcTransferClient?>(null) }
+
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            client?.offerFile(uri)
+            progress = 0f
+            progressText = "Waiting for receiver approval…"
+            status = "File offer sent. Waiting for receiver approval."
+        }.onFailure { status = it.message ?: "Could not offer this file." }
+    }
+    val destinationPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(incomingMime)) { uri ->
+        if (uri != null) runCatching {
+            client?.acceptIncoming(uri)
+            status = "Approved. Receiving " + incomingName + "…"
+            progress = 0f
+        }.onFailure { status = it.message ?: "Could not create the destination file." }
+    }
+
+    fun newClient(): WebRtcTransferClient = WebRtcTransferClient(context, object : WebRtcTransferClient.Callbacks {
+        override fun onConnected() { mainHandler.post { connected = true; connecting = false; status = "Peer-to-peer connection established. File contents do not pass through Firebase." } }
+        override fun onConnectionState(state: PeerConnection.IceConnectionState) {
+            mainHandler.post {
+                status = when (state) {
+                    PeerConnection.IceConnectionState.CHECKING -> "Finding a direct peer-to-peer route…"
+                    PeerConnection.IceConnectionState.CONNECTED, PeerConnection.IceConnectionState.COMPLETED -> "Peer-to-peer route connected."
+                    PeerConnection.IceConnectionState.DISCONNECTED -> "Connection interrupted. Waiting for recovery…"
+                    PeerConnection.IceConnectionState.FAILED -> "Connection failed. This network may require a TURN relay."
+                    PeerConnection.IceConnectionState.CLOSED -> "Connection closed."
+                    else -> status
+                }
+                if (state == PeerConnection.IceConnectionState.FAILED || state == PeerConnection.IceConnectionState.CLOSED) {
+                    connected = false
+                    connecting = false
+                }
+            }
+        }
+        override fun onFailure(message: String) { mainHandler.post { connecting = false; status = message } }
+        override fun onIncomingFile(name: String, size: Long, mimeType: String) {
+            mainHandler.post {
+                incomingName = name
+                incomingSize = size
+                incomingMime = mimeType.ifBlank { "application/octet-stream" }
+                status = "Incoming file waiting for your approval."
+            }
+        }
+        override fun onProgress(sent: Long, total: Long, receiving: Boolean) {
+            mainHandler.post {
+                progress = if (total > 0L) (sent.toDouble() / total).toFloat().coerceIn(0f, 1f) else 0f
+                progressText = (if (receiving) "Receiving " else "Sending ") + formatWebRtcBytes(sent) + " / " + formatWebRtcBytes(total)
+            }
+        }
+        override fun onComplete(name: String, size: Long, sha256: String) {
+            mainHandler.post {
+                progress = 1f
+                progressText = "Verified " + name + " • SHA-256 OK"
+                status = "Transfer complete: " + name
+                incomingName = ""
+            }
+        }
+        override fun onError(message: String) { mainHandler.post { status = message } }
+        override fun onCancelled() { mainHandler.post { status = "Transfer cancelled."; progressText = ""; progress = 0f } }
+    })
+
+    DisposableEffect(Unit) { onDispose { client?.close() } }
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("INTERNET TRANSFER", color = accent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+            TextButton(onClick = onBack) { Text("BACK") }
+        }
+        Text("Direct WebRTC data-channel transfer. Firebase exchanges connection details only, never file contents.", color = muted, style = MaterialTheme.typography.bodySmall)
+        Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("SEND TO ANOTHER PHONE", color = textColor, fontWeight = FontWeight.Bold)
+                Text("Create a temporary pairing code and share it with the receiving phone.", color = muted, style = MaterialTheme.typography.bodySmall)
+                if (code.isNotBlank()) {
+                    Text(code, color = accent, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                    val qr = remember(code) { createQrBitmap(code) }
+                    if (qr != null) Image(qr.asImageBitmap(), "One-time WebRTC pairing code", Modifier.size(168.dp).align(Alignment.CenterHorizontally).background(Color.White, RoundedCornerShape(12.dp)).padding(8.dp))
+                    Text("Valid for 10 minutes. Keep this code private.", color = muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                }
+                Button(
+                    enabled = !connecting && !connected,
+                    onClick = {
+                        runCatching {
+                            val nextCode = PairingCode.create()
+                            val nextClient = newClient()
+                            client?.close()
+                            client = nextClient
+                            code = nextCode
+                            connecting = true
+                            status = "Creating a temporary pairing room…"
+                            nextClient.connectAsSender(nextCode)
+                        }.onFailure { connecting = false; status = it.message ?: "Could not start sending." }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (connecting && code.isNotBlank()) "WAITING FOR RECEIVER…" else "CREATE PAIRING CODE") }
+                if (connected) Button(onClick = { filePicker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("CHOOSE FILE TO SEND") }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("RECEIVE FROM ANOTHER PHONE", color = textColor, fontWeight = FontWeight.Bold)
+                OutlinedTextField(
+                    value = joinCode,
+                    onValueChange = { joinCode = it.uppercase().filter { ch -> ch in "ABCDEFGHJKMNPQRSTUVWXYZ23456789" }.take(PairingCode.LENGTH) },
+                    label = { Text("8-character pairing code") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    enabled = !connecting && !connected && PairingCode.isValid(joinCode),
+                    onClick = {
+                        runCatching {
+                            val nextClient = newClient()
+                            client?.close()
+                            client = nextClient
+                            connecting = true
+                            status = "Looking up the sender's temporary pairing room…"
+                            nextClient.connectAsReceiver(joinCode)
+                        }.onFailure { connecting = false; status = it.message ?: "Could not join this transfer." }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("CONNECT WITH CODE") }
+                if (incomingName.isNotBlank()) {
+                    Divider(color = muted.copy(alpha = 0.25f))
+                    Text("INCOMING FILE", color = accent, fontWeight = FontWeight.Bold)
+                    Text(incomingName, color = textColor, fontWeight = FontWeight.SemiBold)
+                    Text(formatWebRtcBytes(incomingSize), color = muted, style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { destinationPicker.launch(incomingName) }, modifier = Modifier.weight(1f)) { Text("ACCEPT") }
+                        OutlinedButton(onClick = {
+                            runCatching { client?.rejectIncoming() }
+                            incomingName = ""
+                            status = "Incoming file rejected."
+                        }, modifier = Modifier.weight(1f)) { Text("REJECT") }
+                    }
+                }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = panel), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("CONNECTION STATUS", color = accent, fontWeight = FontWeight.Bold)
+                Text(status, color = textColor, style = MaterialTheme.typography.bodyMedium)
+                if (progressText.isNotBlank()) {
+                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = accent)
+                    Text(progressText, color = muted, style = MaterialTheme.typography.bodySmall)
+                }
+                if (connecting || connected) OutlinedButton(onClick = {
+                    client?.close()
+                    client = null
+                    connected = false
+                    connecting = false
+                    incomingName = ""
+                    status = "Connection closed."
+                }, modifier = Modifier.fillMaxWidth()) { Text("DISCONNECT") }
+            }
+        }
+        Text("This integration currently uses public STUN only. Some mobile networks require TURN relay credentials, which must be configured before reliable cross-network operation can be claimed.", color = muted, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+private fun formatWebRtcBytes(bytes: Long): String {
+    if (bytes < 1024L) return "$bytes B"
+    val kb = bytes / 1024.0
+    if (kb < 1024.0) return "%.1f KB".format(kb)
+    val mb = kb / 1024.0
+    if (mb < 1024.0) return "%.1f MB".format(mb)
+    return "%.2f GB".format(mb / 1024.0)
+}
