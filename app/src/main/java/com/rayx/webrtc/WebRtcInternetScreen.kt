@@ -38,6 +38,7 @@ fun WebRtcInternetScreen(
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf("") }
+    var roomReady by remember { mutableStateOf(false) }
     var joinCode by remember { mutableStateOf("") }
     var showScanner by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Create a one-time code or enter a code from the sender.") }
@@ -136,7 +137,7 @@ fun WebRtcInternetScreen(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("SEND TO ANOTHER PHONE", color = textColor, fontWeight = FontWeight.Bold)
                 Text("Create a temporary pairing code and share it with the receiving phone.", color = muted, style = MaterialTheme.typography.bodySmall)
-                if (code.isNotBlank()) {
+                if (code.isNotBlank() && roomReady) {
                     Text(code, color = accent, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                     val qr = remember(code) { createQrBitmap(code) }
                     if (qr != null) Image(qr.asImageBitmap(), "One-time WebRTC pairing code", Modifier.size(168.dp).align(Alignment.CenterHorizontally).background(Color.White, RoundedCornerShape(12.dp)).padding(8.dp))
@@ -151,6 +152,7 @@ fun WebRtcInternetScreen(
                             client?.close()
                             client = nextClient
                             code = nextCode
+                            roomReady = false
                             connecting = true
                             status = "Creating a temporary pairing room…"
                             scope.launch {
@@ -158,7 +160,9 @@ fun WebRtcInternetScreen(
                                     status = "TURN relay credentials unavailable; trying STUN only."
                                     emptyList()
                                 }
-                                nextClient.connectAsSender(nextCode, turn)
+                                nextClient.connectAsSender(nextCode, turn) {
+                                    mainHandler.post { roomReady = true; status = "Pairing code ready. Waiting for the receiving phone…" }
+                                }
                             }
                         }.onFailure { connecting = false; status = it.message ?: "Could not start sending." }
                     },
@@ -232,6 +236,8 @@ fun WebRtcInternetScreen(
                     client = null
                     connected = false
                     connecting = false
+                    roomReady = false
+                    code = ""
                     incomingName = ""
                     status = "Connection closed."
                 }, modifier = Modifier.fillMaxWidth()) { Text("DISCONNECT") }
