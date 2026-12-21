@@ -70,22 +70,15 @@ fun parseRayXPairingPayload(raw: String): RayXPairingPayload? {
         val ip = json.getString("ip").trim()
         val port = json.getInt("port")
         val token = json.getString("token")
-        val mode = if (json.optString("mode") == "zerotier") ConnectionMode.ZEROTIER else ConnectionMode.LOCAL
+        val mode = ConnectionMode.LOCAL
         if (json.optString("type") != "rayx-pair" || json.optInt("v") != 1 || ip.isBlank() || port != ReceiveService.PORT || token.isBlank()) null
         else RayXPairingPayload(json.optString("name", "Ray-X device"), ip, port, mode, token, json.getLong("expiresAt"))
     } catch (_: Exception) { null }
 }
 
-fun extractZeroTierNetworkId(raw: String): String? {
-    // A ZeroTier network ID is 16 hexadecimal characters.
-    val match = Regex("(?i)(?:^|[^0-9a-f])([0-9a-f]{16})(?:$|[^0-9a-f])").find(raw.trim())
-    return match?.groupValues?.getOrNull(1)?.lowercase()
-}
-
 fun createRayXPairingPayload(context: Context, mode: ConnectionMode): RayXPairingPayload {
     val ip = findRayXAddress(mode) ?: throw IllegalStateException(
-        if (mode == ConnectionMode.LOCAL) "Connect to Wi-Fi or a hotspot before showing your QR code."
-        else "Connect to your ZeroTier network before showing your QR code."
+        "Connect to Wi-Fi or a hotspot before showing your QR code."
     )
     val token = UUID.randomUUID().toString()
     val expiresAt = System.currentTimeMillis() + 60_000L
@@ -102,22 +95,19 @@ private fun findRayXAddress(mode: ConnectionMode): String? {
             val network = interfaces.nextElement()
             if (!network.isUp || network.isLoopback) continue
             val label = (network.name + " " + network.displayName).lowercase()
-            val tunnel = label.contains("zt") || label.contains("zerotier") || label.contains("tun") || label.contains("vpn")
+            val tunnel = label.contains("zt") || label.contains("tun") || label.contains("vpn")
             val wifiOrLan = listOf("wlan", "wifi", "ap", "p2p", "eth", "en").any { label.contains(it) }
             val cellular = label.contains("rmnet") || label.contains("cell")
             for (entry in network.interfaceAddresses) {
                 val address = entry.address
                 if (address is Inet4Address && !address.isLoopbackAddress && !address.isLinkLocalAddress) {
-                    val rank = when (mode) {
-                        ConnectionMode.LOCAL -> when { wifiOrLan -> 0; !tunnel && !cellular -> 1; cellular -> 2; else -> 3 }
-                        ConnectionMode.ZEROTIER -> if (tunnel) 0 else 3
-                    }
-                    candidates.add(Triple(rank, address.hostAddress, label))
+                    val rank = when { wifiOrLan -> 0; !tunnel && !cellular -> 1; cellular -> 2; else -> 3 }
+                    val hostAddress = address.hostAddress ?: continue
+                    candidates.add(Triple(rank, hostAddress, label))
                 }
             }
         }
-        if (mode == ConnectionMode.ZEROTIER) candidates.filter { it.first == 0 }.minByOrNull { it.first }?.second
-        else candidates.filter { it.first < 3 }.minByOrNull { it.first }?.second
+        candidates.filter { it.first < 3 }.minByOrNull { it.first }?.second
     } catch (_: Exception) { null }
 }
 

@@ -58,6 +58,14 @@ android {
         compose = true
         buildConfig = true
     }
+
+    defaultConfig {
+        buildConfigField("String", "FIREBASE_API_KEY", "\"${System.getenv("FIREBASE_API_KEY") ?: ""}\"")
+        buildConfigField("String", "FIREBASE_APP_ID", "\"${System.getenv("FIREBASE_APP_ID") ?: ""}\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${System.getenv("FIREBASE_PROJECT_ID") ?: ""}\"")
+        buildConfigField("String", "FIREBASE_DATABASE_URL", "\"${System.getenv("FIREBASE_DATABASE_URL") ?: ""}\"")
+        buildConfigField("String", "NEXORA_TURN_CREDENTIALS_URL", "\"${System.getenv("NEXORA_TURN_CREDENTIALS_URL") ?: ""}\"")
+    }
 }
 
 dependencies {
@@ -83,6 +91,13 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-auth")
+    // App Check: Play Integrity is enabled for signed release builds.
+    implementation("com.google.firebase:firebase-appcheck-playintegrity:20.1.1")
+    implementation("com.google.firebase:firebase-database")
+    implementation("io.github.webrtc-sdk:android:125.6422.07")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
 }

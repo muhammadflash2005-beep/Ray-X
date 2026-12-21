@@ -1,6 +1,7 @@
 package com.rayx
 
 import com.rayx.phantom.CircuitBackgroundView
+import com.rayx.webrtc.WebRtcInternetScreen
 
 import android.content.Intent
 import android.provider.ContactsContract
@@ -225,10 +226,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     val Accent = palette.accent
     val context = LocalContext.current
     val localPeerPrefs = remember { context.getSharedPreferences("rayx_local_peer", android.content.Context.MODE_PRIVATE) }
-    val zeroTierPeerPrefs = remember { context.getSharedPreferences("rayx_zerotier_peer", android.content.Context.MODE_PRIVATE) }
-    var zeroTierNetworkId by remember { mutableStateOf(zeroTierPeerPrefs.getString("network_id", "").orEmpty()) }
     var connectionMode by remember { mutableStateOf(ConnectionMode.LOCAL) }
-    val peerPrefs = if (connectionMode == ConnectionMode.LOCAL) localPeerPrefs else zeroTierPeerPrefs
+    val peerPrefs = localPeerPrefs
     var ip by remember { mutableStateOf("") }
     var connectedName by remember { mutableStateOf("") }
     var connectingIp by remember { mutableStateOf("") }
@@ -246,7 +245,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var qrPayload by remember { mutableStateOf<RayXPairingPayload?>(null) }
     var qrSecondsRemaining by remember { mutableIntStateOf(60) }
     var ipInvalid by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Choose Local or ZeroTier connection mode to begin.") }
+    var status by remember { mutableStateOf("Choose Local Wi-Fi or Internet transfer to begin.") }
     var busy by remember { mutableStateOf(false) }
     var updateBusy by remember { mutableStateOf(false) }
     var updateProgress by remember { mutableFloatStateOf(0f) }
@@ -450,8 +449,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             previous = current
         }
     }
-    LaunchedEffect(savedPeers, localPeerPrefs, zeroTierPeerPrefs) {
-        val recentPeers = (loadSavedPeers(localPeerPrefs, ConnectionMode.LOCAL) + loadSavedPeers(zeroTierPeerPrefs, ConnectionMode.ZEROTIER)).distinctBy { it.ip }.take(4)
+    LaunchedEffect(savedPeers, localPeerPrefs) {
+        val recentPeers = loadSavedPeers(localPeerPrefs, ConnectionMode.LOCAL).distinctBy { it.ip }.take(4)
         refreshRayXDirectShareShortcuts(context, recentPeers)
     }
     LaunchedEffect(busy) {
@@ -550,7 +549,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     }
     LaunchedEffect(Unit) {
         localPeerPrefs.edit().putBoolean("session_active", false).apply()
-        zeroTierPeerPrefs.edit().putBoolean("session_active", false).apply()
         context.startForegroundService(Intent(context, ReceiveService::class.java))
         // Saved peer addresses are remembered only; each new session requires fresh approval.
         updateBusy = true
@@ -639,9 +637,9 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             while (true) {
                 isScanning = true
                 try {
-                    val found = withContext(Dispatchers.IO) { if (connectionMode == ConnectionMode.LOCAL) DeviceDiscovery.scanLocal(context) else DeviceDiscovery.scanZeroTier() }
+                    val found = withContext(Dispatchers.IO) { DeviceDiscovery.scanLocal(context) }
                     discoveredDevices = found
-                    scanStatus = if (found.isEmpty()) if (connectionMode == ConnectionMode.LOCAL) "No local NEXORA devices found. Connect both phones to the same Wi-Fi or hotspot." else "No ZeroTier peers found. Confirm both phones are on the same ZeroTier network, or enter the peer IP manually." else "${found.size} NEXORA device(s) detected"
+                    scanStatus = if (found.isEmpty()) "No local NEXORA devices found. Connect both phones to the same Wi-Fi or hotspot." else "${found.size} NEXORA device(s) detected"
                 } finally {
                     isScanning = false
                 }
@@ -860,6 +858,15 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 }
             }
             }
+            if (page == "internet") {
+                WebRtcInternetScreen(
+                    accent = Accent,
+                    panel = Panel,
+                    textColor = palette.text,
+                    muted = palette.mutedText,
+                    onBack = { page = "home" }
+                )
+            }
             if (page == "pc") {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1024,7 +1031,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         BoxWithConstraints(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(50)).background(Color(0xFF100B1D)).padding(4.dp)) {
                             val segmentWidth = maxWidth / 2
                             val offset by animateDpAsState(
-                                if (connectionMode == ConnectionMode.LOCAL) 0.dp else segmentWidth,
+                                if (page == "internet") segmentWidth else 0.dp,
                                 if (reduceMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 360f),
                                 label = "connectionModePill"
                             )
@@ -1040,15 +1047,15 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 }
                                 Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).clickable {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    connectionMode = ConnectionMode.ZEROTIER
+                                    page = "internet"
                                 }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Public, null, tint = if (connectionMode == ConnectionMode.ZEROTIER) Color(0xFF07110F) else palette.mutedText, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.Public, null, tint = if (page == "internet") Color(0xFF07110F) else palette.mutedText, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(7.dp))
-                                    Text("ZeroTier", color = if (connectionMode == ConnectionMode.ZEROTIER) Color(0xFF07110F) else palette.mutedText, fontWeight = FontWeight.SemiBold)
+                                    Text("Internet", color = if (page == "internet") Color(0xFF07110F) else palette.mutedText, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
-                        Text(if (connectionMode == ConnectionMode.LOCAL) "Direct transfer over the same Wi-Fi or mobile hotspot." else "Connect both phones to the same authorized ZeroTier network.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                        Text(if (page == "internet") "Peer-to-peer WebRTC transfer over the internet." else "Direct transfer over the same Wi-Fi or mobile hotspot.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
@@ -1175,20 +1182,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.45f, stiffness = 700f),
                                 label = "invalidIpShake"
                             )
-                            if (connectionMode == ConnectionMode.ZEROTIER) {
-                                OutlinedTextField(
-                                    value = zeroTierNetworkId,
-                                    onValueChange = { value ->
-                                        val cleaned = value.filter { it.isLetterOrDigit() }.take(16).uppercase()
-                                        zeroTierNetworkId = cleaned
-                                        zeroTierPeerPrefs.edit().putString("network_id", cleaned).apply()
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("ZeroTier Network ID") },
-                                    placeholder = { Text("8056c2e21c000001") },
-                                    singleLine = true
-                                )
-                            }
+
                             OutlinedTextField(
                                 value = ip,
                                 onValueChange = { ip = it; connectedName = ""; ipInvalid = false },
@@ -1292,13 +1286,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 if (showQrScanner) {
                     QrScannerDialog(accent = Accent, onDismiss = { showQrScanner = false }, onScanned = { raw ->
                         showQrScanner = false
-                        val importedNetworkId = extractZeroTierNetworkId(raw)
-                        if (importedNetworkId != null) {
-                            connectionMode = ConnectionMode.ZEROTIER
-                            zeroTierNetworkId = importedNetworkId.uppercase()
-                            zeroTierPeerPrefs.edit().putString("network_id", zeroTierNetworkId).apply()
-                            status = "ZeroTier Network ID imported. Join this network in ZeroTier One on both devices, then enter the other device ZeroTier IP to connect."
-                        } else {
                         val hotspotPairing = parseRayXHotspotPayload(raw)
                         if (hotspotPairing != null) {
                             scannedHotspot = hotspotPairing
@@ -1311,35 +1298,33 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             } else {
                                 wifiJoinController.join(
                                     hotspotPairing,
-                                    onConnecting = { status = "Approve Android's Wi-Fi prompt to join ${hotspotPairing.ssid}…" },
+                                    onConnecting = { status = "Approve Android's Wi-Fi prompt to join " + hotspotPairing.ssid + "…" },
                                     onConnected = { hotspotWifiJoined = true; status = "Joined receiver Wi-Fi. Tap Connect to request receiver approval." },
                                     onError = { message -> status = message; hotspotWifiJoined = false }
                                 )
                             }
                         } else {
-                        val pairing = parseRayXPairingPayload(raw)
-                        if (pairing == null) status = "That QR code is not a valid NEXORA pairing code."
-                        else if (pairing.expiresAt <= System.currentTimeMillis()) status = "That pairing code has expired. Ask the other phone to show a new QR code."
-                        else {
-                            connectionMode = pairing.mode
-                            ip = pairing.ip
-                            connectingIp = pairing.ip
-                            status = "Requesting approval from ${pairing.deviceName}…"
-                            scope.launch {
-                                val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(pairing.ip, pairing.mode, pairing.token) }
-                                if (result.accepted) {
-                                    ip = result.peerIp
-                                    connectedName = result.name.ifBlank { pairing.deviceName }
-                                    val targetPrefs = if (pairing.mode == ConnectionMode.LOCAL) localPeerPrefs else zeroTierPeerPrefs
-                                    targetPrefs.edit().putString("ip", result.peerIp).putString("name", connectedName).putBoolean("session_active", true).apply()
-                                    savedPeers = savePeer(targetPrefs, pairing.mode, result.peerIp, connectedName)
-                                    status = "Connected to ${connectedName}. Both devices can now send and receive files."
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                } else { connectedName = ""; status = result.message }
-                                connectingIp = ""
+                            val pairing = parseRayXPairingPayload(raw)
+                            if (pairing == null) status = "That QR code is not a valid NEXORA pairing code."
+                            else if (pairing.expiresAt <= System.currentTimeMillis()) status = "That pairing code has expired. Ask the other phone to show a new QR code."
+                            else {
+                                connectionMode = ConnectionMode.LOCAL
+                                ip = pairing.ip
+                                connectingIp = pairing.ip
+                                status = "Requesting approval from " + pairing.deviceName + "…"
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(pairing.ip, ConnectionMode.LOCAL, pairing.token) }
+                                    if (result.accepted) {
+                                        ip = result.peerIp
+                                        connectedName = result.name.ifBlank { pairing.deviceName }
+                                        localPeerPrefs.edit().putString("ip", result.peerIp).putString("name", connectedName).putBoolean("session_active", true).apply()
+                                        savedPeers = savePeer(localPeerPrefs, ConnectionMode.LOCAL, result.peerIp, connectedName)
+                                        status = "Connected to " + connectedName + ". Both devices can now send and receive files."
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    } else { connectedName = ""; status = result.message }
+                                    connectingIp = ""
+                                }
                             }
-                        }
-                        }
                         }
                     })
                 }
@@ -1417,8 +1402,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             Text("LOCAL WI-FI", fontWeight = FontWeight.Bold)
                             Text("1. Connect both phones to the same Wi-Fi or hotspot.\n2. Keep NEXORA open on both phones.\n3. Choose the discovered phone, or enter its local IP.")
                             HorizontalDivider(color = Accent.copy(alpha = 0.2f))
-                            Text("ZEROTIER", fontWeight = FontWeight.Bold)
-                            Text("1. Connect both phones to the same ZeroTier network.\n2. Confirm both devices are authorized.\n3. Choose a discovered peer, or enter its ZeroTier IP.")
                             Text("The receiver always gets a connection request and must approve it before the session starts.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -1445,7 +1428,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                     connectingIp = ""
                                     busy = false
                                 } else {
-                                    val targetPrefs = if (device.mode == ConnectionMode.LOCAL) localPeerPrefs else zeroTierPeerPrefs
+                                    val targetPrefs = localPeerPrefs
                                     targetPrefs.edit().putString("ip", connection.peerIp).putString("name", connection.name.ifBlank { device.name }).putBoolean("session_active", true).apply()
                                     ip = connection.peerIp
                                     connectedName = connection.name.ifBlank { device.name }
@@ -1491,7 +1474,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Rounded.CallReceived, contentDescription = null, tint = Accent, modifier = Modifier.size(42.dp))
                             Text("Your device is ready to receive", color = palette.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text("Connection mode: ${if (connectionMode == ConnectionMode.LOCAL) "Local Wi-Fi" else "ZeroTier"}", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                            Text("Connection mode: Local Wi-Fi", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                             Button(onClick = { showMyQrSheet = true }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
                                 Text("SHOW CONNECTION QR")
                             }
@@ -2684,9 +2667,9 @@ internal fun sendFile(context: android.content.Context, host: String, uri: Uri, 
         } ?: "shared_file"
         val size = resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
         if (size < 0) return "Could not determine file size for this item."
-        // Keep the existing local/ZeroTier protocol tokens and approval handshake unchanged.
+        // Local Wi-Fi transfers retain the existing approval handshake.
         val targetHost = host.trim().substringBefore('/').trim()
-        if (targetHost.isBlank()) return if (mode == ConnectionMode.LOCAL) "Enter the recipient's local IP address." else "Enter the recipient's ZeroTier IP address."
+        if (targetHost.isBlank()) return "Enter the recipient's local IP address."
         val bufferSize = 256 * 1024
         val sha256 = java.security.MessageDigest.getInstance("SHA-256")
         resolver.openInputStream(uri)?.buffered(bufferSize)?.use { digestInput ->
@@ -2705,7 +2688,7 @@ internal fun sendFile(context: android.content.Context, host: String, uri: Uri, 
             socket.connect(InetSocketAddress(targetHost, ReceiveService.PORT), 12_000)
             socket.soTimeout = 30_000
             val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream(), bufferSize))
-            output.writeUTF(if (mode == ConnectionMode.LOCAL) "RAYX4" else "RAYX4_ZT")
+            output.writeUTF("RAYX4")
             output.writeUTF(name)
             output.writeLong(size)
             output.writeUTF(digestHex)
@@ -2749,7 +2732,7 @@ internal fun sendFile(context: android.content.Context, host: String, uri: Uri, 
             if (ack != "OK") return "Receiver could not save the file: $ack"
         }
         "Sent $name successfully. Receiver confirmed it was saved."
-    } catch (e: Exception) { "Transfer failed: ${e.message ?: "check IP and ZeroTier connection"}" }
+    } catch (e: Exception) { "Transfer failed: ${e.message ?: "check the local Wi-Fi connection"}" }
 }
 
 
