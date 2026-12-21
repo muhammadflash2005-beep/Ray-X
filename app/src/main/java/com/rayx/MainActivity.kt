@@ -1,6 +1,7 @@
 package com.rayx
 
 import com.rayx.phantom.CircuitBackgroundView
+import com.rayx.webrtc.WebRtcInternetScreen
 
 import android.content.Intent
 import android.provider.ContactsContract
@@ -860,6 +861,15 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 }
             }
             }
+            if (page == "internet") {
+                WebRtcInternetScreen(
+                    accent = Accent,
+                    panel = Panel,
+                    textColor = palette.text,
+                    muted = palette.mutedText,
+                    onBack = { page = "home" }
+                )
+            }
             if (page == "pc") {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1024,7 +1034,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         BoxWithConstraints(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(50)).background(Color(0xFF100B1D)).padding(4.dp)) {
                             val segmentWidth = maxWidth / 2
                             val offset by animateDpAsState(
-                                if (connectionMode == ConnectionMode.LOCAL) 0.dp else segmentWidth,
+                                if (page == "internet") segmentWidth else 0.dp,
                                 if (reduceMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 360f),
                                 label = "connectionModePill"
                             )
@@ -1040,15 +1050,15 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 }
                                 Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).clickable {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    connectionMode = ConnectionMode.ZEROTIER
+                                    page = "internet"
                                 }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Public, null, tint = if (connectionMode == ConnectionMode.ZEROTIER) Color(0xFF07110F) else palette.mutedText, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.Public, null, tint = if (page == "internet") Color(0xFF07110F) else palette.mutedText, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(7.dp))
                                     Text("ZeroTier", color = if (connectionMode == ConnectionMode.ZEROTIER) Color(0xFF07110F) else palette.mutedText, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
-                        Text(if (connectionMode == ConnectionMode.LOCAL) "Direct transfer over the same Wi-Fi or mobile hotspot." else "Connect both phones to the same authorized ZeroTier network.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                        Text(if (page == "internet") "Peer-to-peer WebRTC transfer over the internet." else "Direct transfer over the same Wi-Fi or mobile hotspot.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
