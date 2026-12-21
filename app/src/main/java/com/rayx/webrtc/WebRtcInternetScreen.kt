@@ -53,6 +53,7 @@ fun WebRtcInternetScreen(
     var progress by remember { mutableFloatStateOf(0f) }
     var progressText by remember { mutableStateOf("") }
     var queuedCount by remember { mutableIntStateOf(0) }
+    var lastSavedUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var transferService by remember { mutableStateOf<WebRtcTransferService?>(null) }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -118,6 +119,7 @@ fun WebRtcInternetScreen(
                 status = if (queuedCount > 0) "Completed " + name + ". Sending the next queued file…" else "Transfer complete: " + name
             }
         }
+        override fun onSaved(uri: android.net.Uri) { mainHandler.post { lastSavedUri = uri } }
         override fun onError(message: String) { mainHandler.post { queuedCount = 0; incomingName = ""; status = message } }
         override fun onCancelled() { mainHandler.post { queuedCount = 0; incomingName = ""; status = "Transfer cancelled."; progressText = ""; progress = 0f } }
     } }
@@ -132,6 +134,7 @@ fun WebRtcInternetScreen(
                 connecting = service?.hasActiveSession() == true && !connected
                 status = service?.currentStatus() ?: "Transfer service ready."
                 queuedCount = service?.queuedOutgoingCount() ?: 0
+                lastSavedUri = service?.lastSavedFileUri()
                 service?.pendingIncomingFile()?.let { pending ->
                     incomingName = pending.name
                     incomingSize = pending.size
@@ -259,6 +262,15 @@ fun WebRtcInternetScreen(
                     Text(progressText, color = muted, style = MaterialTheme.typography.bodySmall)
                 }
                 if (progressText.isNotBlank() && (progress in 0f..0.999f)) OutlinedButton(onClick = { transferService?.cancelTransfer() }, modifier = Modifier.fillMaxWidth()) { Text("CANCEL TRANSFER") }
+                if (lastSavedUri != null) OutlinedButton(onClick = {
+                    val uri = lastSavedUri
+                    if (uri != null) {
+                        val mime = context.contentResolver.getType(uri) ?: "*/*"
+                        val viewIntent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        runCatching { context.startActivity(Intent.createChooser(viewIntent, "Open received file")) }
+                            .onFailure { status = "No app can open this file type." }
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("OPEN LAST RECEIVED FILE") }
                 if (connecting || connected) OutlinedButton(onClick = {
                     transferService?.stopSession()
                     connected = false
