@@ -39,8 +39,8 @@ class WebRtcTransferClient(
         onFailure = callbacks::onFailure
     )
 
-    fun connectAsSender(code: String, turnServers: List<PeerConnectionManager.IceServerConfig> = emptyList()) =
-        session.startSender(code, turnServers)
+    fun connectAsSender(code: String, turnServers: List<PeerConnectionManager.IceServerConfig> = emptyList(), onRoomReady: () -> Unit = {}) =
+        session.startSender(code, turnServers, onRoomReady)
 
     fun connectAsReceiver(code: String, turnServers: List<PeerConnectionManager.IceServerConfig> = emptyList()) =
         session.startReceiver(code, turnServers)
