@@ -462,21 +462,20 @@ class PhantomActivity : Activity() {
                         weightSum = 4f
                     }
                     val restrictions = listOf(
-                        Triple("↙", "Incoming", "35"),
-                        Triple("↗", "Outgoing", "33"),
-                        Triple("◎", "International", "331"),
-                        Triple("✈", "Roaming", "351")
+                        Triple(android.R.drawable.ic_menu_call, "Incoming", "35"),
+                        Triple(android.R.drawable.ic_menu_send, "Outgoing", "33"),
+                        Triple(android.R.drawable.ic_menu_mapmode, "International", "331"),
+                        Triple(android.R.drawable.ic_menu_directions, "Roaming", "351")
                     )
-                    restrictions.forEach { (glyph, title, code) ->
+                    restrictions.forEach { (iconRes, title, code) ->
                         val item = LinearLayout(this).apply {
                             orientation = LinearLayout.VERTICAL
                             gravity = Gravity.CENTER
                             setPadding(dp(3), dp(8), dp(3), dp(8))
-                            background = android.graphics.drawable.GradientDrawable().apply {
-                                setColor(0xFF1C1C22.toInt())
-                                cornerRadius = dp(12).toFloat()
-                                setStroke(dp(1), accent)
-                            }
+                            background = rounded(surface, dp(12)).apply { setStroke(dp(1), accent) }
+                            isClickable = true
+                            isFocusable = true
+                            contentDescription = "$title call restriction"
                             setOnClickListener {
                                 AlertDialog.Builder(this@PhantomActivity)
                                     .setTitle(title + " calls · SIM $selectedBarringSim")
@@ -488,19 +487,18 @@ class PhantomActivity : Activity() {
                                     .show().also { styleDialogButtons(it) }
                             }
                         }
-                        item.addView(TextView(this).apply {
-                            text = glyph
-                            textSize = 25f
-                            setTextColor(accent)
-                            gravity = Gravity.CENTER
-                        }, LinearLayout.LayoutParams(-1, dp(42)))
+                        item.addView(ImageView(this).apply {
+                            setImageResource(iconRes)
+                            setColorFilter(accent)
+                            contentDescription = title
+                        }, LinearLayout.LayoutParams(dp(27), dp(27)).apply { bottomMargin = dp(5) })
                         item.addView(TextView(this).apply {
                             text = title
                             textSize = 10f
                             setTextColor(primaryText)
                             gravity = Gravity.CENTER
                         }, matchWrap())
-                        restrictionGrid.addView(item, LinearLayout.LayoutParams(0, dp(82), 1f).apply {
+                        restrictionGrid.addView(item, LinearLayout.LayoutParams(0, dp(86), 1f).apply {
                             marginEnd = dp(6)
                         })
                     }
