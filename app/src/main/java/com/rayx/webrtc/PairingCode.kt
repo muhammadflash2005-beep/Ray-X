@@ -21,6 +21,6 @@ object PairingCode {
     fun isExpired(createdAt: Long, now: Long = System.currentTimeMillis()): Boolean {
         if (createdAt <= 0L) return true
         val age = now - createdAt
-        return age > VALIDITY_MS || age < -120_000L
+        return age >= VALIDITY_MS || age < -120_000L
     }
 }
