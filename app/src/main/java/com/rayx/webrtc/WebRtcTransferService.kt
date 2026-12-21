@@ -115,13 +115,20 @@ class WebRtcTransferService : Service() {
                 mainHandler.post { listener?.onConnected() }
             }
             override fun onConnectionState(state: PeerConnection.IceConnectionState) {
-                if (state == PeerConnection.IceConnectionState.FAILED || state == PeerConnection.IceConnectionState.CLOSED) connectionEstablished = false
+                if (state == PeerConnection.IceConnectionState.FAILED || state == PeerConnection.IceConnectionState.CLOSED) {
+                    connectionEstablished = false
+                    sessionActive = false
+                    client?.close()
+                    client = null
+                }
                 updateNotification("Connection: " + state.name.lowercase())
                 mainHandler.post { listener?.onConnectionState(state) }
             }
             override fun onFailure(message: String) {
                 sessionActive = false
                 connectionEstablished = false
+                client?.close()
+                client = null
                 updateNotification("Connection failed")
                 mainHandler.post { listener?.onFailure(message) }
             }
