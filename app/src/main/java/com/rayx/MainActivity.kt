@@ -70,6 +70,7 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.*
 import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
@@ -862,7 +863,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.VisibilityOff, contentDescription = "Open PHANTOM", tint = Accent, modifier = Modifier.size(28.dp))
+                            Icon(Icons.Rounded.Visibility, contentDescription = "Open PHANTOM", tint = Accent, modifier = Modifier.size(28.dp))
                         }
                     }
                 }
@@ -1067,7 +1068,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.VisibilityOff, contentDescription = "Open PHANTOM", tint = Accent, modifier = Modifier.size(28.dp))
+                                Icon(Icons.Rounded.Visibility, contentDescription = "Open PHANTOM", tint = Accent, modifier = Modifier.size(28.dp))
                             }
                         }
                     }
