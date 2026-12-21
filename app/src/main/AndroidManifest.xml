@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
@@ -35,6 +36,7 @@
         <service android:name=".phantom.PhantomCallScreeningService" android:permission="android.permission.BIND_SCREENING_SERVICE" android:exported="true"><intent-filter><action android:name="android.telecom.CallScreeningService"/></intent-filter></service>
         <receiver android:name=".phantom.InstallStatusReceiver" android:exported="false" />
         <service android:name=".ReceiveService" android:exported="false" android:foregroundServiceType="dataSync"/>
+        <service android:name=".webrtc.WebRtcTransferService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <service android:name=".OutgoingTransferService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <receiver android:name=".PackageChangeReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.PACKAGE_ADDED"/><action android:name="android.intent.action.PACKAGE_REPLACED"/><action android:name="android.intent.action.PACKAGE_REMOVED"/><data android:scheme="package"/></intent-filter></receiver>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="com.rayx.fileprovider" android:exported="false" android:grantUriPermissions="true">
