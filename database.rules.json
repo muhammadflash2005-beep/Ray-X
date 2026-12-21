@@ -13,22 +13,22 @@
           ".validate": "newData.isNumber() && newData.val() <= now && newData.val() > now - 600000"
         },
         "offer": {
-          ".write": "auth != null && !data.exists() && newData.exists()",
+          ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() > now - 600000",
           ".validate": "newData.hasChildren(['type', 'sdp']) && newData.child('type').val() == 'offer' && newData.child('sdp').isString() && newData.child('sdp').val().length <= 200000"
         },
         "answer": {
-          ".write": "auth != null && !data.exists() && newData.exists()",
+          ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() > now - 600000",
           ".validate": "newData.hasChildren(['type', 'sdp']) && newData.child('type').val() == 'answer' && newData.child('sdp').isString() && newData.child('sdp').val().length <= 200000"
         },
         "senderCandidates": {
           "$candidateId": {
-            ".write": "auth != null && !data.exists() && newData.exists()",
+            ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() > now - 600000",
             ".validate": "newData.hasChildren(['sdpMid', 'sdpMLineIndex', 'sdp']) && newData.child('sdpMid').isString() && newData.child('sdpMLineIndex').isNumber() && newData.child('sdp').isString() && newData.child('sdp').val().length <= 8192"
           }
         },
         "receiverCandidates": {
           "$candidateId": {
-            ".write": "auth != null && !data.exists() && newData.exists()",
+            ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() > now - 600000",
             ".validate": "newData.hasChildren(['candidate']) && newData.child('candidate').isString() && newData.child('candidate').val().length <= 8192"
           }
         }
