@@ -21,14 +21,22 @@ import org.webrtc.SessionDescription
  * must never be written here. Configure the Firebase project before using this class.
  */
 class SignalingClient(context: Context) {
-    private val app = FirebaseApp.getApps(context).firstOrNull()
-        ?: FirebaseApp.initializeApp(context, FirebaseOptions.Builder()
-            .setApiKey(BuildConfig.FIREBASE_API_KEY)
-            .setApplicationId(BuildConfig.FIREBASE_APP_ID)
-            .setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
-            .setDatabaseUrl(BuildConfig.FIREBASE_DATABASE_URL)
-            .build())
-        ?: throw IllegalStateException("Firebase is not configured. Add the Nexora Firebase project settings.")
+    private val app = run {
+        check(
+            BuildConfig.FIREBASE_API_KEY.isNotBlank() &&
+            BuildConfig.FIREBASE_APP_ID.isNotBlank() &&
+            BuildConfig.FIREBASE_PROJECT_ID.isNotBlank() &&
+            BuildConfig.FIREBASE_DATABASE_URL.startsWith("https://", ignoreCase = true)
+        ) { "Firebase is not configured. Add the four FIREBASE_* repository secrets and rebuild NEXORA." }
+        FirebaseApp.getApps(context).firstOrNull()
+            ?: FirebaseApp.initializeApp(context.applicationContext, FirebaseOptions.Builder()
+                .setApiKey(BuildConfig.FIREBASE_API_KEY)
+                .setApplicationId(BuildConfig.FIREBASE_APP_ID)
+                .setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
+                .setDatabaseUrl(BuildConfig.FIREBASE_DATABASE_URL)
+                .build())
+            ?: throw IllegalStateException("Firebase initialization failed.")
+    }
     private val auth = FirebaseAuth.getInstance(app)
     private val database = FirebaseDatabase.getInstance(app, BuildConfig.FIREBASE_DATABASE_URL)
     enum class Side(val outgoingCandidates: String, val incomingCandidates: String) {
