@@ -8,6 +8,7 @@ import com.rayx.BuildConfig
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ServerValue
 import com.google.firebase.database.ChildEventListener
 import com.google.firebase.database.ValueEventListener
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +54,7 @@ class SignalingClient(context: Context) {
         require(PairingCode.isValid(code)) { "Invalid pairing code" }
         authenticate()
         val createdAt = System.currentTimeMillis()
-        room(code).child("createdAt").setValue(createdAt).await()
+        room(code).child("createdAt").setValue(ServerValue.TIMESTAMP).await()
         createdAt
     }
 
