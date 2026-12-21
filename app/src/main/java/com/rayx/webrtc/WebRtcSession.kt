@@ -98,7 +98,7 @@ class WebRtcSession(
         activeSide = SignalingClient.Side.RECEIVER
         scope.launch {
             try {
-                signaling.requireLiveRoom(code)
+                signaling.claimRoom(code)
                 check(manager.create(serversWithStun(turnServers))) { "Could not create peer connection" }
                 listeners += signaling.observeCandidates(code, SignalingClient.Side.RECEIVER, manager::addRemoteCandidate, onFailure)
                 listeners += signaling.observeDescription(code, "offer", { offer ->
