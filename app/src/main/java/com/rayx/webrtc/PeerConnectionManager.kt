@@ -28,6 +28,9 @@ class PeerConnectionManager(
     private val closed = AtomicBoolean(false)
     private var peer: PeerConnection? = null
     private var channel: DataChannel? = null
+    private val candidateLock = Any()
+    private val pendingRemoteCandidates = mutableListOf<IceCandidate>()
+    @Volatile private var remoteDescriptionSet = false
 
     init {
         initializeFactory(appContext)
@@ -117,15 +120,32 @@ class PeerConnectionManager(
 
     fun setRemoteDescription(description: SessionDescription, onReady: () -> Unit) {
         checkNotNull(peer).setRemoteDescription(object : SdpObserver {
-            override fun onSetSuccess() = onReady()
+            override fun onSetSuccess() {
+                val queued = synchronized(candidateLock) {
+                    remoteDescriptionSet = true
+                    pendingRemoteCandidates.toList().also { pendingRemoteCandidates.clear() }
+                }
+                queued.forEach { candidate ->
+                    if (!checkNotNull(peer).addIceCandidate(candidate)) onError("Could not apply a queued ICE candidate")
+                }
+                onReady()
+            }
             override fun onSetFailure(error: String) = onError("Set remote description failed: $error")
             override fun onCreateSuccess(sdp: SessionDescription) = Unit
             override fun onCreateFailure(error: String) = onError(error)
         }, description)
     }
 
-    fun addRemoteCandidate(candidate: IceCandidate): Boolean =
-        checkNotNull(peer).addIceCandidate(candidate)
+    fun addRemoteCandidate(candidate: IceCandidate): Boolean {
+        val connection = checkNotNull(peer)
+        synchronized(candidateLock) {
+            if (!remoteDescriptionSet) {
+                pendingRemoteCandidates += candidate
+                return true
+            }
+        }
+        return connection.addIceCandidate(candidate)
+    }
 
     fun send(bytes: ByteArray): Boolean {
         val data = channel ?: return false
@@ -143,6 +163,7 @@ class PeerConnectionManager(
         try { peer?.dispose() } catch (_: Exception) {}
         channel = null
         peer = null
+        synchronized(candidateLock) { pendingRemoteCandidates.clear(); remoteDescriptionSet = false }
     }
 
     data class IceServerConfig(
@@ -156,7 +177,8 @@ class PeerConnectionManager(
         @Volatile private var factory: PeerConnectionFactory? = null
 
         private fun initializeFactory(context: Context) {
-            if (initialized.compareAndSet(false, true)) {
+            if (factory == null) synchronized(this) {
+                if (factory != null) return
                 PeerConnectionFactory.initialize(
                     PeerConnectionFactory.InitializationOptions.builder(context).createInitializationOptions()
                 )
