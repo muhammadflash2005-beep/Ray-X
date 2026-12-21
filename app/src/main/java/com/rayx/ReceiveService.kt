@@ -67,7 +67,7 @@ class ReceiveService : Service() {
                     response.writeUTF("RAYX_HERE|" + deviceName + "|" + BuildConfig.VERSION_NAME)
                     response.flush(); return
                 }
-                if (token == "RAYX_REQUEST_V2" || token == "RAYX_REQUEST_LOCAL_V1" || token == "RAYX_REQUEST_ZT_V1" || token == "RAYX_PAIR_QR_V1") {
+                if (token == "RAYX_REQUEST_V2" || token == "RAYX_REQUEST_LOCAL_V1" || token == "RAYX_PAIR_QR_V1") {
                     val senderName = input.readUTF().replace("|", " ").take(40).ifBlank { "Ray-X device" }
                     val qrPairing = token == "RAYX_PAIR_QR_V1"
                     val qrPrefs = getSharedPreferences("rayx_qr_pairing", MODE_PRIVATE)
@@ -83,8 +83,12 @@ class ReceiveService : Service() {
                             response.flush()
                             return
                         }
-                        if (suppliedMode == "zerotier") ConnectionMode.ZEROTIER else ConnectionMode.LOCAL
-                    } else if (token == "RAYX_REQUEST_ZT_V1") ConnectionMode.ZEROTIER else ConnectionMode.LOCAL
+                        if (suppliedMode == "local") ConnectionMode.LOCAL else {
+                            response.writeUTF("RAYX_QR_INVALID")
+                            response.flush()
+                            return
+                        }
+                    } else ConnectionMode.LOCAL
                     val senderIp = s.inetAddress.hostAddress ?: "Unknown"
                     val requestId = java.util.UUID.randomUUID().toString()
                     val pending = PendingApproval()
@@ -110,7 +114,6 @@ class ReceiveService : Service() {
                 }
                 val transferMode = when (token) {
                     "RAYX2", "RAYX2_LOCAL", "RAYX3", "RAYX4" -> ConnectionMode.LOCAL
-                    "RAYX2_ZT", "RAYX3_ZT", "RAYX4_ZT" -> ConnectionMode.ZEROTIER
                     else -> {
                         response.writeUTF("Unsupported transfer version. Update both Ray-X apps.")
                         response.flush(); return
@@ -124,8 +127,8 @@ class ReceiveService : Service() {
                 }
                 val name = input.readUTF().replace(Regex("[^A-Za-z0-9._ -]"), "_").take(120).ifBlank { "received_file" }
                 val size = input.readLong()
-                val resumable = token == "RAYX4" || token == "RAYX4_ZT"
-                val expectedSha256 = if (token == "RAYX3" || token == "RAYX3_ZT" || resumable) input.readUTF().lowercase() else null
+                val resumable = token == "RAYX4"
+                val expectedSha256 = if (token == "RAYX3" || resumable) input.readUTF().lowercase() else null
                 if (expectedSha256 != null && !expectedSha256.matches(Regex("[0-9a-f]{64}"))) {
                     response.writeUTF("ERROR: Invalid SHA-256 checksum header."); response.flush(); return
                 }
@@ -272,7 +275,7 @@ class ReceiveService : Service() {
         const val PREFS = "rayx_receive_state"
         const val PEER_PREFS = "rayx_peer"
         fun peerPrefsName(mode: ConnectionMode) =
-            if (mode == ConnectionMode.LOCAL) "rayx_local_peer" else "rayx_zerotier_peer"
+            "rayx_local_peer"
         const val ACTION_ALLOW = "com.rayx.action.ALLOW_CONNECTION"
         const val ACTION_DECLINE = "com.rayx.action.DECLINE_CONNECTION"
         const val EXTRA_REQUEST_ID = "request_id"
