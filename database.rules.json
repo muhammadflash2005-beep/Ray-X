@@ -23,7 +23,7 @@
         "senderCandidates": {
           "$candidateId": {
             ".write": "auth != null && !data.exists() && newData.exists()",
-            ".validate": "newData.hasChildren(['candidate']) && newData.child('candidate').isString() && newData.child('candidate').val().length <= 8192"
+            ".validate": "newData.hasChildren(['sdpMid', 'sdpMLineIndex', 'sdp']) && newData.child('sdpMid').isString() && newData.child('sdpMLineIndex').isNumber() && newData.child('sdp').isString() && newData.child('sdp').val().length <= 8192"
           }
         },
         "receiverCandidates": {
