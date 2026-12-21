@@ -140,9 +140,15 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("rayx_theme", android.content.Context.MODE_PRIVATE)
         val storedBackground = prefs.getInt("background_rgb", Int.MIN_VALUE)
         val storedAccent = prefs.getInt("accent_rgb", Int.MIN_VALUE)
-        val initial = if (storedBackground == Int.MIN_VALUE) RayXThemeTokens.DarkThemes.first().background else storedBackground
-        val initialAccent = if (storedAccent == Int.MIN_VALUE) RayXThemeTokens.DarkThemes.first().accent else storedAccent
-        if (storedBackground == Int.MIN_VALUE || storedAccent == Int.MIN_VALUE) {
+        val storedIsDark = if (storedBackground == Int.MIN_VALUE) true else {
+            val saved = Color(storedBackground)
+            (0.2126f * saved.red + 0.7152f * saved.green + 0.0722f * saved.blue) < 0.48f
+        }
+        val selectedPreset = if (storedIsDark) RayXThemeTokens.DarkThemes.first() else RayXThemeTokens.LightThemes.first()
+        val initial = selectedPreset.background
+        val initialAccent = selectedPreset.accent
+        // Migrate older custom/colourful selections to the closest supported monochrome mode.
+        if (storedBackground != initial || storedAccent != initialAccent) {
             prefs.edit().putInt("background_rgb", initial).putInt("accent_rgb", initialAccent).apply()
         }
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
