@@ -126,7 +126,7 @@ fun WebRtcInternetScreen(
         }
         override fun onError(message: String) { mainHandler.post { outgoingQueue = emptyList(); status = message } }
         override fun onCancelled() { mainHandler.post { outgoingQueue = emptyList(); status = "Transfer cancelled."; progressText = ""; progress = 0f } }
-    }
+    } }
 
     val serviceConnection = remember {
         object : ServiceConnection {
@@ -258,7 +258,6 @@ fun WebRtcInternetScreen(
                 if (progressText.isNotBlank() && (progress in 0f..0.999f)) OutlinedButton(onClick = { transferService?.cancelTransfer() }, modifier = Modifier.fillMaxWidth()) { Text("CANCEL TRANSFER") }
                 if (connecting || connected) OutlinedButton(onClick = {
                     transferService?.stopSession()
-                    transferService = null
                     connected = false
                     connecting = false
                     roomReady = false
