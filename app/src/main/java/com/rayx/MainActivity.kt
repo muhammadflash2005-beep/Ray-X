@@ -161,7 +161,7 @@ class MainActivity : ComponentActivity() {
             val palette = remember(backgroundRgb, accentRgb) { buildRayXPalette(backgroundRgb, accentRgb) }
             CompositionLocalProvider(LocalRayXPalette provides palette) {
                 val scheme = if (palette.isDark) darkColorScheme(primary = palette.accent, background = palette.background, surface = palette.panel, onBackground = palette.text, onSurface = palette.text) else lightColorScheme(primary = palette.accent, background = palette.background, surface = palette.panel, onBackground = palette.text, onSurface = palette.text)
-                MaterialTheme(colorScheme = scheme) {
+                MaterialTheme(colorScheme = scheme, shapes = Shapes(\n                    small = RoundedCornerShape(10.dp),\n                    medium = RoundedCornerShape(14.dp),\n                    large = RoundedCornerShape(20.dp),\n                    extraLarge = RoundedCornerShape(24.dp)\n                )) {
                     RayXScreen(backgroundRgb = backgroundRgb, accentRgb = accentRgb, incomingSharedUris = shareIntentUris, incomingDirectShareIp = directShareIp, onBackgroundRgbChange = {
                         backgroundRgb = it
                         prefs.edit().putInt("background_rgb", it).apply()
@@ -1062,7 +1062,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text("👻", fontSize = 52.sp)
+                                Icon(Icons.Rounded.VisibilityOff, contentDescription = "Open PHANTOM", tint = Accent, modifier = Modifier.size(28.dp))
                             }
                         }
                     }
