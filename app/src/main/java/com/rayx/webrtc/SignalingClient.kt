@@ -3,6 +3,8 @@ package com.rayx.webrtc
 import android.content.Context
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.google.firebase.auth.FirebaseAuth
 import com.rayx.BuildConfig
 import com.google.firebase.database.DataSnapshot
@@ -37,6 +39,17 @@ class SignalingClient(context: Context) {
                 .setDatabaseUrl(BuildConfig.FIREBASE_DATABASE_URL)
                 .build())
             ?: throw IllegalStateException("Firebase initialization failed.")
+    }
+    // Install App Check before creating Auth or Realtime Database clients.
+    // Debug APKs skip attestation so feature-branch testing keeps working while
+    // Firebase enforcement is disabled. Signed release APKs use Play Integrity.
+    private val appCheckInstalled = run {
+        if (!BuildConfig.DEBUG) {
+            FirebaseAppCheck.getInstance(app).installAppCheckProviderFactory(
+                PlayIntegrityAppCheckProviderFactory.getInstance()
+            )
+        }
+        true
     }
     private val auth = FirebaseAuth.getInstance(app)
     private val database = FirebaseDatabase.getInstance(app, BuildConfig.FIREBASE_DATABASE_URL)
