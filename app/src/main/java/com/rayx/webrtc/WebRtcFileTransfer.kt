@@ -135,6 +135,8 @@ class WebRtcFileTransfer(
             TransferProtocol.MessageType.FILE_END -> finishReceive()
             TransferProtocol.MessageType.CANCEL -> {
                 cleanupOutput(); sending = false; receiving = false
+                completionAck?.cancel()
+                completionAck = null
                 callbacks.onCancelled()
             }
             TransferProtocol.MessageType.ERROR -> fail(message.payload.optString("message", "Remote transfer error"))
