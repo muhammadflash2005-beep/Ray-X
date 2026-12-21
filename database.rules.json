@@ -28,13 +28,13 @@
         },
         "senderCandidates": {
           "$candidateId": {
-            ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() > now - 600000",
+            ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() > now - 600000 && root.child('rooms').child($code).child('senderCandidates').numChildren() < 64",
             ".validate": "newData.hasChildren(['sdpMid', 'sdpMLineIndex', 'sdp']) && newData.child('sdpMid').isString() && newData.child('sdpMLineIndex').isNumber() && newData.child('sdp').isString() && newData.child('sdp').val().length <= 8192"
           }
         },
         "receiverCandidates": {
           "$candidateId": {
-            ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() > now - 600000",
+            ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() > now - 600000 && root.child('rooms').child($code).child('receiverCandidates').numChildren() < 64",
             ".validate": "newData.hasChildren(['sdpMid', 'sdpMLineIndex', 'sdp']) && newData.child('sdpMid').isString() && newData.child('sdpMLineIndex').isNumber() && newData.child('sdp').isString() && newData.child('sdp').val().length <= 8192"
           }
         }
