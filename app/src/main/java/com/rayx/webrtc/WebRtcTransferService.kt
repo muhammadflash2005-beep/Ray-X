@@ -92,6 +92,7 @@ class WebRtcTransferService : Service() {
     private fun reportFailure(message: String) {
         sessionActive = false
         connectionEstablished = false
+        clearOutgoingQueue()
         runCatching { client?.close() }
         client = null
         updateNotification("Connection failed")
