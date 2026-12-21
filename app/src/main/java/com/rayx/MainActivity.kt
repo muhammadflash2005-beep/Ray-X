@@ -195,25 +195,24 @@ private fun HomeActionButton(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
-            .background(panel.copy(alpha = 0.92f))
-            .padding(vertical = 12.dp),
+            .background(panel)
+            .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Surface(
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(46.dp),
             shape = RoundedCornerShape(16.dp),
-            color = accent.copy(alpha = 0.13f),
-            border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.45f))
+            color = accent.copy(alpha = 0.10f)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(23.dp))
+                Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(22.dp))
             }
         }
         Text(
             label,
             color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold
         )
     }
@@ -849,16 +848,16 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     Surface(
                         color = Accent.copy(alpha = 0.12f),
                         shape = RoundedCornerShape(22.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.55f)),
                         modifier = Modifier
-                            .size(104.dp)
+                            .size(58.dp)
                             .align(Alignment.Center)
                             .clickable {
                                 context.startActivity(Intent(context, com.rayx.phantom.PhantomActivity::class.java))
                             }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("👻", fontSize = 52.sp)
+                            Icon(Icons.Rounded.VisibilityOff, contentDescription = "Open PHANTOM", tint = Accent, modifier = Modifier.size(28.dp))
                         }
                     }
                 }
@@ -1056,7 +1055,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             shape = RoundedCornerShape(22.dp),
                             border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent),
                             modifier = Modifier
-                                .size(104.dp)
+                                .size(58.dp)
                                 .align(Alignment.Center)
                                 .clickable {
                                     context.startActivity(Intent(context, com.rayx.phantom.PhantomActivity::class.java))
