@@ -45,7 +45,7 @@ class SignalingClient(context: Context) {
         require(PairingCode.isValid(code)) { "Invalid pairing code" }
         authenticate()
         val createdAt = System.currentTimeMillis()
-        room(code).setValue(mapOf("createdAt" to createdAt)).await()
+        room(code).child("createdAt").setValue(createdAt).await()
         createdAt
     }
 
