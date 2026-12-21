@@ -1701,7 +1701,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                     if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
                                 }
                             }
-                        } else userApps.chunked(5).forEach { appRow ->
+                        } else userApps.chunked(4).forEach { appRow ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 appRow.forEach { app ->
                                     val key = "app:${app.packageName}"
@@ -1732,7 +1732,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         }
                         Text("SYSTEM APPS", color = Accent, style = MaterialTheme.typography.labelLarge)
                         val systemApps = installedApps.filter { it.isSystem }
-                        systemApps.chunked(5).forEach { appRow ->
+                        systemApps.chunked(4).forEach { appRow ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 appRow.forEach { app ->
                                     val key = "app:${app.packageName}"
