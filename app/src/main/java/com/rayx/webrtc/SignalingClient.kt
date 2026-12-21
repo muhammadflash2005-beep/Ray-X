@@ -67,6 +67,12 @@ class SignalingClient(context: Context) {
         createdAt
     }
 
+    suspend fun claimRoom(code: String): Long = withContext(Dispatchers.IO) {
+        val createdAt = requireLiveRoom(code)
+        room(code).child("receiverClaim").child("claimedAt").setValue(ServerValue.TIMESTAMP).await()
+        createdAt
+    }
+
     suspend fun publishDescription(code: String, side: Side, description: SessionDescription) =
         withContext(Dispatchers.IO) {
             requireLiveRoom(code)
