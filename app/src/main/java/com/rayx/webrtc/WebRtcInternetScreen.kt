@@ -90,6 +90,7 @@ fun WebRtcInternetScreen(
                 if (state == PeerConnection.IceConnectionState.FAILED || state == PeerConnection.IceConnectionState.CLOSED) {
                     connected = false
                     connecting = false
+                    roomReady = false
                 }
             }
         }
