@@ -134,6 +134,9 @@ fun WebRtcInternetScreen(
                 val service = (binder as? WebRtcTransferService.LocalBinder)?.getService()
                 transferService = service
                 service?.setListener(uiCallbacks)
+                connected = service?.isConnected() == true
+                connecting = service?.hasActiveSession() == true && !connected
+                status = service?.currentStatus() ?: "Transfer service ready."
             }
             override fun onServiceDisconnected(name: ComponentName?) {
                 transferService = null
