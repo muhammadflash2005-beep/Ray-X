@@ -34,6 +34,7 @@ class WebRtcTransferService : Service() {
     @Volatile private var connectionEstablished = false
     @Volatile private var lastStatus = "Transfer service ready."
     @Volatile private var pendingIncoming: IncomingFileInfo? = null
+    @Volatile private var lastSavedUri: Uri? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private val queueLock = Any()
     private val queuedUris = java.util.ArrayDeque<Uri>()
@@ -65,6 +66,7 @@ class WebRtcTransferService : Service() {
     fun isConnected(): Boolean = connectionEstablished
     fun currentStatus(): String = lastStatus
     fun pendingIncomingFile(): IncomingFileInfo? = pendingIncoming
+    fun lastSavedFileUri(): Uri? = lastSavedUri
     fun queuedOutgoingCount(): Int = queuedFileCount
 
     fun startSender(code: String, turnServers: List<PeerConnectionManager.IceServerConfig>, onRoomReady: () -> Unit) {
@@ -207,6 +209,10 @@ class WebRtcTransferService : Service() {
                 val percent = if (total > 0L) ((sent * 100L) / total).toInt().coerceIn(0, 100) else 0
                 updateNotification((if (receiving) "Receiving " else "Sending ") + percent + "%", percent)
                 mainHandler.post { listener?.onProgress(sent, total, receiving) }
+            }
+            override fun onSaved(uri: Uri) {
+                lastSavedUri = uri
+                mainHandler.post { listener?.onSaved(uri) }
             }
             override fun onComplete(name: String, size: Long, sha256: String) {
                 pendingIncoming = null
