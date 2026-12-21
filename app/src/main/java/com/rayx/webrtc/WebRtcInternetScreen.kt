@@ -118,8 +118,8 @@ fun WebRtcInternetScreen(
                 status = if (queuedCount > 0) "Completed " + name + ". Sending the next queued file…" else "Transfer complete: " + name
             }
         }
-        override fun onError(message: String) { mainHandler.post { queuedCount = 0; status = message } }
-        override fun onCancelled() { mainHandler.post { queuedCount = 0; status = "Transfer cancelled."; progressText = ""; progress = 0f } }
+        override fun onError(message: String) { mainHandler.post { queuedCount = 0; incomingName = ""; status = message } }
+        override fun onCancelled() { mainHandler.post { queuedCount = 0; incomingName = ""; status = "Transfer cancelled."; progressText = ""; progress = 0f } }
     } }
 
     val serviceConnection = remember {
