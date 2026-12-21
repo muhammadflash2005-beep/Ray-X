@@ -867,7 +867,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("APPEARANCE", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     Text("Choose between charcoal black and clean white. Your choice is saved automatically.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("DARK THEMES", color = Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Text("DARK MODE", color = Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     RayXThemeTokens.DarkThemes.chunked(2).forEach { rowThemes ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             rowThemes.forEach { theme ->
@@ -883,7 +883,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             if (rowThemes.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
-                    Text("LIGHT THEMES", color = Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Text("LIGHT MODE", color = Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     RayXThemeTokens.LightThemes.chunked(2).forEach { rowThemes ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             rowThemes.forEach { theme ->
