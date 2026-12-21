@@ -101,7 +101,8 @@ private fun findRayXAddress(mode: ConnectionMode): String? {
                 val address = entry.address
                 if (address is Inet4Address && !address.isLoopbackAddress && !address.isLinkLocalAddress) {
                     val rank = when { wifiOrLan -> 0; !cellular -> 1; cellular -> 2; else -> 3 }
-                    candidates.add(Triple(rank, address.hostAddress, label))
+                    val hostAddress = address.hostAddress ?: continue
+                    candidates.add(Triple(rank, hostAddress, label))
                 }
             }
         }
