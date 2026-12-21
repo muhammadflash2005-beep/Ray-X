@@ -81,6 +81,7 @@ class WebRtcSession(
                 }
                 withTimeout(30_000) { while (!closed.get() && manager.currentChannel()?.state() != DataChannel.State.OPEN) kotlinx.coroutines.delay(250) }
             } catch (error: Exception) {
+                if (activeSide == SignalingClient.Side.SENDER) runCatching { signaling.deleteRoom(code) }
                 if (!closed.get()) onFailure(error.message ?: "WebRTC connection failed")
             }
         }
