@@ -22,6 +22,7 @@ import org.webrtc.PeerConnection
  * alive while the screen is off or the user visits another NEXORA page.
  */
 class WebRtcTransferService : Service() {
+    data class IncomingFileInfo(val name: String, val size: Long, val mimeType: String)
     inner class LocalBinder : Binder() {
         fun getService(): WebRtcTransferService = this@WebRtcTransferService
     }
@@ -32,6 +33,7 @@ class WebRtcTransferService : Service() {
     @Volatile private var sessionActive = false
     @Volatile private var connectionEstablished = false
     @Volatile private var lastStatus = "Transfer service ready."
+    @Volatile private var pendingIncoming: IncomingFileInfo? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private val mainHandler by lazy { android.os.Handler(mainLooper) }
 
@@ -59,6 +61,7 @@ class WebRtcTransferService : Service() {
     fun hasActiveSession(): Boolean = sessionActive
     fun isConnected(): Boolean = connectionEstablished
     fun currentStatus(): String = lastStatus
+    fun pendingIncomingFile(): IncomingFileInfo? = pendingIncoming
 
     fun startSender(code: String, turnServers: List<PeerConnectionManager.IceServerConfig>, onRoomReady: () -> Unit) {
         sessionActive = true
@@ -98,11 +101,13 @@ class WebRtcTransferService : Service() {
 
     fun acceptIncoming(destination: Uri) {
         ensureClient().acceptIncoming(destination)
+        pendingIncoming = null
         updateNotification("Receiving file")
     }
 
     fun rejectIncoming() {
         client?.rejectIncoming()
+        pendingIncoming = null
         updateNotification("Incoming file rejected")
     }
 
@@ -117,6 +122,7 @@ class WebRtcTransferService : Service() {
         sessionActive = false
         connectionEstablished = false
         lastStatus = "Connection closed."
+        pendingIncoming = null
         listener?.onCancelled()
         releaseWakeLock()
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -150,6 +156,7 @@ class WebRtcTransferService : Service() {
                 mainHandler.post { listener?.onFailure(message) }
             }
             override fun onIncomingFile(name: String, size: Long, mimeType: String) {
+                pendingIncoming = IncomingFileInfo(name, size, mimeType)
                 updateNotification("Incoming file: " + name.take(60))
                 mainHandler.post { listener?.onIncomingFile(name, size, mimeType) }
             }
@@ -159,14 +166,17 @@ class WebRtcTransferService : Service() {
                 mainHandler.post { listener?.onProgress(sent, total, receiving) }
             }
             override fun onComplete(name: String, size: Long, sha256: String) {
+                pendingIncoming = null
                 updateNotification("Transfer verified")
                 mainHandler.post { listener?.onComplete(name, size, sha256) }
             }
             override fun onError(message: String) {
+                pendingIncoming = null
                 updateNotification("Transfer error")
                 mainHandler.post { listener?.onError(message) }
             }
             override fun onCancelled() {
+                pendingIncoming = null
                 updateNotification("Transfer cancelled")
                 mainHandler.post { listener?.onCancelled() }
             }
