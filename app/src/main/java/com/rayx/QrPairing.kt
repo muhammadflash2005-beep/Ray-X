@@ -95,12 +95,13 @@ private fun findRayXAddress(mode: ConnectionMode): String? {
             val network = interfaces.nextElement()
             if (!network.isUp || network.isLoopback) continue
             val label = (network.name + " " + network.displayName).lowercase()
+            val tunnel = label.contains("zt") || label.contains("tun") || label.contains("vpn")
             val wifiOrLan = listOf("wlan", "wifi", "ap", "p2p", "eth", "en").any { label.contains(it) }
             val cellular = label.contains("rmnet") || label.contains("cell")
             for (entry in network.interfaceAddresses) {
                 val address = entry.address
                 if (address is Inet4Address && !address.isLoopbackAddress && !address.isLinkLocalAddress) {
-                    val rank = when { wifiOrLan -> 0; !cellular -> 1; cellular -> 2; else -> 3 }
+                    val rank = when { wifiOrLan -> 0; !tunnel && !cellular -> 1; cellular -> 2; else -> 3 }
                     val hostAddress = address.hostAddress ?: continue
                     candidates.add(Triple(rank, hostAddress, label))
                 }
