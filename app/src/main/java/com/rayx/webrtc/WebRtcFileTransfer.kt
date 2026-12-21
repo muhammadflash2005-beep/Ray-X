@@ -102,6 +102,7 @@ class WebRtcFileTransfer(
     fun cancel() {
         runCatching { sendControl(TransferProtocol.MessageType.CANCEL) }
         cleanupOutput()
+        clearPending()
         sending = false
         receiving = false
         completionAck?.cancel()
@@ -137,7 +138,7 @@ class WebRtcFileTransfer(
             }
             TransferProtocol.MessageType.FILE_END -> finishReceive()
             TransferProtocol.MessageType.CANCEL -> {
-                cleanupOutput(); sending = false; receiving = false
+                cleanupOutput(); clearPending(); sending = false; receiving = false
                 completionAck?.cancel()
                 completionAck = null
                 callbacks.onCancelled()
@@ -279,6 +280,7 @@ class WebRtcFileTransfer(
 
     private fun fail(message: String) {
         cleanupOutput()
+        clearPending()
         sending = false
         receiving = false
         completionAck?.completeExceptionally(IllegalStateException(message))
