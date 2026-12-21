@@ -20,6 +20,12 @@
           ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() > now - 600000",
           ".validate": "newData.hasChildren(['type', 'sdp']) && newData.child('type').val() == 'answer' && newData.child('sdp').isString() && newData.child('sdp').val().length <= 200000"
         },
+        "receiverClaim": {
+          "claimedAt": {
+            ".write": "auth != null && !data.exists() && newData.isNumber() && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() > now - 600000",
+            ".validate": "newData.isNumber()"
+          }
+        },
         "senderCandidates": {
           "$candidateId": {
             ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() > now - 600000",
