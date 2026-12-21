@@ -52,17 +52,17 @@ fun WebRtcInternetScreen(
     var incomingMime by remember { mutableStateOf("application/octet-stream") }
     var progress by remember { mutableFloatStateOf(0f) }
     var progressText by remember { mutableStateOf("") }
-    var outgoingQueue by remember { mutableStateOf<List<android.net.Uri>>(emptyList()) }
+    var queuedCount by remember { mutableIntStateOf(0) }
     var transferService by remember { mutableStateOf<WebRtcTransferService?>(null) }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) runCatching {
-            outgoingQueue = uris
-            transferService?.offerFile(uris.first())
+            transferService?.offerFiles(uris)
+            queuedCount = uris.size
             progress = 0f
             progressText = "Waiting for receiver approval…"
             status = "Offering file 1 of " + uris.size + ". Waiting for receiver approval."
-        }.onFailure { outgoingQueue = emptyList(); status = it.message ?: "Could not offer these files." }
+        }.onFailure { queuedCount = 0; status = it.message ?: "Could not offer these files." }
     }
     val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) showScanner = true else status = "Camera permission is required to scan pairing QR codes."
@@ -114,19 +114,12 @@ fun WebRtcInternetScreen(
                 progress = 1f
                 progressText = "Verified " + name + " • SHA-256 OK"
                 incomingName = ""
-                if (outgoingQueue.size > 1) {
-                    val remaining = outgoingQueue.drop(1)
-                    outgoingQueue = remaining
-                    status = "Completed " + name + ". Offering the next file (" + remaining.size + " remaining)…"
-                    runCatching { transferService?.offerFile(remaining.first()) }.onFailure { outgoingQueue = emptyList(); status = it.message ?: "Could not offer the next file." }
-                } else {
-                    outgoingQueue = emptyList()
-                    status = "Transfer complete: " + name
-                }
+                queuedCount = transferService?.queuedOutgoingCount() ?: (queuedCount - 1).coerceAtLeast(0)
+                status = if (queuedCount > 0) "Completed " + name + ". Sending the next queued file…" else "Transfer complete: " + name
             }
         }
-        override fun onError(message: String) { mainHandler.post { outgoingQueue = emptyList(); status = message } }
-        override fun onCancelled() { mainHandler.post { outgoingQueue = emptyList(); status = "Transfer cancelled."; progressText = ""; progress = 0f } }
+        override fun onError(message: String) { mainHandler.post { queuedCount = 0; status = message } }
+        override fun onCancelled() { mainHandler.post { queuedCount = 0; status = "Transfer cancelled."; progressText = ""; progress = 0f } }
     } }
 
     val serviceConnection = remember {
@@ -138,6 +131,7 @@ fun WebRtcInternetScreen(
                 connected = service?.isConnected() == true
                 connecting = service?.hasActiveSession() == true && !connected
                 status = service?.currentStatus() ?: "Transfer service ready."
+                queuedCount = service?.queuedOutgoingCount() ?: 0
                 service?.pendingIncomingFile()?.let { pending ->
                     incomingName = pending.name
                     incomingSize = pending.size
