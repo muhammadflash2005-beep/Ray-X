@@ -1,5 +1,5 @@
 {
-  "version": "8.18",
+  "version": "8.19",
   "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/latest/download/app-release.apk",
-  "notes": "NEXORA 8.18 is a maintenance release following the WebRTC internet-transfer and Firebase App Check integration. It retains local Wi-Fi transfer and the existing in-app auto-update download URL."
+  "notes": "NEXORA 8.19 is a maintenance release. It retains the WebRTC internet-transfer implementation, Firebase App Check Play Integrity integration, local Wi-Fi transfer, and the existing in-app auto-update download URL."
 }
