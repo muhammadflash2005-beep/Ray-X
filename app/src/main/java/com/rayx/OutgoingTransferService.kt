@@ -27,7 +27,7 @@ class OutgoingTransferService : Service() {
                 cancelled.set(false)
                 paused.set(false)
                 val host = intent.getStringExtra(EXTRA_HOST).orEmpty()
-                val mode = if (intent.getStringExtra(EXTRA_MODE) == "zerotier") ConnectionMode.ZEROTIER else ConnectionMode.LOCAL
+                val mode = ConnectionMode.LOCAL
                 val uris = intent.getStringArrayListExtra(EXTRA_URIS).orEmpty().map { Uri.parse(it) }
                 val names = intent.getStringArrayListExtra(EXTRA_NAMES).orEmpty()
                 startForeground(NOTIFICATION_ID, notification("Preparing transfer"))
