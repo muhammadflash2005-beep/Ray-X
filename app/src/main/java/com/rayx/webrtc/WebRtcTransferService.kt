@@ -29,6 +29,9 @@ class WebRtcTransferService : Service() {
     private val binder = LocalBinder()
     private var client: WebRtcTransferClient? = null
     @Volatile private var listener: WebRtcTransferClient.Callbacks? = null
+    @Volatile private var sessionActive = false
+    @Volatile private var connectionEstablished = false
+    @Volatile private var lastStatus = "Transfer service ready."
     private var wakeLock: PowerManager.WakeLock? = null
     private val mainHandler by lazy { android.os.Handler(mainLooper) }
 
@@ -53,12 +56,20 @@ class WebRtcTransferService : Service() {
         listener = callbacks
     }
 
+    fun hasActiveSession(): Boolean = sessionActive
+    fun isConnected(): Boolean = connectionEstablished
+    fun currentStatus(): String = lastStatus
+
     fun startSender(code: String, turnServers: List<PeerConnectionManager.IceServerConfig>, onRoomReady: () -> Unit) {
+        sessionActive = true
+        connectionEstablished = false
         ensureClient().connectAsSender(code, turnServers, onRoomReady)
         updateNotification("Waiting for receiving phone")
     }
 
     fun startReceiver(code: String, turnServers: List<PeerConnectionManager.IceServerConfig>) {
+        sessionActive = true
+        connectionEstablished = false
         ensureClient().connectAsReceiver(code, turnServers)
         updateNotification("Connecting to sender")
     }
@@ -86,7 +97,10 @@ class WebRtcTransferService : Service() {
     fun stopSession() {
         runCatching { client?.close() }
         client = null
-        listener = null
+        sessionActive = false
+        connectionEstablished = false
+        lastStatus = "Connection closed."
+        listener?.onCancelled()
         releaseWakeLock()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -96,14 +110,18 @@ class WebRtcTransferService : Service() {
         client?.let { return it }
         return WebRtcTransferClient(applicationContext, object : WebRtcTransferClient.Callbacks {
             override fun onConnected() {
+                connectionEstablished = true
                 updateNotification("Peer-to-peer connection ready")
                 mainHandler.post { listener?.onConnected() }
             }
             override fun onConnectionState(state: PeerConnection.IceConnectionState) {
+                if (state == PeerConnection.IceConnectionState.FAILED || state == PeerConnection.IceConnectionState.CLOSED) connectionEstablished = false
                 updateNotification("Connection: " + state.name.lowercase())
                 mainHandler.post { listener?.onConnectionState(state) }
             }
             override fun onFailure(message: String) {
+                sessionActive = false
+                connectionEstablished = false
                 updateNotification("Connection failed")
                 mainHandler.post { listener?.onFailure(message) }
             }
@@ -171,6 +189,7 @@ class WebRtcTransferService : Service() {
     }
 
     private fun updateNotification(message: String, progress: Int? = null) {
+        lastStatus = message
         val manager = getSystemService(NotificationManager::class.java)
         manager.notify(NOTIFICATION_ID, notification(message, progress))
     }
@@ -186,6 +205,9 @@ class WebRtcTransferService : Service() {
     override fun onDestroy() {
         runCatching { client?.close() }
         client = null
+        listener = null
+        sessionActive = false
+        connectionEstablished = false
         releaseWakeLock()
         super.onDestroy()
     }
