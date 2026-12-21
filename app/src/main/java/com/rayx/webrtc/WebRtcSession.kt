@@ -125,6 +125,14 @@ class WebRtcSession(
         listeners.forEach { runCatching { it.close() } }
         listeners.clear()
         manager.close()
-        scope.cancel()
+        val code = activeCode
+        if (code != null && activeSide == SignalingClient.Side.SENDER) {
+            scope.launch {
+                runCatching { signaling.deleteRoom(code) }
+                scope.cancel()
+            }
+        } else {
+            scope.cancel()
+        }
     }
 }
