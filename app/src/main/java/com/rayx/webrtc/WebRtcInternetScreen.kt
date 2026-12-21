@@ -1,9 +1,12 @@
 package com.rayx.webrtc
 
 import android.os.Handler
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -54,6 +57,9 @@ fun WebRtcInternetScreen(
             progressText = "Waiting for receiver approval…"
             status = "File offer sent. Waiting for receiver approval."
         }.onFailure { status = it.message ?: "Could not offer this file." }
+    }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) showScanner = true else status = "Camera permission is required to scan pairing QR codes."
     }
     val destinationPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(incomingMime)) { uri ->
         if (uri != null) runCatching {
@@ -161,7 +167,10 @@ fun WebRtcInternetScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedButton(onClick = { showScanner = true }, modifier = Modifier.fillMaxWidth()) { Text("SCAN PAIRING QR") }
+                OutlinedButton(onClick = {
+                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) showScanner = true
+                    else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                }, modifier = Modifier.fillMaxWidth()) { Text("SCAN PAIRING QR") }
                 Button(
                     enabled = !connecting && !connected && PairingCode.isValid(joinCode),
                     onClick = {
@@ -182,6 +191,7 @@ fun WebRtcInternetScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("CONNECT WITH CODE") }
+                if (connected) Button(onClick = { filePicker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("CHOOSE FILE TO SEND") }
                 if (incomingName.isNotBlank()) {
                     Divider(color = muted.copy(alpha = 0.25f))
                     Text("INCOMING FILE", color = accent, fontWeight = FontWeight.Bold)
@@ -206,6 +216,7 @@ fun WebRtcInternetScreen(
                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = accent)
                     Text(progressText, color = muted, style = MaterialTheme.typography.bodySmall)
                 }
+                if (progressText.isNotBlank() && (progress in 0f..0.999f)) OutlinedButton(onClick = { client?.cancelTransfer() }, modifier = Modifier.fillMaxWidth()) { Text("CANCEL TRANSFER") }
                 if (connecting || connected) OutlinedButton(onClick = {
                     client?.close()
                     client = null
