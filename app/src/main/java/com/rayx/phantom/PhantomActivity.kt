@@ -485,7 +485,7 @@ class PhantomActivity : Activity() {
                                         requestCallBarring(code, action, selectedBarringSim)
                                     }
                                     .setNegativeButton("Cancel", null)
-                                    .show()
+                                    .show().also { styleDialogButtons(it) }
                             }
                         }
                         item.addView(TextView(this).apply {
@@ -1717,6 +1717,33 @@ class PhantomActivity : Activity() {
             (Color.green(foreground) * (1f - t) + Color.green(background) * t).toInt(),
             (Color.blue(foreground) * (1f - t) + Color.blue(background) * t).toInt()
         )
+    }
+
+    private fun styleDialogButtons(dialog: AlertDialog) {
+        val slots = intArrayOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)
+        slots.forEach { which ->
+            val button = dialog.getButton(which) ?: return@forEach
+            val label = button.text?.toString().orEmpty()
+            if (label.isBlank()) return@forEach
+            val destructive = label.contains("cancel", true) || label.contains("disable", true) ||
+                label.contains("turn off", true) || label.contains("no", true)
+            val iconRes = when {
+                destructive -> android.R.drawable.ic_menu_close_clear_cancel
+                label.contains("setting", true) || label.contains("open", true) -> android.R.drawable.ic_menu_preferences
+                label.contains("dial", true) || label.contains("call", true) -> android.R.drawable.ic_menu_call
+                label.contains("retry", true) || label.contains("again", true) -> android.R.drawable.ic_popup_sync
+                label.contains("later", true) || label.contains("now", true) || label.contains("keep", true) -> android.R.drawable.ic_menu_recent_history
+                label.contains("check", true) || label.contains("confirm", true) || label.contains("yes", true) || label.contains("got it", true) -> android.R.drawable.checkbox_on_background
+                else -> android.R.drawable.ic_media_play
+            }
+            val color = if (destructive) Color.rgb(220, 55, 65) else accent
+            button.setTextColor(color)
+            button.textSize = 11f
+            button.gravity = Gravity.CENTER
+            button.compoundDrawablePadding = dp(3)
+            button.setCompoundDrawablesWithIntrinsicBounds(null, getDrawable(iconRes)?.mutate()?.apply { setTint(color) }, null, null)
+            button.minHeight = dp(58)
+        }
     }
 
     private fun getGhostIconDrawable(): android.graphics.drawable.Drawable =
