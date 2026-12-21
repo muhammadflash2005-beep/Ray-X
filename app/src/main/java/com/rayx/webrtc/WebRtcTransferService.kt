@@ -35,6 +35,9 @@ class WebRtcTransferService : Service() {
     @Volatile private var lastStatus = "Transfer service ready."
     @Volatile private var pendingIncoming: IncomingFileInfo? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private val queueLock = Any()
+    private val queuedUris = java.util.ArrayDeque<Uri>()
+    @Volatile private var queuedFileCount = 0
     private val mainHandler by lazy { android.os.Handler(mainLooper) }
 
     override fun onBind(intent: Intent?): IBinder = binder
@@ -62,6 +65,7 @@ class WebRtcTransferService : Service() {
     fun isConnected(): Boolean = connectionEstablished
     fun currentStatus(): String = lastStatus
     fun pendingIncomingFile(): IncomingFileInfo? = pendingIncoming
+    fun queuedOutgoingCount(): Int = queuedFileCount
 
     fun startSender(code: String, turnServers: List<PeerConnectionManager.IceServerConfig>, onRoomReady: () -> Unit) {
         sessionActive = true
@@ -94,9 +98,43 @@ class WebRtcTransferService : Service() {
         mainHandler.post { listener?.onFailure(message) }
     }
 
-    fun offerFile(uri: Uri) {
-        ensureClient().offerFile(uri)
-        updateNotification("Waiting for receiver approval")
+    fun offerFile(uri: Uri) = offerFiles(listOf(uri))
+
+    fun offerFiles(uris: List<Uri>) {
+        require(uris.isNotEmpty()) { "Choose at least one file." }
+        synchronized(queueLock) {
+            check(queuedFileCount == 0) { "A file queue is already active." }
+            queuedUris.clear()
+            queuedUris.addAll(uris.drop(1))
+            queuedFileCount = uris.size
+        }
+        try {
+            ensureClient().offerFile(uris.first())
+            updateNotification("Offering file 1 of " + uris.size)
+        } catch (error: Exception) {
+            clearOutgoingQueue()
+            throw error
+        }
+    }
+
+    private fun offerNextQueuedFile() {
+        val next = synchronized(queueLock) {
+            if (queuedUris.isEmpty()) null else queuedUris.removeFirst()
+        } ?: return
+        try {
+            ensureClient().offerFile(next)
+            updateNotification("Sending next queued file")
+        } catch (error: Exception) {
+            clearOutgoingQueue()
+            mainHandler.post { listener?.onError(error.message ?: "Could not send the next queued file.") }
+        }
+    }
+
+    private fun clearOutgoingQueue() {
+        synchronized(queueLock) {
+            queuedUris.clear()
+            queuedFileCount = 0
+        }
     }
 
     fun acceptIncoming(destination: Uri) {
@@ -112,6 +150,7 @@ class WebRtcTransferService : Service() {
     }
 
     fun cancelTransfer() {
+        clearOutgoingQueue()
         client?.cancelTransfer()
         updateNotification("Transfer cancelled")
     }
@@ -123,6 +162,7 @@ class WebRtcTransferService : Service() {
         connectionEstablished = false
         lastStatus = "Connection closed."
         pendingIncoming = null
+        clearOutgoingQueue()
         listener?.onCancelled()
         releaseWakeLock()
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -167,16 +207,23 @@ class WebRtcTransferService : Service() {
             }
             override fun onComplete(name: String, size: Long, sha256: String) {
                 pendingIncoming = null
-                updateNotification("Transfer verified")
+                val hasQueuedFiles = synchronized(queueLock) {
+                    if (queuedFileCount > 0) queuedFileCount -= 1
+                    queuedFileCount > 0
+                }
+                updateNotification(if (hasQueuedFiles) "Sending next queued file" else "Transfer verified")
                 mainHandler.post { listener?.onComplete(name, size, sha256) }
+                if (hasQueuedFiles) offerNextQueuedFile()
             }
             override fun onError(message: String) {
                 pendingIncoming = null
+                clearOutgoingQueue()
                 updateNotification("Transfer error")
                 mainHandler.post { listener?.onError(message) }
             }
             override fun onCancelled() {
                 pendingIncoming = null
+                clearOutgoingQueue()
                 updateNotification("Transfer cancelled")
                 mainHandler.post { listener?.onCancelled() }
             }
