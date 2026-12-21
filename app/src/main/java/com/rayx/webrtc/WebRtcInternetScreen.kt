@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.webrtc.PeerConnection
+import kotlinx.coroutines.launch
 import com.rayx.createQrBitmap
 
 @Composable
@@ -31,6 +32,7 @@ fun WebRtcInternetScreen(
 ) {
     val context = LocalContext.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf("") }
     var joinCode by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Create a one-time code or enter a code from the sender.") }
@@ -133,7 +135,13 @@ fun WebRtcInternetScreen(
                             code = nextCode
                             connecting = true
                             status = "Creating a temporary pairing room…"
-                            nextClient.connectAsSender(nextCode)
+                            scope.launch {
+                                val turn = runCatching { TurnCredentialProvider.fetch() }.getOrElse {
+                                    status = "TURN relay credentials unavailable; trying STUN only."
+                                    emptyList()
+                                }
+                                nextClient.connectAsSender(nextCode, turn)
+                            }
                         }.onFailure { connecting = false; status = it.message ?: "Could not start sending." }
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -160,7 +168,13 @@ fun WebRtcInternetScreen(
                             client = nextClient
                             connecting = true
                             status = "Looking up the sender's temporary pairing room…"
-                            nextClient.connectAsReceiver(joinCode)
+                            scope.launch {
+                                val turn = runCatching { TurnCredentialProvider.fetch() }.getOrElse {
+                                    status = "TURN relay credentials unavailable; trying STUN only."
+                                    emptyList()
+                                }
+                                nextClient.connectAsReceiver(joinCode, turn)
+                            }
                         }.onFailure { connecting = false; status = it.message ?: "Could not join this transfer." }
                     },
                     modifier = Modifier.fillMaxWidth()
