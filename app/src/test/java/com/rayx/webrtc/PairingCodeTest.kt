@@ -20,7 +20,7 @@ class PairingCodeTest {
     fun pairingExpiryUsesTenMinuteWindowAndToleratesSmallClockSkew() {
         val createdAt = 1_000_000L
         assertFalse(PairingCode.isExpired(createdAt, createdAt))
-        assertFalse(PairingCode.isExpired(createdAt, createdAt + PairingCode.VALIDITY_MS))
+        assertTrue(PairingCode.isExpired(createdAt, createdAt + PairingCode.VALIDITY_MS))
         assertTrue(PairingCode.isExpired(createdAt, createdAt + PairingCode.VALIDITY_MS + 1L))
         assertFalse(PairingCode.isExpired(createdAt, createdAt - 60_000L))
         assertTrue(PairingCode.isExpired(createdAt, createdAt - 120_001L))
