@@ -35,6 +35,7 @@ class WebRtcFileTransfer(
         fun onComplete(name: String, size: Long, sha256: String)
         fun onError(message: String)
         fun onCancelled()
+        fun onSaved(uri: Uri) = Unit
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -231,7 +232,9 @@ class WebRtcFileTransfer(
         val size = received
         receiving = false
         deletePartialDestination = false
+        val savedUri = incomingUri
         sendControl(TransferProtocol.MessageType.TRANSFER_COMPLETE, JSONObject().put("sha256", actual))
+        if (savedUri != null) callbacks.onSaved(savedUri)
         callbacks.onComplete(name, size, actual)
         clearPending()
     }
