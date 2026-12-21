@@ -138,6 +138,11 @@ fun WebRtcInternetScreen(
                 connected = service?.isConnected() == true
                 connecting = service?.hasActiveSession() == true && !connected
                 status = service?.currentStatus() ?: "Transfer service ready."
+                service?.pendingIncomingFile()?.let { pending ->
+                    incomingName = pending.name
+                    incomingSize = pending.size
+                    incomingMime = pending.mimeType.ifBlank { "application/octet-stream" }
+                }
             }
             override fun onServiceDisconnected(name: ComponentName?) {
                 transferService = null
