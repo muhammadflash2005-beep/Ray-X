@@ -18,6 +18,9 @@ object PairingCode {
     fun isValid(value: String): Boolean =
         value.length == LENGTH && value.all { it in ALPHABET }
 
-    fun isExpired(createdAt: Long, now: Long = System.currentTimeMillis()): Boolean =
-        createdAt <= 0L || now - createdAt !in 0L until VALIDITY_MS
+    fun isExpired(createdAt: Long, now: Long = System.currentTimeMillis()): Boolean {
+        if (createdAt <= 0L) return true
+        val age = now - createdAt
+        return age > VALIDITY_MS || age < -120_000L
+    }
 }
