@@ -64,6 +64,7 @@ android {
         buildConfigField("String", "FIREBASE_APP_ID", "\"${System.getenv("FIREBASE_APP_ID") ?: ""}\"")
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${System.getenv("FIREBASE_PROJECT_ID") ?: ""}\"")
         buildConfigField("String", "FIREBASE_DATABASE_URL", "\"${System.getenv("FIREBASE_DATABASE_URL") ?: ""}\"")
+        buildConfigField("String", "NEXORA_TURN_CREDENTIALS_URL", "\"${System.getenv("NEXORA_TURN_CREDENTIALS_URL") ?: ""}\"")
     }
 }
 
