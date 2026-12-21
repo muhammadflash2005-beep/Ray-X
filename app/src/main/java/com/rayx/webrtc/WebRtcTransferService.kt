@@ -1,0 +1,199 @@
+package com.rayx.webrtc
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Binder
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import android.net.Uri
+import androidx.core.app.NotificationCompat
+import android.content.Context
+import org.webrtc.PeerConnection
+
+/**
+ * Owns an active WebRTC session outside the Compose screen lifetime.
+ * A foreground data-sync notification and partial wake lock keep transfers
+ * alive while the screen is off or the user visits another NEXORA page.
+ */
+class WebRtcTransferService : Service() {
+    inner class LocalBinder : Binder() {
+        fun getService(): WebRtcTransferService = this@WebRtcTransferService
+    }
+
+    private val binder = LocalBinder()
+    private var client: WebRtcTransferClient? = null
+    @Volatile private var listener: WebRtcTransferClient.Callbacks? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private val mainHandler by lazy { android.os.Handler(mainLooper) }
+
+    override fun onBind(intent: Intent?): IBinder = binder
+
+    override fun onCreate() {
+        super.onCreate()
+        createNotificationChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopSession()
+            return START_NOT_STICKY
+        }
+        startForegroundCompat(notification("Preparing peer-to-peer connection"))
+        acquireWakeLock()
+        return START_NOT_STICKY
+    }
+
+    fun setListener(callbacks: WebRtcTransferClient.Callbacks?) {
+        listener = callbacks
+    }
+
+    fun startSender(code: String, turnServers: List<PeerConnectionManager.IceServerConfig>, onRoomReady: () -> Unit) {
+        ensureClient().connectAsSender(code, turnServers, onRoomReady)
+        updateNotification("Waiting for receiving phone")
+    }
+
+    fun startReceiver(code: String, turnServers: List<PeerConnectionManager.IceServerConfig>) {
+        ensureClient().connectAsReceiver(code, turnServers)
+        updateNotification("Connecting to sender")
+    }
+
+    fun offerFile(uri: Uri) {
+        ensureClient().offerFile(uri)
+        updateNotification("Waiting for receiver approval")
+    }
+
+    fun acceptIncoming(destination: Uri) {
+        ensureClient().acceptIncoming(destination)
+        updateNotification("Receiving file")
+    }
+
+    fun rejectIncoming() {
+        client?.rejectIncoming()
+        updateNotification("Incoming file rejected")
+    }
+
+    fun cancelTransfer() {
+        client?.cancelTransfer()
+        updateNotification("Transfer cancelled")
+    }
+
+    fun stopSession() {
+        runCatching { client?.close() }
+        client = null
+        listener = null
+        releaseWakeLock()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun ensureClient(): WebRtcTransferClient {
+        client?.let { return it }
+        return WebRtcTransferClient(applicationContext, object : WebRtcTransferClient.Callbacks {
+            override fun onConnected() {
+                updateNotification("Peer-to-peer connection ready")
+                mainHandler.post { listener?.onConnected() }
+            }
+            override fun onConnectionState(state: PeerConnection.IceConnectionState) {
+                updateNotification("Connection: " + state.name.lowercase())
+                mainHandler.post { listener?.onConnectionState(state) }
+            }
+            override fun onFailure(message: String) {
+                updateNotification("Connection failed")
+                mainHandler.post { listener?.onFailure(message) }
+            }
+            override fun onIncomingFile(name: String, size: Long, mimeType: String) {
+                updateNotification("Incoming file: " + name.take(60))
+                mainHandler.post { listener?.onIncomingFile(name, size, mimeType) }
+            }
+            override fun onProgress(sent: Long, total: Long, receiving: Boolean) {
+                val percent = if (total > 0L) ((sent * 100L) / total).toInt().coerceIn(0, 100) else 0
+                updateNotification((if (receiving) "Receiving " else "Sending ") + percent + "%", percent)
+                mainHandler.post { listener?.onProgress(sent, total, receiving) }
+            }
+            override fun onComplete(name: String, size: Long, sha256: String) {
+                updateNotification("Transfer verified")
+                mainHandler.post { listener?.onComplete(name, size, sha256) }
+            }
+            override fun onError(message: String) {
+                updateNotification("Transfer error")
+                mainHandler.post { listener?.onError(message) }
+            }
+            override fun onCancelled() {
+                updateNotification("Transfer cancelled")
+                mainHandler.post { listener?.onCancelled() }
+            }
+        }).also { client = it }
+    }
+
+    private fun acquireWakeLock() {
+        if (wakeLock?.isHeld == true) return
+        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+        wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "NEXORA:WebRtcTransfer").apply {
+            setReferenceCounted(false)
+            acquire()
+        }
+    }
+
+    private fun releaseWakeLock() {
+        runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
+        wakeLock = null
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(CHANNEL_ID, "NEXORA Internet transfers", NotificationManager.IMPORTANCE_LOW)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun notification(message: String, progress: Int? = null): Notification {
+        val stopIntent = Intent(this, WebRtcTransferService::class.java).setAction(ACTION_STOP)
+        val stopPendingIntent = PendingIntent.getService(
+            this, 71, stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setContentTitle("NEXORA Internet transfer")
+            .setContentText(message)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", stopPendingIntent)
+        if (progress != null) builder.setProgress(100, progress, false)
+        return builder.build()
+    }
+
+    private fun updateNotification(message: String, progress: Int? = null) {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.notify(NOTIFICATION_ID, notification(message, progress))
+    }
+
+    private fun startForegroundCompat(notification: Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    override fun onDestroy() {
+        runCatching { client?.close() }
+        client = null
+        releaseWakeLock()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val ACTION_START = "com.rayx.webrtc.START"
+        const val ACTION_STOP = "com.rayx.webrtc.STOP"
+        private const val CHANNEL_ID = "nexora_webrtc_transfer"
+        private const val NOTIFICATION_ID = 8416
+    }
+}
