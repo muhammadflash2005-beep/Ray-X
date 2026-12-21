@@ -54,7 +54,7 @@ object DeviceDiscovery {
                 val network = interfaces.nextElement()
                 if (!network.isUp || network.isLoopback || network.isVirtual) continue
                 val label = (network.name + " " + network.displayName).lowercase()
-                if (label.contains("tun") || label.contains("vpn")) continue
+                if (label.contains("zt") || label.contains("tun") || label.contains("vpn")) continue
                 for (entry in network.interfaceAddresses) {
                     val address = entry.address
                     if (address !is Inet4Address || address.isLoopbackAddress || address.isLinkLocalAddress) continue
