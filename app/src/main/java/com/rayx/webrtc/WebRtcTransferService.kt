@@ -181,6 +181,7 @@ class WebRtcTransferService : Service() {
                 if (state == PeerConnection.IceConnectionState.FAILED || state == PeerConnection.IceConnectionState.CLOSED) {
                     connectionEstablished = false
                     sessionActive = false
+                    clearOutgoingQueue()
                     client?.close()
                     client = null
                 }
@@ -190,6 +191,7 @@ class WebRtcTransferService : Service() {
             override fun onFailure(message: String) {
                 sessionActive = false
                 connectionEstablished = false
+                clearOutgoingQueue()
                 client?.close()
                 client = null
                 updateNotification("Connection failed")
