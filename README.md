@@ -10,6 +10,7 @@ NEXORA is a native Android connectivity app built with Kotlin and Jetpack Compos
 - **Internet:** WebRTC DataChannel peer-to-peer transfer with an 8-character pairing code, 10-minute signaling-room expiry, QR display, receiver approval, 16 KB binary chunks, backpressure and SHA-256 verification.
 - **Signaling:** Firebase Realtime Database carries only SDP and ICE connection metadata. File names and file bytes are not written to Firebase.
 - **TURN:** NEXORA can fetch temporary TURN credentials from a configured HTTPS endpoint. Without that endpoint, the app falls back to public STUN only; some carrier/Wi-Fi NAT combinations will fail without TURN.
+- **Background session:** a foreground data-sync service, ongoing notification with cancel action, and partial wake lock keep an active WebRTC session alive while the screen is off or the user visits another NEXORA page.
 - **PC Connect:** PIN-protected local HTTP page for computer uploads and downloads.
 - **File library:** Apps, Photos, Videos, Music, Files and Contacts.
 - **Phone Replicate:** multi-category selection hub. App migration transfers APK installers only; Android does not permit copying another app's private data.
@@ -59,7 +60,7 @@ The endpoint must mint short-lived credentials. Do not put a TURN provider's per
 
 ## Current implementation limits
 
-The WebRTC screen accepts multiple selected files and offers them sequentially, with one file in flight at a time. Background/closed-app transfer recovery, automatic retry/resume, and a persistent foreground transfer service still require implementation and physical-device testing. CI compilation is not proof of successful transfers between two phones.
+The WebRTC screen accepts multiple selected files and offers them sequentially, with one file in flight at a time. Android process-death recovery, automatic retry/resume, and full network-switch recovery still require implementation and physical-device testing. CI compilation is not proof of successful transfers between two phones.
 
 ## Build and verification
 
