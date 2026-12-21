@@ -61,6 +61,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.CallReceived
+import androidx.compose.material.icons.rounded.MoveToInbox
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Router
@@ -967,7 +968,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 Icon(Icons.Rounded.Send, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("SEND", fontWeight = FontWeight.Bold)
                             }
                             OutlinedButton(onClick = { page = "receive" }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(14.dp)) {
-                                Icon(Icons.Rounded.CallReceived, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("RECEIVE", fontWeight = FontWeight.Bold)
+                                Icon(Icons.Rounded.MoveToInbox, contentDescription = "Receive files"); Spacer(Modifier.width(7.dp)); Text("RECEIVE", fontWeight = FontWeight.Bold)
                             }
                         }
                         HorizontalDivider(color = Accent.copy(alpha = 0.22f))
