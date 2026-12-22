@@ -71,6 +71,9 @@ import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material3.*
 import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
