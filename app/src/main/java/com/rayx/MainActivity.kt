@@ -771,13 +771,13 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         }
                     },
                     color = if (selected) {
-                        if (palette.isDark) Color(0xFF343434) else Color(0xFFE8E8E8)
+                        Accent
                     } else Color.Transparent,
                     shape = RoundedCornerShape(22.dp)
                 ) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Icon(icon, contentDescription = null, tint = if (selected) palette.text else palette.mutedText, modifier = Modifier.size(17.dp))
-                        Text(label, color = if (selected) palette.text else palette.mutedText, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                        Icon(icon, contentDescription = null, tint = if (selected) AccentContent else palette.mutedText, modifier = Modifier.size(20.dp))
+                        Text(label, color = if (selected) AccentContent else palette.mutedText, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                     }
                 }
             }
@@ -1126,7 +1126,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Rounded.Wifi, null, tint = if (connectionMode == ConnectionMode.LOCAL) AccentContent else palette.mutedText, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(7.dp))
-                                    Text("Local Wi-Fi", color = if (connectionMode == ConnectionMode.LOCAL) Color(0xFF07110F) else palette.mutedText, fontWeight = FontWeight.SemiBold)
+                                    Text("Local Wi-Fi", color = if (connectionMode == ConnectionMode.LOCAL) AccentContent else palette.mutedText, fontWeight = FontWeight.SemiBold)
                                 }
                                 Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).clickable {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1134,7 +1134,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Rounded.Public, null, tint = if (page == "internet") AccentContent else palette.mutedText, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(7.dp))
-                                    Text("Internet", color = if (page == "internet") Color(0xFF07110F) else palette.mutedText, fontWeight = FontWeight.SemiBold)
+                                    Text("Internet", color = if (page == "internet") AccentContent else palette.mutedText, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -1705,7 +1705,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         if (appsLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Accent)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("INSTALLED APPS", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                        Text("Tap to select • Long press for info", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                        Text("Tap to select • Long press for info", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
                     }
                         BrowserTools(query = browserQuery, onQuery = { browserQuery = it }, sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = browserGrid, onGrid = { browserGrid = it }, accent = Accent)
                         val userApps = installedApps.filter { !it.isSystem }.filter { it.label.contains(browserQuery, true) || it.packageName.contains(browserQuery, true) }.let { list -> if (browserSort == "Size") list.sortedBy { it.apkSize }.let { if (browserAscending) it else it.reversed() } else list.sortedBy { it.label.lowercase() }.let { if (browserAscending) it else it.reversed() } }
@@ -1716,7 +1716,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (chosen) Accent.copy(alpha = 0.16f) else Color.Transparent).combinedClickable(onClick = { val apk = File(app.apkPath); if (apk.exists()) toggleSelection(SelectedTransferItem(key, app.label + ".apk", FileProvider.getUriForFile(context, context.packageName + ".fileprovider", apk), app.hasSplits)) else status = "Cached APK missing. Scan apps again." }, onLongClick = { selectedAppInfo = app }).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(42.dp))
                                     Spacer(Modifier.width(10.dp))
-                                    Column(Modifier.weight(1f)) { Text(app.label, maxLines = 1); Text(formatBytes(app.apkSize) + " • " + java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(app.lastUpdated)), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
+                                    Column(Modifier.weight(1f)) { Text(app.label, maxLines = 1); Text(formatBytes(app.apkSize) + " • " + java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(app.lastUpdated)), color = palette.mutedText, style = MaterialTheme.typography.labelSmall) }
                                     if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
                                 }
                             }
@@ -1725,7 +1725,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 appRow.forEach { app ->
                                     val key = "app:${app.packageName}"
                                     val chosen = selectedTransferItems.containsKey(key)
-                                    Box(Modifier.weight(1f).height(112.dp).clip(MaterialTheme.shapes.medium)
+                                    Box(Modifier.weight(1f).height(128.dp).clip(MaterialTheme.shapes.medium)
                                         .background(if (chosen) Accent.copy(alpha = 0.16f) else Color.Transparent)
                                         .combinedClickable(enabled = !busy, onClick = {
                                             val apk = File(app.apkPath)
@@ -1735,7 +1735,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                         .padding(vertical = 8.dp), contentAlignment = Alignment.TopEnd) {
                                         Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Surface(shape = MaterialTheme.shapes.large, color = Color.Black.copy(alpha = 0.16f), shadowElevation = 4.dp) {
-                                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(52.dp).padding(2.dp))
+                                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(60.dp).padding(2.dp))
                                             }
                                             Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
                                             Text(formatBytes(app.apkSize), color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
