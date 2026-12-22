@@ -179,7 +179,13 @@ class PhantomActivity : Activity() {
         }
         listOf("Home", "Management", "DND", "Network", "Settings").forEach { page ->
             val item = TextView(this).apply {
-                text = page
+                text = when (page) {
+                    "Home" -> "⌂\nHome"
+                    "Management" -> "▣\nManage"
+                    "DND" -> "☾\nDND"
+                    "Network" -> "⌁\nNetwork"
+                    else -> "⚙\nSettings"
+                }
                 textSize = 11f
                 gravity = Gravity.CENTER
                 setPadding(dp(3), dp(14), dp(3), dp(14))
@@ -231,9 +237,26 @@ class PhantomActivity : Activity() {
                 setLineSpacing(dp(3).toFloat(), 1f)
             }, matchWrap())
         }
+        fun actionIcon(value: String): String = when (value.lowercase()) {
+            "allow sim detection" -> "⌕"
+            "choose contact" -> "♙"
+            "set forwarding", "enable forwarding" -> "↗"
+            "check status", "check all restrictions", "refresh network information" -> "✓"
+            "cancel forwarding", "disable forwarding" -> "⊘"
+            "get / reset password" -> "⚿"
+            "turn dnd on", "turn dnd off" -> "☾"
+            "allow android dnd control" -> "♧"
+            "turn call-screening access on" -> "◈"
+            "turn call-screening access off" -> "◇"
+            "incoming" -> "↙"
+            "outgoing" -> "↗"
+            "international" -> "◎"
+            "roaming" -> "✈"
+            else -> "•"
+        }
         fun action(parent: LinearLayout, value: String, click: () -> Unit): Button {
             val b = Button(this).apply {
-                text = value
+                text = "${actionIcon(value)}   $value"
                 isAllCaps = false
                 textSize = 14f
                 setTextColor(if (isLightColor(accent)) Color.BLACK else Color.WHITE)
@@ -324,7 +347,7 @@ class PhantomActivity : Activity() {
                     }
                     detectedSlots.forEach { sim ->
                         val simCard = card()
-                        label(simCard, "SIM $sim", 14f)
+                        label(simCard, "▤  SIM $sim", 14f)
                         simCard.addView(createSimActionRow(sim), matchWrap())
                         forwardingGrid.addView(simCard, LinearLayout.LayoutParams(0, -2, 1f).apply {
                             marginEnd = dp(6)
@@ -343,7 +366,7 @@ class PhantomActivity : Activity() {
                             gravity = Gravity.CENTER_VERTICAL
                             setPadding(0, dp(5), 0, dp(5))
                         }
-                        label(simLine, "SIM $sim", 13f)
+                        label(simLine, "▤  SIM $sim", 13f)
                         val active = TextView(this).apply {
                             text = "DETECTED"
                             textSize = 11f
@@ -370,7 +393,7 @@ class PhantomActivity : Activity() {
                     }
                     detectedSlots.forEach { sim ->
                         val choose = Button(this).apply {
-                            text = "SIM $sim"
+                            text = "▤  $sim"
                             isAllCaps = false
                             setOnClickListener {
                                 selectedBarringSim = sim
@@ -389,8 +412,8 @@ class PhantomActivity : Activity() {
                         weightSum = 4f
                     }
                     val restrictions = listOf(
-                        Triple("↙", "Incoming", "35"),
-                        Triple("↗", "Outgoing", "33"),
+                        Triple("⇙", "Incoming", "35"),
+                        Triple("⇗", "Outgoing", "33"),
                         Triple("◎", "International", "331"),
                         Triple("✈", "Roaming", "351")
                     )
