@@ -273,6 +273,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     val Ink = palette.background
     val Panel = palette.panel
     val Accent = palette.accent
+    val accentLuminance = 0.2126f * Accent.red + 0.7152f * Accent.green + 0.0722f * Accent.blue
+    val AccentContent = if (accentLuminance > 0.58f) Color(0xFF111827) else Color.White
     val context = LocalContext.current
     val localPeerPrefs = remember { context.getSharedPreferences("rayx_local_peer", android.content.Context.MODE_PRIVATE) }
     var connectionMode by remember { mutableStateOf(ConnectionMode.LOCAL) }
@@ -1110,7 +1112,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }
                             IconButton(onClick = { showConnectionHelp = true }) { Icon(Icons.Rounded.HelpOutline, "Connection help", tint = Accent) }
                         }
-                        BoxWithConstraints(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(50)).background(Color(0xFF100B1D)).padding(4.dp)) {
+                        BoxWithConstraints(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(50)) .background(Panel).padding(4.dp)) {
                             val segmentWidth = maxWidth / 2
                             val offset by animateDpAsState(
                                 if (page == "internet") segmentWidth else 0.dp,
@@ -1123,7 +1125,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     connectionMode = ConnectionMode.LOCAL
                                 }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Wifi, null, tint = if (connectionMode == ConnectionMode.LOCAL) Color(0xFF07110F) else palette.mutedText, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.Wifi, null, tint = if (connectionMode == ConnectionMode.LOCAL) AccentContent else palette.mutedText, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(7.dp))
                                     Text("Local Wi-Fi", color = if (connectionMode == ConnectionMode.LOCAL) Color(0xFF07110F) else palette.mutedText, fontWeight = FontWeight.SemiBold)
                                 }
@@ -1131,7 +1133,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     page = "internet"
                                 }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Public, null, tint = if (page == "internet") Color(0xFF07110F) else palette.mutedText, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.Public, null, tint = if (page == "internet") AccentContent else palette.mutedText, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(7.dp))
                                     Text("Internet", color = if (page == "internet") Color(0xFF07110F) else palette.mutedText, fontWeight = FontWeight.SemiBold)
                                 }
@@ -1155,7 +1157,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                     savedPeers.forEach { peer ->
                                         Column(
-                                            Modifier.width(76.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF0C121B))
+                                            Modifier.width(76.dp).clip(RoundedCornerShape(18.dp)).background(Panel.copy(alpha = 0.96f))
                                                 .combinedClickable(
                                                     onClick = {
                                                         if (connectingIp.isBlank()) scope.launch {
@@ -1197,7 +1199,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 discoveredDevices.forEach { device ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                                        .background(if (ip == device.ip && connectedName.isNotBlank()) Accent.copy(alpha = 0.13f) else Color(0xFF0C121B))
+                                        .background(if (ip == device.ip && connectedName.isNotBlank()) Accent.copy(alpha = 0.13f) else Panel.copy(alpha = 0.96f))
                                         .clickable(enabled = connectingIp.isBlank()) {
                                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             scope.launch {
@@ -1279,8 +1281,16 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 OutlinedButton(onClick = {
                                     if (androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) showQrScanner = true
                                     else qrCameraPermission.launch(Manifest.permission.CAMERA)
-                                }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(50)) { Text("SCAN QR") }
-                                OutlinedButton(onClick = { showMyQrSheet = true }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(50)) { Text("SHOW MY QR") }
+                                }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(18.dp)) {
+                                    Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(19.dp))
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("SCAN QR")
+                                }
+                                OutlinedButton(onClick = { showMyQrSheet = true }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(18.dp)) {
+                                    Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(19.dp))
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("SHOW MY QR")
+                                }
                             }
                             Button(onClick = {
                                 if (ip.isBlank()) {
@@ -1304,7 +1314,9 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                         connectingIp = ""
                                     }
                                 }
-                            }, enabled = connectingIp.isBlank(), modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(50)) {
+                            }, enabled = connectingIp.isBlank(), modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(18.dp)) {
+                                Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(19.dp))
+                                Spacer(Modifier.width(8.dp))
                                 Text(if (connectingIp.isNotBlank()) "WAITING FOR APPROVAL…" else "CONNECT")
                             }
                         }
