@@ -6,6 +6,7 @@ package com.rayx.phantom
  */
 object PhantomIconCatalog {
     const val SIM = android.R.drawable.ic_menu_manage
+    fun sim(slot: Int): Int = SIM
 
     fun navigation(label: String): Int = when (label.lowercase()) {
         "home" -> android.R.drawable.ic_menu_view
