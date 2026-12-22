@@ -5,15 +5,10 @@ import android.content.SharedPreferences
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.PathMeasure
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.Color
-import android.os.PowerManager
-import android.animation.ValueAnimator
-import android.provider.Settings
 import android.view.View
-import android.view.animation.LinearInterpolator
 import kotlin.math.max
 
 class CircuitBackgroundView(context: Context, private var themeBackground: Int, private var themeAccent: Int) : View(context) {
@@ -31,10 +26,6 @@ class CircuitBackgroundView(context: Context, private var themeBackground: Int, 
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
-    private val pulsePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = themeAccent
-        style = Paint.Style.FILL
-    }
     private val nodePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = darken(themeAccent, 0.78f)
         style = Paint.Style.STROKE
@@ -42,9 +33,6 @@ class CircuitBackgroundView(context: Context, private var themeBackground: Int, 
     }
     private val paths = mutableListOf<Path>()
     private val nodes = mutableListOf<Pair<Float, Float>>()
-    private var progress = 0f
-    private var animator: ValueAnimator? = null
-    private val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
     private val themePreferences = context.getSharedPreferences("rayx_theme", Context.MODE_PRIVATE)
     private val themePreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
         if (key == null || key == "background_rgb" || key == "accent_rgb") {
@@ -67,7 +55,6 @@ class CircuitBackgroundView(context: Context, private var themeBackground: Int, 
         themeAccent = accentColor
         linePaint.color = darken(themeAccent, 0.62f)
         glowPaint.color = withAlpha(themeAccent, 65)
-        pulsePaint.color = themeAccent
         nodePaint.color = darken(themeAccent, 0.78f)
         invalidate()
     }
@@ -134,19 +121,6 @@ class CircuitBackgroundView(context: Context, private var themeBackground: Int, 
             canvas.drawCircle(x * width, y * height, radius, glowPaint)
             canvas.drawCircle(x * width, y * height, radius, nodePaint)
         }
-        paths.forEachIndexed { index, path ->
-            val measure = PathMeasure(path, false)
-            val length = measure.length
-            if (length > 0f) {
-                val distance = ((progress + index * 0.137f) % 1f) * length
-                val point = FloatArray(2)
-                measure.getPosTan(distance, point, null)
-                val r = dp(3.1f)
-                val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(themeAccent, 85) }
-                canvas.drawCircle(point[0], point[1], r * 3f, halo)
-                canvas.drawCircle(point[0], point[1], r, pulsePaint)
-            }
-        }
     }
 
     override fun onAttachedToWindow() {
@@ -156,27 +130,10 @@ class CircuitBackgroundView(context: Context, private var themeBackground: Int, 
             themePreferences.getInt("background_rgb", themeBackground),
             themePreferences.getInt("accent_rgb", themeAccent)
         )
-        val animationsEnabled = try {
-            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-        } catch (_: Exception) { true }
-        if (!powerManager.isPowerSaveMode && animationsEnabled) {
-            animator = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 5200L
-                repeatCount = ValueAnimator.INFINITE
-                interpolator = LinearInterpolator()
-                addUpdateListener {
-                    progress = it.animatedValue as Float
-                    invalidate()
-                }
-                start()
-            }
-        }
     }
 
     override fun onDetachedFromWindow() {
         themePreferences.unregisterOnSharedPreferenceChangeListener(themePreferenceListener)
-        animator?.cancel()
-        animator = null
         super.onDetachedFromWindow()
     }
 
