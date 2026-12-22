@@ -376,9 +376,11 @@ class PhantomActivity : Activity() {
                     detectedSlots.forEach { sim ->
                         val choose = Button(this).apply {
                             text = "SIM $sim"
-                            setCompoundDrawablesWithIntrinsicBounds(iconDrawable(PhantomIconCatalog.SIM, accent, dp(20)), null, null, null)
-                            compoundDrawablePadding = dp(5)
+                            setCompoundDrawablesWithIntrinsicBounds(iconDrawable(PhantomIconCatalog.SIM, accent, dp(22)), null, null, null)
+                            compoundDrawablePadding = dp(6)
                             isAllCaps = false
+                            setTextColor(primaryText)
+                            background = rounded(surface, dp(16))
                             setOnClickListener {
                                 selectedBarringSim = sim
                                 selectedSimLabel.text = "Selected SIM: SIM $sim"
