@@ -29,10 +29,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -2386,18 +2382,7 @@ private fun formatDuration(durationMs: Long): String {
 
 @Composable
 private fun ConnectionRadarDisplay(isScanning: Boolean, accent: Color) {
-    val context = LocalContext.current
-    val reduceMotion = remember {
-        android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    }
-    val sweepTransition = rememberInfiniteTransition(label = "radarSweep")
-    val sweepAngle by sweepTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 3200, easing = LinearEasing)),
-        label = "radarSweepAngle"
-    )
-    val rotation = if (isScanning && !reduceMotion) sweepAngle else 28f
+    val rotation = 28f
     val radarBlue = Color(0xFF168BFF)
     val radarCyan = Color(0xFF42E8FF)
 
