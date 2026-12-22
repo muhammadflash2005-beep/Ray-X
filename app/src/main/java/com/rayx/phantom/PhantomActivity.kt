@@ -316,8 +316,7 @@ class PhantomActivity : Activity() {
                     body.addView(destination, matchWrap())
 
                     val forwardingGrid = LinearLayout(this).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        weightSum = detectedSlots.size.toFloat()
+                        orientation = LinearLayout.VERTICAL
                     }
                     detectedSlots.forEach { sim ->
                         val simCard = card()
@@ -327,8 +326,8 @@ class PhantomActivity : Activity() {
                             contentDescription = "SIM $sim"
                         }, LinearLayout.LayoutParams(dp(34), dp(34)))
                         simCard.addView(createSimActionRow(sim), matchWrap())
-                        forwardingGrid.addView(simCard, LinearLayout.LayoutParams(0, -2, 1f).apply {
-                            marginEnd = dp(6)
+                        forwardingGrid.addView(simCard, LinearLayout.LayoutParams(-1, -2).apply {
+                            bottomMargin = dp(8)
                         })
                     }
                     body.addView(forwardingGrid, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
@@ -376,18 +375,19 @@ class PhantomActivity : Activity() {
                     detectedSlots.forEach { sim ->
                         val choose = Button(this).apply {
                             text = "SIM $sim"
-                            setCompoundDrawablesWithIntrinsicBounds(iconDrawable(PhantomIconCatalog.SIM, accent, dp(22)), null, null, null)
-                            compoundDrawablePadding = dp(6)
                             isAllCaps = false
+                            textSize = 12f
+                            gravity = Gravity.CENTER
                             setTextColor(primaryText)
-                            background = rounded(surface, dp(16))
+                            setPhantomIcon(PhantomIconCatalog.SIM, accent, dp(28))
+                            background = rounded(surface, dp(18))
                             setOnClickListener {
                                 selectedBarringSim = sim
                                 selectedSimLabel.text = "Selected SIM: SIM $sim"
                             }
                         }
-                        simPicker.addView(choose, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
-                            marginEnd = dp(6)
+                        simPicker.addView(choose, LinearLayout.LayoutParams(0, dp(96), 1f).apply {
+                            marginEnd = dp(8)
                         })
                     }
                     body.addView(selectedSimLabel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
