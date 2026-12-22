@@ -419,7 +419,7 @@ class PhantomActivity : Activity() {
                                         requestCallBarring(code, action, selectedBarringSim)
                                     }
                                     .setNegativeButton("Cancel", null)
-                                    .show()
+                                    .show().also { decorateDialogActions(it) }
                             }
                         }
                         item.addView(ImageView(this).apply {
@@ -454,7 +454,7 @@ class PhantomActivity : Activity() {
                                 launchCallBarringDialler("35", "check", selectedBarringSim, null)
                             }
                             .setNegativeButton("Cancel", null)
-                            .show()
+                            .show().also { decorateDialogActions(it) }
                     }
                     body.addView(checkAllCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
                     val note = card()
@@ -584,7 +584,7 @@ class PhantomActivity : Activity() {
             AlertDialog.Builder(this)
                 .setMessage(if (detectedSlots == null) "Allow phone-state permission to detect installed SIMs first." else "No active SIM detected.")
                 .setPositiveButton("OK", null)
-                .show()
+                .show().also { decorateDialogActions(it) }
             return
         }
         val options = detectedSlots.map { "SIM $it" }.toTypedArray()
@@ -594,7 +594,7 @@ class PhantomActivity : Activity() {
                 requestCallBarring(serviceCode, action, detectedSlots[which])
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .show().also { decorateDialogActions(it) }
     }
 
     private fun requestCallBarring(serviceCode: String, action: String, sim: Int) {
@@ -627,7 +627,7 @@ class PhantomActivity : Activity() {
                 val password = passwordInput.text?.toString()?.trim().orEmpty()
                 launchCallBarringDialler(serviceCode, action, sim, password)
             }
-            .show()
+            .show().also { decorateDialogActions(it) }
     }
 
     private fun showCallBarringPasswordHelp(sim: Int) {
@@ -642,7 +642,7 @@ class PhantomActivity : Activity() {
                 showChangeBarringPasswordDialog(sim)
             }
             .setNegativeButton("Close", null)
-            .show()
+            .show().also { decorateDialogActions(it) }
     }
 
     private fun showChangeBarringPasswordDialog(sim: Int) {
@@ -684,7 +684,7 @@ class PhantomActivity : Activity() {
                             AlertDialog.Builder(this@PhantomActivity)
                                 .setMessage("Enter the current password and matching new-password fields.")
                                 .setPositiveButton("OK", null)
-                                .show()
+                                .show().also { decorateDialogActions(it) }
                             return@setOnClickListener
                         }
                         val code = "**03*330*$oldValue*$newValue*$newValue#"
@@ -694,16 +694,16 @@ class PhantomActivity : Activity() {
                             AlertDialog.Builder(this@PhantomActivity)
                                 .setMessage("Dialler opened. Select SIM $sim and submit the request. The carrier confirms whether the password was changed.")
                                 .setPositiveButton("OK", null)
-                                .show()
+                                .show().also { decorateDialogActions(it) }
                         } catch (error: Exception) {
                             AlertDialog.Builder(this@PhantomActivity)
                                 .setMessage("Could not open the dialler: " + (error.message ?: "unknown error"))
                                 .setPositiveButton("OK", null)
-                                .show()
+                                .show().also { decorateDialogActions(it) }
                         }
                     }
                 }
-            }.show()
+            }.show().also { decorateDialogActions(it) }
     }
 
     private fun launchCallBarringDialler(serviceCode: String, action: String, sim: Int, password: String?) {
@@ -711,7 +711,7 @@ class PhantomActivity : Activity() {
             AlertDialog.Builder(this)
                 .setMessage("Enter the call-barring password supplied by your mobile operator. Nexora cannot guess or reset this password.")
                 .setPositiveButton("OK", null)
-                .show()
+                .show().also { decorateDialogActions(it) }
             return
         }
         val dialString = when (action) {
@@ -726,12 +726,12 @@ class PhantomActivity : Activity() {
                 .setTitle("SIM $sim request ready")
                 .setMessage("The dialler is open with the carrier code. Confirm SIM $sim, then press Call to submit it. Nexora cannot read the carrier's response automatically, so check the network message before assuming the restriction changed.")
                 .setPositiveButton("Got it", null)
-                .show()
+                .show().also { decorateDialogActions(it) }
         } catch (error: Exception) {
             AlertDialog.Builder(this)
                 .setMessage("Could not open the carrier dialler: " + (error.message ?: "unknown error"))
                 .setPositiveButton("OK", null)
-                .show()
+                .show().also { decorateDialogActions(it) }
         }
     }
 
@@ -757,7 +757,7 @@ class PhantomActivity : Activity() {
             .setPositiveButton("Continue") { _, _ ->
                 requestPermissions(missing.toTypedArray(), REQUEST_NETWORK_PERMISSIONS)
             }
-            .show()
+            .show().also { decorateDialogActions(it) }
     }
 
     private fun startNetworkMonitor() {
@@ -911,6 +911,17 @@ class PhantomActivity : Activity() {
         TelephonyManager.NETWORK_TYPE_NR -> "5G"
         TelephonyManager.NETWORK_TYPE_UNKNOWN -> "Unknown"
         else -> "Other"
+    }
+
+    private fun decorateDialogActions(dialog: AlertDialog) {
+        listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL).forEach { which ->
+            val button = dialog.getButton(which) ?: return@forEach
+            val label = button.text?.toString().orEmpty()
+            val icon = PhantomIconCatalog.action(label)
+            button.setCompoundDrawablesWithIntrinsicBounds(iconDrawable(icon, accent, dp(18)), null, null, null)
+            button.compoundDrawablePadding = dp(7)
+            button.minHeight = dp(44)
+        }
     }
 
     private fun createSimActionRow(sim: Int): LinearLayout {
@@ -1126,7 +1137,7 @@ class PhantomActivity : Activity() {
                     statusDetail.text = "SIM $sim forwarding status verified."
                 }
             }
-            .show()
+            .show().also { decorateDialogActions(it) }
     }
 
     private fun askToConfigureSecondSim(nextAction: String = "activate") {
@@ -1144,7 +1155,7 @@ class PhantomActivity : Activity() {
                 launchGuidedForwarding(2, nextAction)
             }
             .setCancelable(false)
-            .show()
+            .show().also { decorateDialogActions(it) }
     }
 
     private fun migrateSetupVerification() {
@@ -1176,7 +1187,7 @@ class PhantomActivity : Activity() {
             AlertDialog.Builder(this)
                 .setMessage("Open Android Settings and grant PHANTOM notification-policy access.")
                 .setPositiveButton("OK", null)
-                .show()
+                .show().also { decorateDialogActions(it) }
         }
     }
 
@@ -1188,7 +1199,7 @@ class PhantomActivity : Activity() {
                 .setMessage("Android requires notification-policy access before PHANTOM can switch the phone's Do Not Disturb mode.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Open settings") { _, _ -> openDndSetup() }
-                .show()
+                .show().also { decorateDialogActions(it) }
             return
         }
         if (getSharedPreferences("phantom_settings", MODE_PRIVATE)
@@ -1196,7 +1207,7 @@ class PhantomActivity : Activity() {
             AlertDialog.Builder(this)
                 .setMessage("Ghost Mode is currently managing Do Not Disturb. Turn Ghost Mode off before changing DND manually.")
                 .setPositiveButton("OK", null)
-                .show()
+                .show().also { decorateDialogActions(it) }
             return
         }
         val currentlyOn = nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
@@ -1213,7 +1224,7 @@ class PhantomActivity : Activity() {
             AlertDialog.Builder(this)
                 .setMessage("Android did not allow PHANTOM to change Do Not Disturb. Check notification-policy access in Settings.")
                 .setPositiveButton("OK", null)
-                .show()
+                .show().also { decorateDialogActions(it) }
         }
     }
 
@@ -1243,7 +1254,7 @@ class PhantomActivity : Activity() {
                 .setMessage("Ghost Mode uses Android DND to suppress notification and call interruptions. Media playback and alarms remain allowed; PHANTOM never changes volume levels or volume-button behaviour.")
                 .setNegativeButton("Not now", null)
                 .setPositiveButton("Open settings") { _, _ -> openDndSetup() }
-                .show()
+                .show().also { decorateDialogActions(it) }
             return
         }
         restorePhantomDndIfNeeded()
@@ -1322,14 +1333,14 @@ class PhantomActivity : Activity() {
             AlertDialog.Builder(this).setTitle("Turn off Ghost Mode")
                 .setMessage("PHANTOM will open the carrier dialler to cancel the forwarding it enabled on SIM 1. Confirm the correct SIM before sending the cancellation code.")
                 .setNegativeButton("Keep Ghost Mode on", null)
-                .setPositiveButton("Cancel SIM 1 forwarding") { _, _ -> launchGuidedForwarding(1, "cancel") }.show()
+                .setPositiveButton("Cancel SIM 1 forwarding") { _, _ -> launchGuidedForwarding(1, "cancel") }.show().also { decorateDialogActions(it) }
         } else if (prefs.getBoolean("forwarding_sim2_enabled_by_phantom", false)) {
             promptCancelSecondSim()
         } else {
             AlertDialog.Builder(this).setTitle("No PHANTOM forwarding record")
                 .setMessage("PHANTOM has no confirmed forwarding setup to cancel. Any forwarding enabled manually may remain active. Turn off call protection and Do Not Disturb anyway?")
                 .setNegativeButton("Keep active", null)
-                .setPositiveButton("Turn off Ghost Mode") { _, _ -> finishGuidedDeactivation() }.show()
+                .setPositiveButton("Turn off Ghost Mode") { _, _ -> finishGuidedDeactivation() }.show().also { decorateDialogActions(it) }
         }
     }
 
@@ -1342,7 +1353,7 @@ class PhantomActivity : Activity() {
         AlertDialog.Builder(this).setTitle("Cancel SIM 2 forwarding?")
             .setMessage("PHANTOM previously enabled forwarding on SIM 2. Cancel it now as well?")
             .setNegativeButton("Leave SIM 2 forwarding on") { _, _ -> statusDetail.text = "SIM 2 forwarding may remain active. Ghost Mode stays on until you cancel it." }
-            .setPositiveButton("Cancel SIM 2") { _, _ -> launchGuidedForwarding(2, "cancel") }.show()
+            .setPositiveButton("Cancel SIM 2") { _, _ -> launchGuidedForwarding(2, "cancel") }.show().also { decorateDialogActions(it) }
     }
 
     private fun finishGuidedDeactivation() {
@@ -1492,7 +1503,7 @@ class PhantomActivity : Activity() {
                 AlertDialog.Builder(this)
                     .setMessage("Without phone-state permission Nexora cannot safely determine which SIM slots are active, so SIM-specific controls stay hidden.")
                     .setPositiveButton("OK", null)
-                    .show()
+                    .show().also { decorateDialogActions(it) }
             }
         }
     }
@@ -1592,7 +1603,7 @@ class PhantomActivity : Activity() {
                     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                 }
             }
-            .show()
+            .show().also { decorateDialogActions(it) }
     }
 
     private fun requestScreeningRole() {
