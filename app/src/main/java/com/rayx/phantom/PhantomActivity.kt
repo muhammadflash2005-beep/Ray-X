@@ -705,7 +705,10 @@ class PhantomActivity : Activity() {
                         }
                     }
                 }
-            }.show().also { decorateDialogActions(it) }
+            }.also {
+                it.show()
+                decorateDialogActions(it)
+            }
     }
 
     private fun launchCallBarringDialler(serviceCode: String, action: String, sim: Int, password: String?) {
