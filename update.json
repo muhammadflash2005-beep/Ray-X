@@ -1,5 +1,5 @@
 {
-  "version": "8.23",
+  "version": "8.24",
   "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/latest/download/app-release.apk",
-  "notes": "NEXORA 8.23 fixes the in-app update manifest so installed versions can detect and install the latest signed release. Includes the PHANTOM control icon updates and static circuit background."
+  "notes": "NEXORA 8.24 delivers the refreshed PHANTOM controls with dedicated action and dialog icons, numbered SIM selectors, rounded-square action tiles, improved navigation contrast, updated QR/connect controls, larger four-column app tiles, and removes the radar sweep animation."
 }
