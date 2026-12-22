@@ -179,16 +179,13 @@ class PhantomActivity : Activity() {
         }
         listOf("Home", "Management", "DND", "Network", "Settings").forEach { page ->
             val item = TextView(this).apply {
-                text = when (page) {
-                    "Home" -> "⌂\nHome"
-                    "Management" -> "▣\nManage"
-                    "DND" -> "☾\nDND"
-                    "Network" -> "⌁\nNetwork"
-                    else -> "⚙\nSettings"
-                }
+                text = if (page == "Management") "Manage" else page
                 textSize = 11f
                 gravity = Gravity.CENTER
-                setPadding(dp(3), dp(14), dp(3), dp(14))
+                compoundDrawablePadding = dp(5)
+                setPadding(dp(3), dp(7), dp(3), dp(7))
+                setPhantomIcon(PhantomIconCatalog.navigation(page), accent, dp(25))
+                contentDescription = page
                 setOnClickListener { showPage(page) }
             }
             navigation.addView(item, LinearLayout.LayoutParams(0, dp(48), 1f))
@@ -237,35 +234,12 @@ class PhantomActivity : Activity() {
                 setLineSpacing(dp(3).toFloat(), 1f)
             }, matchWrap())
         }
-        fun actionIcon(value: String): String = when (value.lowercase()) {
-            "allow sim detection" -> "⌕"
-            "choose contact" -> "♙"
-            "set forwarding", "enable forwarding" -> "↗"
-            "check status", "check all restrictions", "refresh network information" -> "✓"
-            "cancel forwarding", "disable forwarding" -> "⊘"
-            "get / reset password" -> "⚿"
-            "turn dnd on", "turn dnd off" -> "☾"
-            "allow android dnd control" -> "♧"
-            "turn call-screening access on" -> "◈"
-            "turn call-screening access off" -> "◇"
-            "incoming" -> "↙"
-            "outgoing" -> "↗"
-            "international" -> "◎"
-            "roaming" -> "✈"
-            else -> "•"
-        }
         fun action(parent: LinearLayout, value: String, click: () -> Unit): Button {
-            val b = Button(this).apply {
-                text = "${actionIcon(value)}   $value"
-                isAllCaps = false
-                textSize = 14f
-                setTextColor(if (isLightColor(accent)) Color.BLACK else Color.WHITE)
-                background = rounded(accent, dp(13))
-                setOnClickListener { click() }
-            }
-            parent.addView(b, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(50)
-            ).apply { topMargin = dp(10) })
+            val b = buildActionTile(value, PhantomIconCatalog.action(value), click, 104)
+            parent.addView(b, LinearLayout.LayoutParams(dp(112), dp(112)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = dp(10)
+            })
             return b
         }
         when (page) {
@@ -347,7 +321,11 @@ class PhantomActivity : Activity() {
                     }
                     detectedSlots.forEach { sim ->
                         val simCard = card()
-                        label(simCard, "▤  SIM $sim", 14f)
+                        label(simCard, "SIM $sim", 14f)
+                        simCard.addView(ImageView(this).apply {
+                            setImageDrawable(iconDrawable(PhantomIconCatalog.SIM, accent, dp(26)))
+                            contentDescription = "SIM $sim"
+                        }, LinearLayout.LayoutParams(dp(34), dp(34)))
                         simCard.addView(createSimActionRow(sim), matchWrap())
                         forwardingGrid.addView(simCard, LinearLayout.LayoutParams(0, -2, 1f).apply {
                             marginEnd = dp(6)
@@ -366,7 +344,11 @@ class PhantomActivity : Activity() {
                             gravity = Gravity.CENTER_VERTICAL
                             setPadding(0, dp(5), 0, dp(5))
                         }
-                        label(simLine, "▤  SIM $sim", 13f)
+                        simLine.addView(ImageView(this).apply {
+                            setImageDrawable(iconDrawable(PhantomIconCatalog.SIM, accent, dp(22)))
+                            contentDescription = "SIM $sim"
+                        }, LinearLayout.LayoutParams(dp(26), dp(26)))
+                        label(simLine, "SIM $sim", 13f)
                         val active = TextView(this).apply {
                             text = "DETECTED"
                             textSize = 11f
@@ -393,7 +375,9 @@ class PhantomActivity : Activity() {
                     }
                     detectedSlots.forEach { sim ->
                         val choose = Button(this).apply {
-                            text = "▤  $sim"
+                            text = "SIM $sim"
+                            setCompoundDrawablesWithIntrinsicBounds(iconDrawable(PhantomIconCatalog.SIM, accent, dp(20)), null, null, null)
+                            compoundDrawablePadding = dp(5)
                             isAllCaps = false
                             setOnClickListener {
                                 selectedBarringSim = sim
@@ -412,12 +396,12 @@ class PhantomActivity : Activity() {
                         weightSum = 4f
                     }
                     val restrictions = listOf(
-                        Triple("⇙", "Incoming", "35"),
-                        Triple("⇗", "Outgoing", "33"),
-                        Triple("◎", "International", "331"),
-                        Triple("✈", "Roaming", "351")
+                        Triple("Incoming", "35", PhantomIconCatalog.restriction("Incoming")),
+                        Triple("Outgoing", "33", PhantomIconCatalog.restriction("Outgoing")),
+                        Triple("International", "331", PhantomIconCatalog.restriction("International")),
+                        Triple("Roaming", "351", PhantomIconCatalog.restriction("Roaming"))
                     )
-                    restrictions.forEach { (glyph, title, code) ->
+                    restrictions.forEach { (title, code, iconRes) ->
                         val item = LinearLayout(this).apply {
                             orientation = LinearLayout.VERTICAL
                             gravity = Gravity.CENTER
@@ -438,12 +422,10 @@ class PhantomActivity : Activity() {
                                     .show()
                             }
                         }
-                        item.addView(TextView(this).apply {
-                            text = glyph
-                            textSize = 25f
-                            setTextColor(accent)
-                            gravity = Gravity.CENTER
-                        }, LinearLayout.LayoutParams(-1, dp(42)))
+                        item.addView(ImageView(this).apply {
+                            setImageDrawable(iconDrawable(iconRes, accent, dp(30)))
+                            contentDescription = "$title calls"
+                        }, LinearLayout.LayoutParams(-1, dp(44)))
                         item.addView(TextView(this).apply {
                             text = title
                             textSize = 10f
@@ -551,10 +533,11 @@ class PhantomActivity : Activity() {
         pageHost.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         for (i in 0 until navigation.childCount) {
             val item = navigation.getChildAt(i) as TextView
-            val selected = item.text.toString() == page
+            val selected = item.contentDescription == page
             item.setTextColor(if (selected) accent else secondaryText)
             item.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
-            item.background = if (selected) rounded(surface, dp(12)) else null
+            item.setPhantomIcon(PhantomIconCatalog.navigation(page), if (selected) accent else secondaryText, dp(25))
+            item.background = if (selected) rounded(surface, dp(14)) else null
         }
         if (page == "Home") {
             refreshRoleStatus()
@@ -932,30 +915,52 @@ class PhantomActivity : Activity() {
 
     private fun createSimActionRow(sim: Int): LinearLayout {
         val row = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
         }
-        fun addAction(label: String, action: String) {
-            val button = Button(this).apply {
-                text = label
-                isAllCaps = false
-                setOnClickListener { openForwardingMmi(sim, action) }
-            }
-            row.addView(button, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
-            ).apply { bottomMargin = dp(6) })
+        fun addAction(label: String, action: String, onClick: () -> Unit) {
+            val button = buildActionTile(label, PhantomIconCatalog.action(label), onClick, 86)
+            row.addView(button, LinearLayout.LayoutParams(0, dp(92), 1f).apply {
+                marginEnd = dp(4)
+            })
         }
-        addAction("Set", "activate")
-        val checkButton = Button(this).apply {
-            text = "Check"
-            isAllCaps = false
-            setOnClickListener { launchGuidedForwarding(sim, "check") }
-        }
-        row.addView(checkButton, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
-        ).apply { bottomMargin = dp(6) })
-        addAction("Cancel", "cancel")
+        addAction("Set", "activate") { openForwardingMmi(sim, "activate") }
+        addAction("Check", "check") { launchGuidedForwarding(sim, "check") }
+        addAction("Cancel", "cancel") { openForwardingMmi(sim, "cancel") }
         return row
+    }
+
+    private fun buildActionTile(label: String, iconRes: Int, onClick: () -> Unit, size: Int): Button =
+        Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 11.5f
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(5), dp(4), dp(5))
+            setTextColor(primaryText)
+            setPhantomIcon(iconRes, accent, dp(if (size >= 100) 30 else 25))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(19).toFloat()
+                setColor(surface)
+                setStroke(dp(1), blendThemeColor(accent, surface, 0.48f))
+            }
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setOnClickListener { onClick() }
+        }
+
+    private fun iconDrawable(resource: Int, tint: Int, size: Int): android.graphics.drawable.Drawable? =
+        getDrawable(resource)?.mutate()?.apply {
+            setTint(tint)
+            setBounds(0, 0, size, size)
+        }
+
+    private fun TextView.setPhantomIcon(resource: Int, tint: Int, size: Int) {
+        setCompoundDrawables(null, iconDrawable(resource, tint, size), null, null)
     }
 
     private fun openForwardingMmi(sim: Int, action: String) {
