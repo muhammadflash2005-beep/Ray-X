@@ -26,7 +26,7 @@ class PhantomIconCatalogTest {
 
     @Test
     fun bothSimSlotsUseTheSameIcon() {
-        assertTrue(PhantomIconCatalog.SIM != 0)
-        assertTrue(PhantomIconCatalog.SIM == PhantomIconCatalog.SIM)
+        assertTrue(PhantomIconCatalog.sim(1) != 0)
+        assertTrue(PhantomIconCatalog.sim(1) == PhantomIconCatalog.sim(2))
     }
 }
