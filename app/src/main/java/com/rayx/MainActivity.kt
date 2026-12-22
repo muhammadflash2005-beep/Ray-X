@@ -29,10 +29,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -71,6 +67,9 @@ import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material3.*
 import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
@@ -273,6 +272,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     val Ink = palette.background
     val Panel = palette.panel
     val Accent = palette.accent
+    val accentLuminance = 0.2126f * Accent.red + 0.7152f * Accent.green + 0.0722f * Accent.blue
+    val AccentContent = if (accentLuminance > 0.58f) Color(0xFF111827) else Color.White
     val context = LocalContext.current
     val localPeerPrefs = remember { context.getSharedPreferences("rayx_local_peer", android.content.Context.MODE_PRIVATE) }
     var connectionMode by remember { mutableStateOf(ConnectionMode.LOCAL) }
@@ -770,13 +771,13 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         }
                     },
                     color = if (selected) {
-                        if (palette.isDark) Color(0xFF343434) else Color(0xFFE8E8E8)
+                        Accent
                     } else Color.Transparent,
                     shape = RoundedCornerShape(22.dp)
                 ) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Icon(icon, contentDescription = null, tint = if (selected) palette.text else palette.mutedText, modifier = Modifier.size(17.dp))
-                        Text(label, color = if (selected) palette.text else palette.mutedText, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                        Icon(icon, contentDescription = null, tint = if (selected) AccentContent else palette.mutedText, modifier = Modifier.size(20.dp))
+                        Text(label, color = if (selected) AccentContent else palette.mutedText, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                     }
                 }
             }
@@ -1110,7 +1111,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }
                             IconButton(onClick = { showConnectionHelp = true }) { Icon(Icons.Rounded.HelpOutline, "Connection help", tint = Accent) }
                         }
-                        BoxWithConstraints(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(50)).background(Color(0xFF100B1D)).padding(4.dp)) {
+                        BoxWithConstraints(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(50)) .background(Panel).padding(4.dp)) {
                             val segmentWidth = maxWidth / 2
                             val offset by animateDpAsState(
                                 if (page == "internet") segmentWidth else 0.dp,
@@ -1123,17 +1124,17 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     connectionMode = ConnectionMode.LOCAL
                                 }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Wifi, null, tint = if (connectionMode == ConnectionMode.LOCAL) Color(0xFF07110F) else palette.mutedText, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.Wifi, null, tint = if (connectionMode == ConnectionMode.LOCAL) AccentContent else palette.mutedText, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(7.dp))
-                                    Text("Local Wi-Fi", color = if (connectionMode == ConnectionMode.LOCAL) Color(0xFF07110F) else palette.mutedText, fontWeight = FontWeight.SemiBold)
+                                    Text("Local Wi-Fi", color = if (connectionMode == ConnectionMode.LOCAL) AccentContent else palette.mutedText, fontWeight = FontWeight.SemiBold)
                                 }
                                 Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).clickable {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     page = "internet"
                                 }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Public, null, tint = if (page == "internet") Color(0xFF07110F) else palette.mutedText, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.Public, null, tint = if (page == "internet") AccentContent else palette.mutedText, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(7.dp))
-                                    Text("Internet", color = if (page == "internet") Color(0xFF07110F) else palette.mutedText, fontWeight = FontWeight.SemiBold)
+                                    Text("Internet", color = if (page == "internet") AccentContent else palette.mutedText, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -1155,7 +1156,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                     savedPeers.forEach { peer ->
                                         Column(
-                                            Modifier.width(76.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF0C121B))
+                                            Modifier.width(76.dp).clip(RoundedCornerShape(18.dp)).background(Panel.copy(alpha = 0.96f))
                                                 .combinedClickable(
                                                     onClick = {
                                                         if (connectingIp.isBlank()) scope.launch {
@@ -1197,7 +1198,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 discoveredDevices.forEach { device ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                                        .background(if (ip == device.ip && connectedName.isNotBlank()) Accent.copy(alpha = 0.13f) else Color(0xFF0C121B))
+                                        .background(if (ip == device.ip && connectedName.isNotBlank()) Accent.copy(alpha = 0.13f) else Panel.copy(alpha = 0.96f))
                                         .clickable(enabled = connectingIp.isBlank()) {
                                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             scope.launch {
@@ -1279,8 +1280,16 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 OutlinedButton(onClick = {
                                     if (androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) showQrScanner = true
                                     else qrCameraPermission.launch(Manifest.permission.CAMERA)
-                                }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(50)) { Text("SCAN QR") }
-                                OutlinedButton(onClick = { showMyQrSheet = true }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(50)) { Text("SHOW MY QR") }
+                                }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(18.dp)) {
+                                    Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(19.dp))
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("SCAN QR")
+                                }
+                                OutlinedButton(onClick = { showMyQrSheet = true }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(18.dp)) {
+                                    Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(19.dp))
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("SHOW MY QR")
+                                }
                             }
                             Button(onClick = {
                                 if (ip.isBlank()) {
@@ -1304,7 +1313,9 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                         connectingIp = ""
                                     }
                                 }
-                            }, enabled = connectingIp.isBlank(), modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(50)) {
+                            }, enabled = connectingIp.isBlank(), modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(18.dp)) {
+                                Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(19.dp))
+                                Spacer(Modifier.width(8.dp))
                                 Text(if (connectingIp.isNotBlank()) "WAITING FOR APPROVAL…" else "CONNECT")
                             }
                         }
@@ -1694,7 +1705,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         if (appsLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Accent)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("INSTALLED APPS", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                        Text("Tap to select • Long press for info", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                        Text("Tap to select • Long press for info", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
                     }
                         BrowserTools(query = browserQuery, onQuery = { browserQuery = it }, sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = browserGrid, onGrid = { browserGrid = it }, accent = Accent)
                         val userApps = installedApps.filter { !it.isSystem }.filter { it.label.contains(browserQuery, true) || it.packageName.contains(browserQuery, true) }.let { list -> if (browserSort == "Size") list.sortedBy { it.apkSize }.let { if (browserAscending) it else it.reversed() } else list.sortedBy { it.label.lowercase() }.let { if (browserAscending) it else it.reversed() } }
@@ -1705,7 +1716,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (chosen) Accent.copy(alpha = 0.16f) else Color.Transparent).combinedClickable(onClick = { val apk = File(app.apkPath); if (apk.exists()) toggleSelection(SelectedTransferItem(key, app.label + ".apk", FileProvider.getUriForFile(context, context.packageName + ".fileprovider", apk), app.hasSplits)) else status = "Cached APK missing. Scan apps again." }, onLongClick = { selectedAppInfo = app }).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(42.dp))
                                     Spacer(Modifier.width(10.dp))
-                                    Column(Modifier.weight(1f)) { Text(app.label, maxLines = 1); Text(formatBytes(app.apkSize) + " • " + java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(app.lastUpdated)), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
+                                    Column(Modifier.weight(1f)) { Text(app.label, maxLines = 1); Text(formatBytes(app.apkSize) + " • " + java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(app.lastUpdated)), color = palette.mutedText, style = MaterialTheme.typography.labelSmall) }
                                     if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
                                 }
                             }
@@ -1714,7 +1725,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                 appRow.forEach { app ->
                                     val key = "app:${app.packageName}"
                                     val chosen = selectedTransferItems.containsKey(key)
-                                    Box(Modifier.weight(1f).height(112.dp).clip(MaterialTheme.shapes.medium)
+                                    Box(Modifier.weight(1f).height(128.dp).clip(MaterialTheme.shapes.medium)
                                         .background(if (chosen) Accent.copy(alpha = 0.16f) else Color.Transparent)
                                         .combinedClickable(enabled = !busy, onClick = {
                                             val apk = File(app.apkPath)
@@ -1724,7 +1735,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                         .padding(vertical = 8.dp), contentAlignment = Alignment.TopEnd) {
                                         Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Surface(shape = MaterialTheme.shapes.large, color = Color.Black.copy(alpha = 0.16f), shadowElevation = 4.dp) {
-                                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(52.dp).padding(2.dp))
+                                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(60.dp).padding(2.dp))
                                             }
                                             Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
                                             Text(formatBytes(app.apkSize), color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
@@ -2371,18 +2382,7 @@ private fun formatDuration(durationMs: Long): String {
 
 @Composable
 private fun ConnectionRadarDisplay(isScanning: Boolean, accent: Color) {
-    val context = LocalContext.current
-    val reduceMotion = remember {
-        android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    }
-    val sweepTransition = rememberInfiniteTransition(label = "radarSweep")
-    val sweepAngle by sweepTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 3200, easing = LinearEasing)),
-        label = "radarSweepAngle"
-    )
-    val rotation = if (isScanning && !reduceMotion) sweepAngle else 28f
+    val rotation = 28f
     val radarBlue = Color(0xFF168BFF)
     val radarCyan = Color(0xFF42E8FF)
 

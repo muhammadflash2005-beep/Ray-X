@@ -15,6 +15,7 @@ on:
       - feature/nexora-call-barring
       - feature/nexora-webrtc-internet-transfer
       - fix/storage-usage-0.8.6
+      - nexora-complete-ui-refresh
   workflow_dispatch:
 
 permissions:

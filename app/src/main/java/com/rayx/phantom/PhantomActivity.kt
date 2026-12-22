@@ -179,16 +179,13 @@ class PhantomActivity : Activity() {
         }
         listOf("Home", "Management", "DND", "Network", "Settings").forEach { page ->
             val item = TextView(this).apply {
-                text = when (page) {
-                    "Home" -> "⌂\nHome"
-                    "Management" -> "▣\nManage"
-                    "DND" -> "☾\nDND"
-                    "Network" -> "⌁\nNetwork"
-                    else -> "⚙\nSettings"
-                }
+                text = if (page == "Management") "Manage" else page
                 textSize = 11f
                 gravity = Gravity.CENTER
-                setPadding(dp(3), dp(14), dp(3), dp(14))
+                compoundDrawablePadding = dp(5)
+                setPadding(dp(3), dp(7), dp(3), dp(7))
+                setPhantomIcon(PhantomIconCatalog.navigation(page), accent, dp(25))
+                contentDescription = page
                 setOnClickListener { showPage(page) }
             }
             navigation.addView(item, LinearLayout.LayoutParams(0, dp(48), 1f))
@@ -237,35 +234,12 @@ class PhantomActivity : Activity() {
                 setLineSpacing(dp(3).toFloat(), 1f)
             }, matchWrap())
         }
-        fun actionIcon(value: String): String = when (value.lowercase()) {
-            "allow sim detection" -> "⌕"
-            "choose contact" -> "♙"
-            "set forwarding", "enable forwarding" -> "↗"
-            "check status", "check all restrictions", "refresh network information" -> "✓"
-            "cancel forwarding", "disable forwarding" -> "⊘"
-            "get / reset password" -> "⚿"
-            "turn dnd on", "turn dnd off" -> "☾"
-            "allow android dnd control" -> "♧"
-            "turn call-screening access on" -> "◈"
-            "turn call-screening access off" -> "◇"
-            "incoming" -> "↙"
-            "outgoing" -> "↗"
-            "international" -> "◎"
-            "roaming" -> "✈"
-            else -> "•"
-        }
         fun action(parent: LinearLayout, value: String, click: () -> Unit): Button {
-            val b = Button(this).apply {
-                text = "${actionIcon(value)}   $value"
-                isAllCaps = false
-                textSize = 14f
-                setTextColor(if (isLightColor(accent)) Color.BLACK else Color.WHITE)
-                background = rounded(accent, dp(13))
-                setOnClickListener { click() }
-            }
-            parent.addView(b, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(50)
-            ).apply { topMargin = dp(10) })
+            val b = buildActionTile(value, PhantomIconCatalog.action(value), click, 104)
+            parent.addView(b, LinearLayout.LayoutParams(dp(112), dp(112)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = dp(10)
+            })
             return b
         }
         when (page) {
@@ -342,15 +316,18 @@ class PhantomActivity : Activity() {
                     body.addView(destination, matchWrap())
 
                     val forwardingGrid = LinearLayout(this).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        weightSum = detectedSlots.size.toFloat()
+                        orientation = LinearLayout.VERTICAL
                     }
                     detectedSlots.forEach { sim ->
                         val simCard = card()
-                        label(simCard, "▤  SIM $sim", 14f)
+                        label(simCard, "SIM $sim", 14f)
+                        simCard.addView(ImageView(this).apply {
+                            setImageDrawable(iconDrawable(PhantomIconCatalog.SIM, accent, dp(26)))
+                            contentDescription = "SIM $sim"
+                        }, LinearLayout.LayoutParams(dp(34), dp(34)))
                         simCard.addView(createSimActionRow(sim), matchWrap())
-                        forwardingGrid.addView(simCard, LinearLayout.LayoutParams(0, -2, 1f).apply {
-                            marginEnd = dp(6)
+                        forwardingGrid.addView(simCard, LinearLayout.LayoutParams(-1, -2).apply {
+                            bottomMargin = dp(8)
                         })
                     }
                     body.addView(forwardingGrid, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
@@ -366,7 +343,11 @@ class PhantomActivity : Activity() {
                             gravity = Gravity.CENTER_VERTICAL
                             setPadding(0, dp(5), 0, dp(5))
                         }
-                        label(simLine, "▤  SIM $sim", 13f)
+                        simLine.addView(ImageView(this).apply {
+                            setImageDrawable(iconDrawable(PhantomIconCatalog.SIM, accent, dp(22)))
+                            contentDescription = "SIM $sim"
+                        }, LinearLayout.LayoutParams(dp(26), dp(26)))
+                        label(simLine, "SIM $sim", 13f)
                         val active = TextView(this).apply {
                             text = "DETECTED"
                             textSize = 11f
@@ -393,15 +374,20 @@ class PhantomActivity : Activity() {
                     }
                     detectedSlots.forEach { sim ->
                         val choose = Button(this).apply {
-                            text = "▤  $sim"
+                            text = "SIM $sim"
                             isAllCaps = false
+                            textSize = 12f
+                            gravity = Gravity.CENTER
+                            setTextColor(primaryText)
+                            setPhantomIcon(PhantomIconCatalog.SIM, accent, dp(28))
+                            background = rounded(surface, dp(18))
                             setOnClickListener {
                                 selectedBarringSim = sim
                                 selectedSimLabel.text = "Selected SIM: SIM $sim"
                             }
                         }
-                        simPicker.addView(choose, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
-                            marginEnd = dp(6)
+                        simPicker.addView(choose, LinearLayout.LayoutParams(0, dp(96), 1f).apply {
+                            marginEnd = dp(8)
                         })
                     }
                     body.addView(selectedSimLabel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
@@ -412,12 +398,12 @@ class PhantomActivity : Activity() {
                         weightSum = 4f
                     }
                     val restrictions = listOf(
-                        Triple("⇙", "Incoming", "35"),
-                        Triple("⇗", "Outgoing", "33"),
-                        Triple("◎", "International", "331"),
-                        Triple("✈", "Roaming", "351")
+                        Triple("Incoming", "35", PhantomIconCatalog.restriction("Incoming")),
+                        Triple("Outgoing", "33", PhantomIconCatalog.restriction("Outgoing")),
+                        Triple("International", "331", PhantomIconCatalog.restriction("International")),
+                        Triple("Roaming", "351", PhantomIconCatalog.restriction("Roaming"))
                     )
-                    restrictions.forEach { (glyph, title, code) ->
+                    restrictions.forEach { (title, code, iconRes) ->
                         val item = LinearLayout(this).apply {
                             orientation = LinearLayout.VERTICAL
                             gravity = Gravity.CENTER
@@ -435,15 +421,13 @@ class PhantomActivity : Activity() {
                                         requestCallBarring(code, action, selectedBarringSim)
                                     }
                                     .setNegativeButton("Cancel", null)
-                                    .show()
+                                    .show().also { decorateDialogActions(it) }
                             }
                         }
-                        item.addView(TextView(this).apply {
-                            text = glyph
-                            textSize = 25f
-                            setTextColor(accent)
-                            gravity = Gravity.CENTER
-                        }, LinearLayout.LayoutParams(-1, dp(42)))
+                        item.addView(ImageView(this).apply {
+                            setImageDrawable(iconDrawable(iconRes, accent, dp(30)))
+                            contentDescription = "$title calls"
+                        }, LinearLayout.LayoutParams(-1, dp(44)))
                         item.addView(TextView(this).apply {
                             text = title
                             textSize = 10f
@@ -472,7 +456,7 @@ class PhantomActivity : Activity() {
                                 launchCallBarringDialler("35", "check", selectedBarringSim, null)
                             }
                             .setNegativeButton("Cancel", null)
-                            .show()
+                            .show().also { decorateDialogActions(it) }
                     }
                     body.addView(checkAllCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
                     val note = card()
@@ -551,10 +535,11 @@ class PhantomActivity : Activity() {
         pageHost.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         for (i in 0 until navigation.childCount) {
             val item = navigation.getChildAt(i) as TextView
-            val selected = item.text.toString() == page
+            val selected = item.contentDescription == page
             item.setTextColor(if (selected) accent else secondaryText)
             item.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
-            item.background = if (selected) rounded(surface, dp(12)) else null
+            item.setPhantomIcon(PhantomIconCatalog.navigation(page), if (selected) accent else secondaryText, dp(25))
+            item.background = if (selected) rounded(surface, dp(14)) else null
         }
         if (page == "Home") {
             refreshRoleStatus()
@@ -601,7 +586,7 @@ class PhantomActivity : Activity() {
             AlertDialog.Builder(this)
                 .setMessage(if (detectedSlots == null) "Allow phone-state permission to detect installed SIMs first." else "No active SIM detected.")
                 .setPositiveButton("OK", null)
-                .show()
+                .show().also { decorateDialogActions(it) }
             return
         }
         val options = detectedSlots.map { "SIM $it" }.toTypedArray()
@@ -611,7 +596,7 @@ class PhantomActivity : Activity() {
                 requestCallBarring(serviceCode, action, detectedSlots[which])
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .show().also { decorateDialogActions(it) }
     }
 
     private fun requestCallBarring(serviceCode: String, action: String, sim: Int) {
@@ -644,7 +629,7 @@ class PhantomActivity : Activity() {
                 val password = passwordInput.text?.toString()?.trim().orEmpty()
                 launchCallBarringDialler(serviceCode, action, sim, password)
             }
-            .show()
+            .show().also { decorateDialogActions(it) }
     }
 
     private fun showCallBarringPasswordHelp(sim: Int) {
@@ -659,7 +644,7 @@ class PhantomActivity : Activity() {
                 showChangeBarringPasswordDialog(sim)
             }
             .setNegativeButton("Close", null)
-            .show()
+            .show().also { decorateDialogActions(it) }
     }
 
     private fun showChangeBarringPasswordDialog(sim: Int) {
@@ -701,7 +686,7 @@ class PhantomActivity : Activity() {
                             AlertDialog.Builder(this@PhantomActivity)
                                 .setMessage("Enter the current password and matching new-password fields.")
                                 .setPositiveButton("OK", null)
-                                .show()
+                                .show().also { decorateDialogActions(it) }
                             return@setOnClickListener
                         }
                         val code = "**03*330*$oldValue*$newValue*$newValue#"
@@ -711,16 +696,19 @@ class PhantomActivity : Activity() {
                             AlertDialog.Builder(this@PhantomActivity)
                                 .setMessage("Dialler opened. Select SIM $sim and submit the request. The carrier confirms whether the password was changed.")
                                 .setPositiveButton("OK", null)
-                                .show()
+                                .show().also { decorateDialogActions(it) }
                         } catch (error: Exception) {
                             AlertDialog.Builder(this@PhantomActivity)
                                 .setMessage("Could not open the dialler: " + (error.message ?: "unknown error"))
                                 .setPositiveButton("OK", null)
-                                .show()
+                                .show().also { decorateDialogActions(it) }
                         }
                     }
                 }
-            }.show()
+            }.also {
+                it.show()
+                decorateDialogActions(it)
+            }
     }
 
     private fun launchCallBarringDialler(serviceCode: String, action: String, sim: Int, password: String?) {
@@ -728,7 +716,7 @@ class PhantomActivity : Activity() {
             AlertDialog.Builder(this)
                 .setMessage("Enter the call-barring password supplied by your mobile operator. Nexora cannot guess or reset this password.")
                 .setPositiveButton("OK", null)
-                .show()
+                .show().also { decorateDialogActions(it) }
             return
         }
         val dialString = when (action) {
@@ -743,12 +731,12 @@ class PhantomActivity : Activity() {
                 .setTitle("SIM $sim request ready")
                 .setMessage("The dialler is open with the carrier code. Confirm SIM $sim, then press Call to submit it. Nexora cannot read the carrier's response automatically, so check the network message before assuming the restriction changed.")
                 .setPositiveButton("Got it", null)
-                .show()
+                .show().also { decorateDialogActions(it) }
         } catch (error: Exception) {
             AlertDialog.Builder(this)
                 .setMessage("Could not open the carrier dialler: " + (error.message ?: "unknown error"))
                 .setPositiveButton("OK", null)
-                .show()
+                .show().also { decorateDialogActions(it) }
         }
     }
 
@@ -774,7 +762,7 @@ class PhantomActivity : Activity() {
             .setPositiveButton("Continue") { _, _ ->
                 requestPermissions(missing.toTypedArray(), REQUEST_NETWORK_PERMISSIONS)
             }
-            .show()
+            .show().also { decorateDialogActions(it) }
     }
 
     private fun startNetworkMonitor() {
@@ -930,32 +918,65 @@ class PhantomActivity : Activity() {
         else -> "Other"
     }
 
+    private fun decorateDialogActions(dialog: AlertDialog) {
+        listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL).forEach { which ->
+            val button = dialog.getButton(which) ?: return@forEach
+            val label = button.text?.toString().orEmpty()
+            val icon = PhantomIconCatalog.action(label)
+            button.setCompoundDrawablesWithIntrinsicBounds(iconDrawable(icon, accent, dp(18)), null, null, null)
+            button.compoundDrawablePadding = dp(7)
+            button.minHeight = dp(44)
+        }
+    }
+
     private fun createSimActionRow(sim: Int): LinearLayout {
         val row = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
         }
-        fun addAction(label: String, action: String) {
-            val button = Button(this).apply {
-                text = label
-                isAllCaps = false
-                setOnClickListener { openForwardingMmi(sim, action) }
-            }
-            row.addView(button, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
-            ).apply { bottomMargin = dp(6) })
+        fun addAction(label: String, action: String, onClick: () -> Unit) {
+            val button = buildActionTile(label, PhantomIconCatalog.action(label), onClick, 86)
+            row.addView(button, LinearLayout.LayoutParams(0, dp(92), 1f).apply {
+                marginEnd = dp(4)
+            })
         }
-        addAction("Set", "activate")
-        val checkButton = Button(this).apply {
-            text = "Check"
-            isAllCaps = false
-            setOnClickListener { launchGuidedForwarding(sim, "check") }
-        }
-        row.addView(checkButton, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
-        ).apply { bottomMargin = dp(6) })
-        addAction("Cancel", "cancel")
+        addAction("Set", "activate") { openForwardingMmi(sim, "activate") }
+        addAction("Check", "check") { launchGuidedForwarding(sim, "check") }
+        addAction("Cancel", "cancel") { openForwardingMmi(sim, "cancel") }
         return row
+    }
+
+    private fun buildActionTile(label: String, iconRes: Int, onClick: () -> Unit, size: Int): Button =
+        Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 11.5f
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(5), dp(4), dp(5))
+            setTextColor(primaryText)
+            setPhantomIcon(iconRes, accent, dp(if (size >= 100) 30 else 25))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(19).toFloat()
+                setColor(surface)
+                setStroke(dp(1), blendThemeColor(accent, surface, 0.48f))
+            }
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setOnClickListener { onClick() }
+        }
+
+    private fun iconDrawable(resource: Int, tint: Int, size: Int): android.graphics.drawable.Drawable? =
+        getDrawable(resource)?.mutate()?.apply {
+            setTint(tint)
+            setBounds(0, 0, size, size)
+        }
+
+    private fun TextView.setPhantomIcon(resource: Int, tint: Int, size: Int) {
+        setCompoundDrawables(null, iconDrawable(resource, tint, size), null, null)
     }
 
     private fun openForwardingMmi(sim: Int, action: String) {
@@ -1121,7 +1142,7 @@ class PhantomActivity : Activity() {
                     statusDetail.text = "SIM $sim forwarding status verified."
                 }
             }
-            .show()
+            .show().also { decorateDialogActions(it) }
     }
 
     private fun askToConfigureSecondSim(nextAction: String = "activate") {
@@ -1139,7 +1160,7 @@ class PhantomActivity : Activity() {
                 launchGuidedForwarding(2, nextAction)
             }
             .setCancelable(false)
-            .show()
+            .show().also { decorateDialogActions(it) }
     }
 
     private fun migrateSetupVerification() {
@@ -1171,7 +1192,7 @@ class PhantomActivity : Activity() {
             AlertDialog.Builder(this)
                 .setMessage("Open Android Settings and grant PHANTOM notification-policy access.")
                 .setPositiveButton("OK", null)
-                .show()
+                .show().also { decorateDialogActions(it) }
         }
     }
 
@@ -1183,7 +1204,7 @@ class PhantomActivity : Activity() {
                 .setMessage("Android requires notification-policy access before PHANTOM can switch the phone's Do Not Disturb mode.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Open settings") { _, _ -> openDndSetup() }
-                .show()
+                .show().also { decorateDialogActions(it) }
             return
         }
         if (getSharedPreferences("phantom_settings", MODE_PRIVATE)
@@ -1191,7 +1212,7 @@ class PhantomActivity : Activity() {
             AlertDialog.Builder(this)
                 .setMessage("Ghost Mode is currently managing Do Not Disturb. Turn Ghost Mode off before changing DND manually.")
                 .setPositiveButton("OK", null)
-                .show()
+                .show().also { decorateDialogActions(it) }
             return
         }
         val currentlyOn = nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
@@ -1208,7 +1229,7 @@ class PhantomActivity : Activity() {
             AlertDialog.Builder(this)
                 .setMessage("Android did not allow PHANTOM to change Do Not Disturb. Check notification-policy access in Settings.")
                 .setPositiveButton("OK", null)
-                .show()
+                .show().also { decorateDialogActions(it) }
         }
     }
 
@@ -1238,7 +1259,7 @@ class PhantomActivity : Activity() {
                 .setMessage("Ghost Mode uses Android DND to suppress notification and call interruptions. Media playback and alarms remain allowed; PHANTOM never changes volume levels or volume-button behaviour.")
                 .setNegativeButton("Not now", null)
                 .setPositiveButton("Open settings") { _, _ -> openDndSetup() }
-                .show()
+                .show().also { decorateDialogActions(it) }
             return
         }
         restorePhantomDndIfNeeded()
@@ -1317,14 +1338,14 @@ class PhantomActivity : Activity() {
             AlertDialog.Builder(this).setTitle("Turn off Ghost Mode")
                 .setMessage("PHANTOM will open the carrier dialler to cancel the forwarding it enabled on SIM 1. Confirm the correct SIM before sending the cancellation code.")
                 .setNegativeButton("Keep Ghost Mode on", null)
-                .setPositiveButton("Cancel SIM 1 forwarding") { _, _ -> launchGuidedForwarding(1, "cancel") }.show()
+                .setPositiveButton("Cancel SIM 1 forwarding") { _, _ -> launchGuidedForwarding(1, "cancel") }.show().also { decorateDialogActions(it) }
         } else if (prefs.getBoolean("forwarding_sim2_enabled_by_phantom", false)) {
             promptCancelSecondSim()
         } else {
             AlertDialog.Builder(this).setTitle("No PHANTOM forwarding record")
                 .setMessage("PHANTOM has no confirmed forwarding setup to cancel. Any forwarding enabled manually may remain active. Turn off call protection and Do Not Disturb anyway?")
                 .setNegativeButton("Keep active", null)
-                .setPositiveButton("Turn off Ghost Mode") { _, _ -> finishGuidedDeactivation() }.show()
+                .setPositiveButton("Turn off Ghost Mode") { _, _ -> finishGuidedDeactivation() }.show().also { decorateDialogActions(it) }
         }
     }
 
@@ -1337,7 +1358,7 @@ class PhantomActivity : Activity() {
         AlertDialog.Builder(this).setTitle("Cancel SIM 2 forwarding?")
             .setMessage("PHANTOM previously enabled forwarding on SIM 2. Cancel it now as well?")
             .setNegativeButton("Leave SIM 2 forwarding on") { _, _ -> statusDetail.text = "SIM 2 forwarding may remain active. Ghost Mode stays on until you cancel it." }
-            .setPositiveButton("Cancel SIM 2") { _, _ -> launchGuidedForwarding(2, "cancel") }.show()
+            .setPositiveButton("Cancel SIM 2") { _, _ -> launchGuidedForwarding(2, "cancel") }.show().also { decorateDialogActions(it) }
     }
 
     private fun finishGuidedDeactivation() {
@@ -1487,7 +1508,7 @@ class PhantomActivity : Activity() {
                 AlertDialog.Builder(this)
                     .setMessage("Without phone-state permission Nexora cannot safely determine which SIM slots are active, so SIM-specific controls stay hidden.")
                     .setPositiveButton("OK", null)
-                    .show()
+                    .show().also { decorateDialogActions(it) }
             }
         }
     }
@@ -1587,7 +1608,7 @@ class PhantomActivity : Activity() {
                     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                 }
             }
-            .show()
+            .show().also { decorateDialogActions(it) }
     }
 
     private fun requestScreeningRole() {
