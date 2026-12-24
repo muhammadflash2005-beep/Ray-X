@@ -40,6 +40,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 
 class PhantomActivity : Activity() {
@@ -54,8 +55,8 @@ class PhantomActivity : Activity() {
     private lateinit var ghostButton: Button
     private lateinit var destinationText: TextView
     private lateinit var forwardingSetupButton: Button
-    private lateinit var dndSetupButton: Button
-    private lateinit var dndToggleButton: Button
+    private lateinit var dndSetupSwitch: Switch
+    private lateinit var dndToggleSwitch: Switch
     private lateinit var dndStatusText: TextView
     private lateinit var settingsRoleStatus: TextView
     private lateinit var settingsRoleButton: Button
@@ -376,13 +377,64 @@ class PhantomActivity : Activity() {
                     textSize = 15f
                     setTextColor(primaryText)
                     setTypeface(null, Typeface.BOLD)
+                    setPadding(0, 0, 0, dp(8))
                 }
                 dnd.addView(dndStatusText, matchWrap())
-                dndToggleButton = action(dnd, "Turn DND on") { toggleDeviceDnd() }
-                dndSetupButton = action(dnd, "Allow Android DND control") { openDndSetup() }
+
+                fun addDndSwitchRow(title: String, iconRes: Int, description: String): Switch {
+                    val row = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, dp(12), 0, dp(12))
+                    }
+                    row.addView(ImageView(this).apply {
+                        setImageDrawable(iconDrawable(iconRes, accent, dp(24)))
+                        contentDescription = title
+                    }, LinearLayout.LayoutParams(dp(30), dp(30)))
+                    val labels = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(10), 0, dp(8), 0)
+                    }
+                    labels.addView(TextView(this).apply {
+                        text = title
+                        textSize = 14f
+                        setTextColor(primaryText)
+                        setTypeface(null, Typeface.BOLD)
+                    }, matchWrap())
+                    labels.addView(TextView(this).apply {
+                        text = description
+                        textSize = 11f
+                        setTextColor(secondaryText)
+                    }, matchWrap())
+                    row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+                    val control = Switch(this).apply {
+                        text = ""
+                        showText = false
+                        thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+                        trackTintList = android.content.res.ColorStateList.valueOf(blendThemeColor(accent, surface, 0.48f))
+                    }
+                    row.addView(control, LinearLayout.LayoutParams(-2, -2))
+                    dnd.addView(row, matchWrap())
+                    return control
+                }
+
+                dndToggleSwitch = addDndSwitchRow(
+                    "Do Not Disturb",
+                    PhantomIconCatalog.action("DND mode"),
+                    "Suppress notification and call interruptions"
+                ).apply {
+                    setOnCheckedChangeListener { _, _ -> toggleDeviceDnd() }
+                }
+                dndSetupSwitch = addDndSwitchRow(
+                    "Android DND access",
+                    PhantomIconCatalog.action("DND access"),
+                    "Allow PHANTOM to control the system setting"
+                ).apply {
+                    setOnCheckedChangeListener { _, _ -> openDndPermissionSettings() }
+                }
                 body.addView(dnd, matchWrap())
                 val note = card()
-                label(note, "This switch turns your phone’s Android Do Not Disturb mode on or off. Permission is only needed to let PHANTOM operate that Android setting.")
+                label(note, "The first switch controls Android Do Not Disturb. The second reflects Android's special access permission and opens system settings because only Android can grant or revoke it. PHANTOM does not change ringtone or media volume.")
                 body.addView(note, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
             }
             "Network" -> {
@@ -1016,17 +1068,41 @@ class PhantomActivity : Activity() {
         }
     }
 
-    private fun refreshDndUi() {
-        if (!::dndStatusText.isInitialized || !::dndToggleButton.isInitialized) return
-        val nm = getSystemService(NotificationManager::class.java)
-        if (!nm.isNotificationPolicyAccessGranted) {
-            dndStatusText.text = "Android DND control is not allowed yet. Allow PHANTOM to control your phone’s DND setting."
-            dndToggleButton.text = "Turn Android DND on"
-            return
+    private fun openDndPermissionSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+        } catch (_: Exception) {
+            AlertDialog.Builder(this)
+                .setMessage("Open Android Settings and grant or revoke PHANTOM notification-policy access.")
+                .setPositiveButton("OK", null)
+                .show().also { decorateDialogActions(it) }
         }
-        val on = nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
-        dndStatusText.text = if (on) "Phone Do Not Disturb is ON" else "Phone Do Not Disturb is OFF"
-        dndToggleButton.text = if (on) "Turn DND off" else "Turn DND on"
+    }
+
+    private fun refreshDndUi() {
+        if (!::dndStatusText.isInitialized) return
+        val nm = getSystemService(NotificationManager::class.java)
+        val accessGranted = nm.isNotificationPolicyAccessGranted
+        val dndOn = accessGranted &&
+            nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
+        dndStatusText.text = when {
+            !accessGranted -> "DND is unavailable until Android access is granted."
+            dndOn -> "Do Not Disturb is ON"
+            else -> "Do Not Disturb is OFF"
+        }
+        if (::dndToggleSwitch.isInitialized) {
+            dndToggleSwitch.setOnCheckedChangeListener(null)
+            dndToggleSwitch.isEnabled = accessGranted &&
+                !getSharedPreferences("phantom_settings", MODE_PRIVATE)
+                    .getBoolean("ghost_mode_enabled", false)
+            dndToggleSwitch.isChecked = dndOn
+            dndToggleSwitch.setOnCheckedChangeListener { _, _ -> toggleDeviceDnd() }
+        }
+        if (::dndSetupSwitch.isInitialized) {
+            dndSetupSwitch.setOnCheckedChangeListener(null)
+            dndSetupSwitch.isChecked = accessGranted
+            dndSetupSwitch.setOnCheckedChangeListener { _, _ -> openDndPermissionSettings() }
+        }
     }
 
     private fun finishGuidedActivation() {
@@ -1219,11 +1295,7 @@ class PhantomActivity : Activity() {
             forwardingSetupButton.isEnabled = true
             forwardingSetupButton.alpha = 1f
         }
-        if (::dndSetupButton.isInitialized) {
-            dndSetupButton.text = if (dndDone) "Android DND control allowed" else "Allow Android DND control"
-            dndSetupButton.isEnabled = true
-            dndSetupButton.alpha = 1f
-        }
+
         refreshDndUi()
         if (::ghostButton.isInitialized) {
             val enabled = prefs.getBoolean("ghost_mode_enabled", false)
