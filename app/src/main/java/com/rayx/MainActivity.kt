@@ -189,7 +189,6 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-@Composable
 private fun HomeGhostIcon(
     accent: androidx.compose.ui.graphics.Color,
     cutout: androidx.compose.ui.graphics.Color,
@@ -215,6 +214,7 @@ private fun HomeGhostIcon(
     }
 }
 
+@Composable
 private fun HomeActionButton(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
