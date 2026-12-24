@@ -9,11 +9,11 @@ object PhantomIconCatalog {
     fun sim(slot: Int): Int = SIM
 
     fun navigation(label: String): Int = when (label.lowercase()) {
-        "home" -> android.R.drawable.ic_menu_view
-        "management", "manage" -> android.R.drawable.ic_menu_manage
-        "dnd" -> android.R.drawable.ic_lock_silent_mode
-        "network" -> android.R.drawable.ic_menu_compass
-        "settings" -> android.R.drawable.ic_menu_preferences
+        "home" -> com.rayx.R.drawable.phantom_nav_ghost
+        "management", "manage" -> com.rayx.R.drawable.phantom_nav_management
+        "dnd" -> com.rayx.R.drawable.phantom_nav_dnd
+        "network" -> com.rayx.R.drawable.phantom_nav_network
+        "settings" -> com.rayx.R.drawable.phantom_nav_settings
         else -> android.R.drawable.ic_menu_info_details
     }
 
