@@ -181,30 +181,22 @@ class PhantomActivity : Activity() {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(2), dp(5), dp(2), dp(5))
+                setPadding(dp(4), dp(7), dp(4), dp(7))
                 contentDescription = page
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { showPage(page) }
                 val icon = ImageView(this@PhantomActivity).apply {
-                    setImageDrawable(iconDrawable(PhantomIconCatalog.navigation(page), accent, dp(26)))
-                    contentDescription = null
+                    setImageDrawable(iconDrawable(PhantomIconCatalog.navigation(page), secondaryText, dp(28)))
+                    contentDescription = page
                     scaleType = ImageView.ScaleType.FIT_CENTER
                 }
-                addView(icon, LinearLayout.LayoutParams(dp(28), dp(28)))
-                val caption = TextView(this@PhantomActivity).apply {
-                    text = if (page == "Management") "Manage" else page
-                    textSize = 10f
-                    gravity = Gravity.CENTER
-                    maxLines = 1
-                    includeFontPadding = false
-                    setTextColor(secondaryText)
-                }
-                addView(caption, LinearLayout.LayoutParams(-1, dp(16)).apply {
-                    topMargin = dp(3)
-                })
+                addView(icon, LinearLayout.LayoutParams(dp(32), dp(32)))
             }
-            navigation.addView(item, LinearLayout.LayoutParams(0, dp(58), 1f))
+            navigation.addView(item, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                marginStart = dp(2)
+                marginEnd = dp(2)
+            })
         }
         layout.addView(navigation, matchWrap())
         shell.addView(layout, FrameLayout.LayoutParams(
@@ -490,16 +482,15 @@ class PhantomActivity : Activity() {
         pageHost.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         for (i in 0 until navigation.childCount) {
             val item = navigation.getChildAt(i) as LinearLayout
-            val isCurrent = item.contentDescription == page
+            val destination = item.contentDescription.toString()
+            val isCurrent = destination == page
             val icon = item.getChildAt(0) as ImageView
-            val caption = item.getChildAt(1) as TextView
             val tint = if (isCurrent) accent else secondaryText
             icon.setImageDrawable(iconDrawable(
-                PhantomIconCatalog.navigation(item.contentDescription.toString()), tint, dp(26)
+                PhantomIconCatalog.navigation(destination), tint, dp(28)
             ))
-            caption.setTextColor(tint)
-            caption.setTypeface(null, if (isCurrent) Typeface.BOLD else Typeface.NORMAL)
             item.background = if (isCurrent) rounded(blendThemeColor(accent, surface, 0.82f), dp(12)) else null
+            item.alpha = if (isCurrent) 1f else 0.82f
         }
         if (page == "Home") {
             refreshRoleStatus()
