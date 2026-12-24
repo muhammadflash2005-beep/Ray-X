@@ -1026,59 +1026,42 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         )
                     }
                 }
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.65f)),
-                    colors = CardDefaults.cardColors(containerColor = Panel),
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(124.dp).padding(horizontal = 16.dp, vertical = 10.dp)
+                    Surface(
+                        modifier = Modifier.weight(1f).aspectRatio(1f).clickable {
+                            context.startActivity(Intent(context, com.rayx.phantom.PhantomActivity::class.java))
+                        },
+                        color = Panel,
+                        shape = RoundedCornerShape(22.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
                     ) {
-                        Text(
-                            "PHANTOM",
-                            color = palette.text,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Black,
-                            modifier = Modifier.align(Alignment.CenterStart)
-                        )
-                        Surface(
-                            color = Accent.copy(alpha = 0.12f),
-                            shape = RoundedCornerShape(22.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent),
-                            modifier = Modifier
-                                .size(58.dp)
-                                .align(Alignment.Center)
-                                .clickable {
-                                    context.startActivity(Intent(context, com.rayx.phantom.PhantomActivity::class.java))
-                                }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Visibility, contentDescription = "Open PHANTOM", tint = Accent, modifier = Modifier.size(28.dp))
-                            }
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Visibility, contentDescription = "PHANTOM", tint = Accent, modifier = Modifier.size(34.dp))
                         }
                     }
-                }
-                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().clickable { page = "pc" }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Router, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("CONNECT TO PC", color = palette.text, fontWeight = FontWeight.Bold)
-                            Text("Transfer files between NEXORA and a computer on the same Wi-Fi.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                    Surface(
+                        modifier = Modifier.weight(1f).aspectRatio(1f).clickable { page = "pc" },
+                        color = Panel,
+                        shape = RoundedCornerShape(22.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Router, contentDescription = "Connect to PC", tint = Accent, modifier = Modifier.size(34.dp))
                         }
-                        Text("OPEN", color = Accent, fontWeight = FontWeight.Bold)
                     }
-                }
-                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().clickable { page = "replicate" }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.SwapVert, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("PHONE REPLICATE", color = palette.text, fontWeight = FontWeight.Bold)
-                            Text("Prepare a multi-category move to another NEXORA phone.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                    Surface(
+                        modifier = Modifier.weight(1f).aspectRatio(1f).clickable { page = "replicate" },
+                        color = Panel,
+                        shape = RoundedCornerShape(22.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.SwapVert, contentDescription = "Phone Replicate", tint = Accent, modifier = Modifier.size(34.dp))
                         }
-                        Text("OPEN", color = Accent, fontWeight = FontWeight.Bold)
                     }
                 }
                 val haptics = LocalHapticFeedback.current
