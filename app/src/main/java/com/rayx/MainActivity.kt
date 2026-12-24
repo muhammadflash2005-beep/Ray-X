@@ -865,37 +865,22 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 )
             }
             if (page == "settings") {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Panel),
+            Surface(
+                color = Panel,
+                shape = RoundedCornerShape(20.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.65f)),
-                shape = RoundedCornerShape(22.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(124.dp).padding(horizontal = 16.dp, vertical = 10.dp)
-                ) {
-                    Text(
-                        "PHANTOM",
-                        color = palette.text,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Black,
-                        modifier = Modifier.align(Alignment.CenterStart)
-                    )
-                    Surface(
-                        color = Accent.copy(alpha = 0.12f),
-                        shape = RoundedCornerShape(22.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.55f)),
-                        modifier = Modifier
-                            .size(58.dp)
-                            .align(Alignment.Center)
-                            .clickable {
-                                context.startActivity(Intent(context, com.rayx.phantom.PhantomActivity::class.java))
-                            }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Visibility, contentDescription = "Open PHANTOM", tint = Accent, modifier = Modifier.size(28.dp))
-                        }
+                modifier = Modifier
+                    .size(88.dp)
+                    .clickable {
+                        context.startActivity(Intent(context, com.rayx.phantom.PhantomActivity::class.java))
                     }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    HomeGhostIcon(
+                        accent = Accent,
+                        cutout = Panel,
+                        modifier = Modifier.size(44.dp)
+                    )
                 }
             }
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
