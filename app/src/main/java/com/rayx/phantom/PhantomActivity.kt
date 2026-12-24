@@ -1693,7 +1693,7 @@ class PhantomActivity : Activity() {
     private fun getGhostArtwork(): android.graphics.drawable.Drawable {
         val drawable = getDrawable(com.rayx.R.drawable.phantom_ghost_badge)
             ?: return android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
-        drawable.setBounds(0, 0, dp(104), dp(104))
+        drawable.setBounds(0, 0, dp(190), dp(190))
         return drawable
     }
 
