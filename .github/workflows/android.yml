@@ -1,6 +1,8 @@
 name: NEXORA signed release
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 permissions:
   contents: write
 # Serialize publishing so simultaneous pushes cannot race on the same version tag/release asset.
