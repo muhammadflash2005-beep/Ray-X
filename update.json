@@ -1,5 +1,5 @@
 {
-  "version": "8.30",
+  "version": "8.31",
   "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/latest/download/app-release.apk",
-  "notes": "NEXORA 8.30 consolidates the latest Nexora and PHANTOM interface updates: Midnight Silver and Silver Frost themes, simplified icon-only PHANTOM navigation, dedicated DND and call-screening switches, redesigned call-forwarding action tiles, refined Ghost Mode and navigation icons, and the completed removal of Game Mode. Includes the existing WebRTC internet transfer and local Wi-Fi transfer features."
+  "notes": "NEXORA 8.31 restores the home-screen navigation for both transfer methods: Local Wi-Fi transfer and Internet peer-to-peer transfer now have separate entry points and dedicated pages. Existing local Wi-Fi and WebRTC transfer implementations are retained. Includes the latest PHANTOM and interface updates."
 }
