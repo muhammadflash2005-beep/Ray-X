@@ -901,37 +901,24 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("APPEARANCE", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    Text("Choose between charcoal black and clean white. Your choice is saved automatically.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("DARK MODE", color = Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    RayXThemeTokens.DarkThemes.chunked(2).forEach { rowThemes ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            rowThemes.forEach { theme ->
-                                val selected = backgroundRgb == theme.background && accentRgb == theme.accent
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = { onBackgroundRgbChange(theme.background); onAccentRgbChange(theme.accent) },
-                                    label = { Text(theme.name, maxLines = 1) },
-                                    leadingIcon = { Surface(Modifier.size(14.dp), color = Color(theme.accent), shape = RoundedCornerShape(50)) {} },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            if (rowThemes.size == 1) Spacer(Modifier.weight(1f))
-                        }
-                    }
-                    Text("LIGHT MODE", color = Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    RayXThemeTokens.LightThemes.chunked(2).forEach { rowThemes ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            rowThemes.forEach { theme ->
-                                val selected = backgroundRgb == theme.background && accentRgb == theme.accent
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = { onBackgroundRgbChange(theme.background); onAccentRgbChange(theme.accent) },
-                                    label = { Text(theme.name, maxLines = 1) },
-                                    leadingIcon = { Surface(Modifier.size(14.dp), color = Color(theme.accent), shape = RoundedCornerShape(50)) {} },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            if (rowThemes.size == 1) Spacer(Modifier.weight(1f))
+                    Text("NEXORA and PHANTOM share these two themes. Your choice is saved automatically.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        (RayXThemeTokens.DarkThemes + RayXThemeTokens.LightThemes).forEach { theme ->
+                            val selected = backgroundRgb == theme.background && accentRgb == theme.accent
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onBackgroundRgbChange(theme.background); onAccentRgbChange(theme.accent) },
+                                label = { Text(theme.name, maxLines = 1) },
+                                leadingIcon = {
+                                    Surface(
+                                        Modifier.size(14.dp),
+                                        color = Color(theme.background),
+                                        shape = RoundedCornerShape(50),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(theme.accent).copy(alpha = 0.55f))
+                                    ) {}
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }
