@@ -11,6 +11,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
@@ -23,11 +24,13 @@ class ReceiveService : Service() {
     private val running = AtomicBoolean(false)
     private data class PendingApproval(val latch: CountDownLatch = CountDownLatch(1), @Volatile var allowed: Boolean? = null)
     private val pendingApprovals = ConcurrentHashMap<String, PendingApproval>()
+    private val nsdAdvertiser by lazy { RayXNsdAdvertiser(this) }
 
     override fun onCreate() {
         super.onCreate()
         startForeground(41, notification("Listening for Ray-X connections and transfers"))
         publishState(0f, "Waiting for incoming files")
+        nsdAdvertiser.start()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -106,8 +109,8 @@ class ReceiveService : Service() {
                     response.flush(); return
                 }
                 val transferMode = when (token) {
-                    "RAYX2", "RAYX2_LOCAL" -> ConnectionMode.LOCAL
-                    "RAYX2_ZT" -> ConnectionMode.ZEROTIER
+                    "RAYX2", "RAYX2_LOCAL", "RAYX3", "RAYX4" -> ConnectionMode.LOCAL
+                    "RAYX2_ZT", "RAYX3_ZT", "RAYX4_ZT" -> ConnectionMode.ZEROTIER
                     else -> {
                         response.writeUTF("Unsupported transfer version. Update both Ray-X apps.")
                         response.flush(); return
@@ -121,19 +124,31 @@ class ReceiveService : Service() {
                 }
                 val name = input.readUTF().replace(Regex("[^A-Za-z0-9._ -]"), "_").take(120).ifBlank { "received_file" }
                 val size = input.readLong()
+                val resumable = token == "RAYX4" || token == "RAYX4_ZT"
+                val expectedSha256 = if (token == "RAYX3" || token == "RAYX3_ZT" || resumable) input.readUTF().lowercase() else null
+                if (expectedSha256 != null && !expectedSha256.matches(Regex("[0-9a-f]{64}"))) {
+                    response.writeUTF("ERROR: Invalid SHA-256 checksum header."); response.flush(); return
+                }
                 if (size < 0 || size > MAX_FILE_BYTES) { response.writeUTF("File size is invalid or exceeds the 10 GB limit."); response.flush(); return }
                 val dir = getExternalFilesDir("Received") ?: File(filesDir, "Received")
                 if (!dir.exists() && !dir.mkdirs()) throw java.io.IOException("Cannot create Received folder")
                 var outputFile = uniqueFile(dir, name)
                 val tempFile = File(dir, outputFile.name + ".part")
-                publishState(0f, "Receiving " + name + " • 0%")
-                updateNotification("Receiving " + name, 0, size)
-                FileOutputStream(tempFile).use { fileOut ->
+                if (!resumable && tempFile.exists()) tempFile.delete()
+                val resumeOffset = if (resumable && tempFile.isFile && tempFile.length() <= size) tempFile.length() else {
+                    if (tempFile.exists()) tempFile.delete()
+                    0L
+                }
+                if (resumable) { response.writeLong(resumeOffset); response.flush() }
+                val resumePercent = if (size > 0L) ((resumeOffset * 100L) / size).toInt() else 0
+                publishState(if (size > 0L) resumeOffset.toFloat() / size.toFloat() else 0f, "Receiving $name • $resumePercent%")
+                updateNotification("Receiving " + name, resumeOffset, size)
+                FileOutputStream(tempFile, resumable && resumeOffset > 0L).use { fileOut ->
                     BufferedOutputStream(fileOut, 256 * 1024).use { out ->
                         val buffer = ByteArray(256 * 1024)
-                        var remaining = size
-                        var received = 0L
-                        var lastUiBytes = 0L
+                        var remaining = size - resumeOffset
+                        var received = resumeOffset
+                        var lastUiBytes = resumeOffset
                         var lastNotificationBytes = 0L
                         var lastUiNanos = System.nanoTime()
                         var lastNotificationNanos = lastUiNanos
@@ -162,9 +177,38 @@ class ReceiveService : Service() {
                         fileOut.fd.sync()
                     }
                 }
+                if (expectedSha256 != null) {
+                    val verifier = MessageDigest.getInstance("SHA-256")
+                    tempFile.inputStream().buffered(256 * 1024).use { verifyInput ->
+                        val verifyBuffer = ByteArray(256 * 1024)
+                        while (true) {
+                            val count = verifyInput.read(verifyBuffer)
+                            if (count < 0) break
+                            verifier.update(verifyBuffer, 0, count)
+                        }
+                    }
+                    val actual = verifier.digest().joinToString("") { "%02x".format(it) }
+                    if (actual != expectedSha256) {
+                        tempFile.delete()
+                        throw java.io.IOException("SHA-256 verification failed. The received file was discarded.")
+                    }
+                }
                 if (!tempFile.renameTo(outputFile)) { outputFile = uniqueFile(dir, name); if (!tempFile.renameTo(outputFile)) throw java.io.IOException("Could not finalize received file") }
+                val publicUri = ReceivedStorage.publish(this, outputFile)
                 response.writeUTF("OK"); response.flush()
-                publishState(1f, "Received and saved: " + outputFile.name)
+                val publicFolder = when {
+                    outputFile.extension.lowercase() in listOf("jpg", "jpeg", "png", "gif", "webp") -> "Pictures"
+                    outputFile.extension.lowercase() in listOf("mp4", "mkv", "webm", "mov", "3gp") -> "Movies"
+                    outputFile.extension.lowercase() in listOf("mp3", "m4a", "aac", "ogg", "wav", "flac") -> "Music"
+                    else -> "Downloads"
+                }
+                val savedMessage = "Received and saved: " + outputFile.name +
+                    if (publicUri != null) " • available in " + publicFolder + "/Ray-X" else " • stored in Ray-X app storage"
+                publishState(1f, savedMessage)
+                val receivedMime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(outputFile.extension.lowercase())
+                val peerName = getSharedPreferences(peerPrefsName(transferMode), MODE_PRIVATE).getString("name", null)
+                RayXTransferHistory.record(this, "received", savedMessage, fileName = outputFile.name,
+                    uri = publicUri?.toString(), mimeType = receivedMime, size = size, peerName = peerName)
                 updateNotification("Received: " + outputFile.name, size, size)
             } catch (e: Exception) {
                 try { response.writeUTF("ERROR: " + (e.message ?: "file could not be saved")); response.flush() } catch (_: Exception) {}
@@ -220,7 +264,7 @@ class ReceiveService : Service() {
         val percent = if (total > 0) ((current * 100) / total).toInt() else 0
         getSystemService(NotificationManager::class.java).notify(41, notification(message, percent, total))
     }
-    override fun onDestroy() { running.set(false); try { server?.close() } catch (_: Exception) {}; super.onDestroy() }
+    override fun onDestroy() { running.set(false); try { server?.close() } catch (_: Exception) {}; nsdAdvertiser.stop(); super.onDestroy() }
     override fun onBind(intent: Intent?): IBinder? = null
     companion object {
         const val PORT = 47821
