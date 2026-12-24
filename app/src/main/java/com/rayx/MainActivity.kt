@@ -912,6 +912,12 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             }
             }
             if (page == "internet") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("INTERNET TRANSFER", color = palette.text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { page = "home" }) { Text("← HOME") }
+                    }
+                }
                 WebRtcInternetScreen(
                     accent = Accent,
                     panel = Panel,
@@ -1068,140 +1074,46 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         }
                     }
                 }
+            }
+            if (page == "local") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("LOCAL WI-FI TRANSFER", color = palette.text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { page = "home" }) { Text("← HOME") }
+                    }
+                    Text("Connect to another device on the same Wi-Fi or hotspot.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                }
                 val haptics = LocalHapticFeedback.current
                 val reduceMotion = remember {
                     android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
                 }
-                Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("DUNGEON GATEWAY", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                Text("Choose a portal to reach another hunter device", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
-                            }
-                            IconButton(onClick = { showConnectionHelp = true }) { Icon(Icons.Rounded.HelpOutline, "Connection help", tint = Accent) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Surface(
+                        modifier = Modifier.weight(1f).aspectRatio(1.15f).clickable { connectionMode = ConnectionMode.LOCAL; page = "local" },
+                        color = Panel, shape = RoundedCornerShape(22.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Icon(Icons.Rounded.Wifi, "Local Wi-Fi transfer", tint = Accent, modifier = Modifier.size(30.dp))
+                            Spacer(Modifier.height(8.dp))
+                            Text("LOCAL WI-FI", color = palette.text, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                            Text("Nearby devices", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                         }
-                        BoxWithConstraints(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(50)) .background(Panel).padding(4.dp)) {
-                            val segmentWidth = maxWidth / 2
-                            val offset by animateDpAsState(
-                                if (page == "internet") segmentWidth else 0.dp,
-                                if (reduceMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 360f),
-                                label = "connectionModePill"
-                            )
-                            Surface(Modifier.offset(x = offset).width(segmentWidth).fillMaxHeight(), shape = RoundedCornerShape(50), color = Accent) {}
-                            Row(Modifier.fillMaxSize()) {
-                                Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).clickable {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    connectionMode = ConnectionMode.LOCAL
-                                }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Wifi, null, tint = if (connectionMode == ConnectionMode.LOCAL) AccentContent else palette.mutedText, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(7.dp))
-                                    Text("Local Wi-Fi", color = if (connectionMode == ConnectionMode.LOCAL) AccentContent else palette.mutedText, fontWeight = FontWeight.SemiBold)
-                                }
-                                Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).clickable {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    page = "internet"
-                                }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Public, null, tint = if (page == "internet") AccentContent else palette.mutedText, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(7.dp))
-                                    Text("Internet", color = if (page == "internet") AccentContent else palette.mutedText, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                        }
-                        Text(if (page == "internet") "Peer-to-peer WebRTC transfer over the internet." else "Direct transfer over the same Wi-Fi or mobile hotspot.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                     }
-                }
-                Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(if (connectionMode == ConnectionMode.LOCAL) "GATE DETECTION" else "SHADOW NETWORK PEERS", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                Text(if (isScanning) "Searching for available NEXORA devices…" else scanStatus, color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
-                            }
-                            if (isScanning) CircularProgressIndicator(Modifier.size(20.dp), color = Accent, strokeWidth = 2.dp)
-                        }
-                        if (savedPeers.isNotEmpty()) {
-                            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text("FAVORITES", color = Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    savedPeers.forEach { peer ->
-                                        Column(
-                                            Modifier.width(76.dp).clip(RoundedCornerShape(18.dp)).background(Panel.copy(alpha = 0.96f))
-                                                .combinedClickable(
-                                                    onClick = {
-                                                        if (connectingIp.isBlank()) scope.launch {
-                                                            connectingIp = peer.ip
-                                                            status = "Requesting approval from " + peer.nickname.ifBlank { peer.name } + "…"
-                                                            val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(peer.ip, connectionMode) }
-                                                            if (result.accepted) {
-                                                                ip = result.peerIp
-                                                                connectedName = result.name.ifBlank { peer.nickname.ifBlank { peer.name } }
-                                                                peerPrefs.edit().putString("ip", result.peerIp).putString("name", connectedName).putBoolean("session_active", true).apply()
-                                                                savedPeers = savePeer(peerPrefs, connectionMode, result.peerIp, connectedName)
-                                                                status = "Connected to " + connectedName + ". Both devices can now send and receive files."
-                                                            } else status = result.message
-                                                            connectingIp = ""
-                                                        }
-                                                    },
-                                                    onLongClick = {
-                                                        peerBeingEdited = peer
-                                                        peerNicknameDraft = peer.nickname
-                                                        peerAvatarDraft = peer.avatarColor
-                                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    }
-                                                ).padding(9.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                                        ) {
-                                            DeviceAvatar(peer.nickname.ifBlank { peer.name }, if (peer.avatarColor != 0) Color(peer.avatarColor) else Accent)
-                                            Text(peer.nickname.ifBlank { peer.name }, maxLines = 2, minLines = 1, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if (isScanning || discoveredDevices.isEmpty()) {
-                            ConnectionRadarDisplay(isScanning, Accent)
-                            if (discoveredDevices.isEmpty() && !isScanning) RayMascot(Accent, "Ray is looking for nearby devices")
-                        }
-                        AnimatedVisibility(discoveredDevices.isNotEmpty(), enter = if (reduceMotion) fadeIn() else fadeIn() + slideInVertically(initialOffsetY = { it / 3 })) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                discoveredDevices.forEach { device ->
-                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                                        .background(if (ip == device.ip && connectedName.isNotBlank()) Accent.copy(alpha = 0.13f) else Panel.copy(alpha = 0.96f))
-                                        .clickable(enabled = connectingIp.isBlank()) {
-                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            scope.launch {
-                                                connectingIp = device.ip
-                                                status = "Connecting to " + device.name + "…"
-                                                val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(device.ip, connectionMode) }
-                                                if (result.accepted) {
-                                                    ip = result.peerIp
-                                                    connectedName = result.name.ifBlank { device.name }
-                                                    peerPrefs.edit().putString("ip", result.peerIp).putString("name", connectedName).putBoolean("session_active", true).apply()
-                                                    savedPeers = savePeer(peerPrefs, connectionMode, result.peerIp, connectedName)
-                                                    status = "Connected to " + connectedName + ". Both devices can now send and receive files."
-                                                } else {
-                                                    connectedName = ""; ip = ""
-                                                    peerPrefs.edit().remove("ip").remove("name").putBoolean("session_active", false).apply()
-                                                    status = result.message
-                                                }
-                                                connectingIp = ""
-                                            }
-                                        }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        DeviceAvatar(device.name, Accent)
-                                        Spacer(Modifier.width(11.dp))
-                                        Column(Modifier.weight(1f)) {
-                                            Text(device.name, fontWeight = FontWeight.SemiBold)
-                                            Text("${device.ip} • NEXORA ${device.version}", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
-                                        }
-                                        Text(if (connectingIp == device.ip) "WAITING…" else if (ip == device.ip && connectedName.isNotBlank()) "CONNECTED" else "CONNECT", color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
+                    Surface(
+                        modifier = Modifier.weight(1f).aspectRatio(1.15f).clickable { page = "internet" },
+                        color = Panel, shape = RoundedCornerShape(22.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Icon(Icons.Rounded.Public, "Internet transfer", tint = Accent, modifier = Modifier.size(30.dp))
+                            Spacer(Modifier.height(8.dp))
+                            Text("INTERNET", color = palette.text, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                            Text("Peer-to-peer", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
+
                 Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
