@@ -65,6 +65,7 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.Laptop
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.QrCodeScanner
@@ -1050,7 +1051,10 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Router, contentDescription = "Connect to PC", tint = Accent, modifier = Modifier.size(34.dp))
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(42.dp)) {
+                                Icon(Icons.Rounded.Laptop, contentDescription = null, tint = Accent, modifier = Modifier.size(34.dp).align(Alignment.TopStart))
+                                Icon(Icons.Rounded.Smartphone, contentDescription = "Connect PC to phone", tint = Accent, modifier = Modifier.size(19.dp).align(Alignment.BottomEnd))
+                            }
                         }
                     }
                     Surface(
