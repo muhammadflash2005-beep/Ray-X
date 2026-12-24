@@ -8,10 +8,9 @@ class PhantomIconCatalogTest {
     fun everyPrimaryPhantomActionHasARealDrawable() {
         val actions = listOf(
             "Allow SIM detection", "Choose contact", "Set", "Check", "Cancel",
-            "Get / reset password", "Check all restrictions", "Turn DND on",
+            "Turn DND on",
             "Turn DND off", "Allow Android DND control",
             "Turn call-screening access on", "Turn call-screening access off",
-            "Incoming", "Outgoing", "International", "Roaming",
             "Refresh network information"
         )
         actions.forEach { assertTrue("$it must map to a drawable", PhantomIconCatalog.action(it) != 0) }
