@@ -2,17 +2,16 @@ package com.rayx
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 
 data class RayXThemePreset(val name: String, val background: Int, val accent: Int)
 
-/** Two monochrome appearance modes: charcoal black and clean white. */
+/** The only two supported Nexora and PHANTOM themes. */
 object RayXThemeTokens {
     val DarkThemes = listOf(
-        RayXThemePreset("Charcoal Black", 0xFF101010.toInt(), 0xFFF2F2F2.toInt())
+        RayXThemePreset("Midnight Silver", 0xFF0C1024.toInt(), 0xFFCBE0F9.toInt())
     )
     val LightThemes = listOf(
-        RayXThemePreset("Clean White", 0xFFFFFFFF.toInt(), 0xFF171717.toInt())
+        RayXThemePreset("Silver Frost", 0xFFF1F5FC.toInt(), 0xFF0C1024.toInt())
     )
 
     val ClassicLightBackground: Int = LightThemes.first().background
@@ -20,13 +19,13 @@ object RayXThemeTokens {
     val DarkBackground: Int = DarkThemes.first().background
     val DarkAccent: Int = DarkThemes.first().accent
 
-    val LightPanel = Color(0xFFF5F5F5)
-    val LightText = Color(0xFF182230)
-    val LightMutedText = Color(0xFF475467)
-    val NearbyGradientStart = Color(0xFF303030)
-    val NearbyGradientEnd = Color(0xFF171717)
-    val InternetGradientStart = Color(0xFF3A3A3A)
-    val InternetGradientEnd = Color(0xFF202020)
+    val LightPanel = Color(0xFFFFFFFF)
+    val LightText = Color(0xFF0C1024)
+    val LightMutedText = Color(0xFF52647E)
+    val NearbyGradientStart = Color(0xFF1C2940)
+    val NearbyGradientEnd = Color(0xFF141B30)
+    val InternetGradientStart = Color(0xFF1C2940)
+    val InternetGradientEnd = Color(0xFF141B30)
 
     const val SpacingUnitDp = 8
     const val CardRadiusDp = 16
@@ -48,15 +47,28 @@ fun buildRayXPalette(backgroundRgb: Int, accentRgb: Int): RayXPalette {
     val background = Color(backgroundRgb)
     val luminance = 0.2126f * background.red + 0.7152f * background.green + 0.0722f * background.blue
     val dark = luminance < 0.48f
-    val panel = if (dark) Color(0xFF1C1C1C) else Color(0xFFF5F5F5)
-    val accent = if (dark) Color(0xFFF2F2F2) else Color(0xFF171717)
     return if (dark) {
-        RayXPalette(background, panel, accent, Color(0xFFF5F5F5), Color(0xFFB8B8B8),
-            Color(0xFF303030), Color(0xFF171717), true)
+        RayXPalette(
+            background = Color(0xFF0C1024),
+            panel = Color(0xFF141B30),
+            accent = Color(0xFFCBE0F9),
+            text = Color(0xFFF1F5FC),
+            mutedText = Color(0xFFAAB8CC),
+            gradientStart = Color(0xFF1C2940),
+            gradientEnd = Color(0xFF141B30),
+            isDark = true
+        )
     } else {
-        RayXPalette(background, panel, accent, Color(0xFF171717),
-            Color(0xFF666666), Color(0xFFE8E8E8),
-            Color(0xFFD8D8D8), false)
+        RayXPalette(
+            background = Color(0xFFF1F5FC),
+            panel = Color(0xFFFFFFFF),
+            accent = Color(0xFF0C1024),
+            text = Color(0xFF0C1024),
+            mutedText = Color(0xFF52647E),
+            gradientStart = Color(0xFFE5ECF6),
+            gradientEnd = Color(0xFFF1F5FC),
+            isDark = false
+        )
     }
 }
 
