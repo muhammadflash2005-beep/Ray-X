@@ -59,7 +59,7 @@ class PhantomActivity : Activity() {
     private lateinit var dndToggleSwitch: Switch
     private lateinit var dndStatusText: TextView
     private lateinit var settingsRoleStatus: TextView
-    private lateinit var settingsRoleButton: Button
+    private lateinit var settingsRoleSwitch: Switch
     private lateinit var networkInfoText: TextView
     private lateinit var networkSpeedText: TextView
     private var networkPermissionPromptShown = false
@@ -460,17 +460,51 @@ class PhantomActivity : Activity() {
                 heading("Settings", "Access controls and technical information.")
                 val settings = card()
                 label(settings, "CALL-SCREENING ACCESS")
-                settingsRoleStatus = TextView(this).apply {
-                    text = "Checking Android role status…"
+                val screeningRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(10), 0, dp(10))
+                }
+                screeningRow.addView(ImageView(this).apply {
+                    setImageDrawable(iconDrawable(android.R.drawable.ic_lock_lock, accent, dp(26)))
+                    contentDescription = "Call-screening access"
+                }, LinearLayout.LayoutParams(dp(32), dp(32)))
+                val screeningLabels = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(10), 0, dp(8), 0)
+                }
+                screeningLabels.addView(TextView(this).apply {
+                    text = "Call-screening access"
                     textSize = 14f
                     setTextColor(primaryText)
-                    setPadding(0, dp(8), 0, dp(4))
+                    setTypeface(null, Typeface.BOLD)
+                }, matchWrap())
+                settingsRoleStatus = TextView(this).apply {
+                    text = "Checking Android role status…"
+                    textSize = 12f
+                    setTextColor(secondaryText)
                 }
-                settings.addView(settingsRoleStatus, matchWrap())
-                settingsRoleButton = action(settings, "Turn call-screening access on") {
-                    toggleScreeningRoleAccess()
+                screeningLabels.addView(settingsRoleStatus, matchWrap())
+                screeningRow.addView(screeningLabels, LinearLayout.LayoutParams(0, -2, 1f))
+                settingsRoleSwitch = Switch(this).apply {
+                    showText = false
+                    thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+                    trackTintList = android.content.res.ColorStateList.valueOf(blendThemeColor(accent, surface, 0.48f))
+                    setOnCheckedChangeListener { _, checked ->
+                        val roleManager = getSystemService(RoleManager::class.java)
+                        val currentlyGranted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                            roleManager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) &&
+                            roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
+                        if (checked && !currentlyGranted) {
+                            requestScreeningRole()
+                        } else if (!checked && currentlyGranted) {
+                            toggleScreeningRoleAccess()
+                        }
+                    }
                 }
-                label(settings, "PHANTOM uses Android's call-screening role to reject cellular calls routed to its service. Android controls removal of this role.")
+                screeningRow.addView(settingsRoleSwitch, LinearLayout.LayoutParams(-2, -2))
+                settings.addView(screeningRow, matchWrap())
+                label(settings, "PHANTOM uses Android's call-screening role to handle cellular calls. Android requires you to confirm access and controls how it can be revoked.")
                 body.addView(settings, matchWrap())
 
                 val info = card()
@@ -1501,14 +1535,26 @@ class PhantomActivity : Activity() {
             requestButton.isEnabled = !held && available
             requestButton.alpha = if (requestButton.isEnabled) 1f else 0.65f
         }
-        if (::settingsRoleStatus.isInitialized && ::settingsRoleButton.isInitialized) {
+        if (::settingsRoleStatus.isInitialized && ::settingsRoleSwitch.isInitialized) {
             settingsRoleStatus.text = when {
-                !available -> "Call-screening role is not available on this Android device."
-                held -> "PHANTOM currently has call-screening access."
-                else -> "PHANTOM does not currently have call-screening access."
+                !available -> "Not available on this Android device"
+                held -> "Access granted"
+                else -> "Access not granted"
             }
-            settingsRoleButton.text = if (held) "Turn call-screening access off" else "Turn call-screening access on"
-            settingsRoleButton.isEnabled = available
+            settingsRoleSwitch.setOnCheckedChangeListener(null)
+            settingsRoleSwitch.isChecked = held
+            settingsRoleSwitch.isEnabled = available
+            settingsRoleSwitch.setOnCheckedChangeListener { _, checked ->
+                val roleManager = getSystemService(RoleManager::class.java)
+                val currentlyGranted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                    roleManager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) &&
+                    roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
+                if (checked && !currentlyGranted) {
+                    requestScreeningRole()
+                } else if (!checked && currentlyGranted) {
+                    toggleScreeningRoleAccess()
+                }
+            }
         }
     }
 
