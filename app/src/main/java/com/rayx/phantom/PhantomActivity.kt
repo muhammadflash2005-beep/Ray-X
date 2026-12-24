@@ -1,6 +1,7 @@
 package com.rayx.phantom
 
 import com.rayx.BuildConfig
+import com.rayx.R
 import com.rayx.RayXThemeTokens
 
 import android.app.Activity
