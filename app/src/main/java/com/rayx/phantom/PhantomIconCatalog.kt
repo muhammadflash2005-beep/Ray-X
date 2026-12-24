@@ -23,7 +23,8 @@ object PhantomIconCatalog {
         "set forwarding", "enable forwarding", "set" -> android.R.drawable.ic_menu_call
         "check status", "check all restrictions", "refresh network information", "check" -> android.R.drawable.ic_menu_info_details
         "cancel forwarding", "disable forwarding", "cancel" -> android.R.drawable.ic_menu_close_clear_cancel
-        "turn dnd on", "turn dnd off", "allow android dnd control" -> android.R.drawable.ic_lock_silent_mode
+        "turn dnd on", "turn dnd off", "dnd mode" -> android.R.drawable.ic_lock_silent_mode
+        "allow android dnd control", "dnd access" -> android.R.drawable.ic_lock_lock
         "turn call-screening access on", "turn call-screening access off" -> android.R.drawable.ic_menu_view
         "open android settings" -> android.R.drawable.ic_menu_preferences
         "open dialler", "continue" -> android.R.drawable.ic_menu_call
