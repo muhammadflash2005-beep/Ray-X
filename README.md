@@ -1,6 +1,6 @@
 # NEXORA
 
-**Android app version:** 8.16
+**Android app version:** 8.30
 
 NEXORA is a native Android connectivity app built with Kotlin and Jetpack Compose. It supports nearby Android-to-Android transfers, WebRTC internet transfers, QR pairing, PC browser transfers, and PHANTOM device-control tools.
 
