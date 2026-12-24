@@ -189,6 +189,32 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+@Composable
+private fun HomeGhostIcon(
+    accent: androidx.compose.ui.graphics.Color,
+    cutout: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier
+) {
+    androidx.compose.foundation.Canvas(modifier = modifier) {
+        val ghost = androidx.compose.ui.graphics.Path().apply {
+            moveTo(size.width * 0.5f, size.height * 0.08f)
+            cubicTo(size.width * 0.22f, size.height * 0.08f, size.width * 0.10f, size.height * 0.30f, size.width * 0.10f, size.height * 0.52f)
+            lineTo(size.width * 0.10f, size.height * 0.90f)
+            lineTo(size.width * 0.29f, size.height * 0.78f)
+            lineTo(size.width * 0.43f, size.height * 0.90f)
+            lineTo(size.width * 0.57f, size.height * 0.78f)
+            lineTo(size.width * 0.71f, size.height * 0.90f)
+            lineTo(size.width * 0.90f, size.height * 0.78f)
+            lineTo(size.width * 0.90f, size.height * 0.52f)
+            cubicTo(size.width * 0.90f, size.height * 0.30f, size.width * 0.78f, size.height * 0.08f, size.width * 0.5f, size.height * 0.08f)
+            close()
+        }
+        drawPath(ghost, accent)
+        drawCircle(cutout, radius = size.width * 0.055f, center = androidx.compose.ui.geometry.Offset(size.width * 0.37f, size.height * 0.43f))
+        drawCircle(cutout, radius = size.width * 0.055f, center = androidx.compose.ui.geometry.Offset(size.width * 0.63f, size.height * 0.43f))
+    }
+}
+
 private fun HomeActionButton(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -1047,7 +1073,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Visibility, contentDescription = "PHANTOM", tint = Accent, modifier = Modifier.size(34.dp))
+                            HomeGhostIcon(accent = Accent, cutout = Panel, modifier = Modifier.size(36.dp))
                         }
                     }
                     Surface(
