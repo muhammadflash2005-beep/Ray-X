@@ -499,6 +499,7 @@ class PhantomActivity : Activity() {
                             requestScreeningRole()
                         } else if (!checked && currentlyGranted) {
                             toggleScreeningRoleAccess()
+                            refreshRoleStatus()
                         }
                     }
                 }
@@ -1553,6 +1554,7 @@ class PhantomActivity : Activity() {
                     requestScreeningRole()
                 } else if (!checked && currentlyGranted) {
                     toggleScreeningRoleAccess()
+                    refreshRoleStatus()
                 }
             }
         }
