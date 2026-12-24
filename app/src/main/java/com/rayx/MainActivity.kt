@@ -201,17 +201,17 @@ private fun HomeActionButton(
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .background(panel)
-            .padding(vertical = 10.dp),
+            .padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Surface(
-            modifier = Modifier.size(46.dp),
-            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.size(68.dp),
+            shape = RoundedCornerShape(20.dp),
             color = accent.copy(alpha = 0.10f)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(22.dp))
+                Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(32.dp))
             }
         }
         Text(
@@ -1002,45 +1002,28 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 }
             }
             if (page == "home") {
-                val storage = remember(context) { android.os.StatFs(context.filesDir.absolutePath) }
-                val freeStorage = storage.availableBytes
                 Card(shape = RoundedCornerShape(24.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.55f)), colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("NEXORA // TRANSFER CORE", color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                Text("Move data. Instantly.", color = palette.text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                                Text("A secure, direct link between your devices.", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
-                            }
-                            RayXCoreGlyph(Modifier.size(96.dp), Accent)
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            HomeActionButton(
-                                label = "Send",
-                                icon = Icons.Rounded.Send,
-                                accent = Accent,
-                                panel = Panel,
-                                modifier = Modifier.weight(1f),
-                                onClick = { page = "files" }
-                            )
-                            HomeActionButton(
-                                label = "Receive",
-                                icon = Icons.Rounded.MoveToInbox,
-                                accent = Accent,
-                                panel = Panel,
-                                modifier = Modifier.weight(1f),
-                                onClick = { page = "receive" }
-                            )
-                        }
-                        HorizontalDivider(color = Accent.copy(alpha = 0.22f))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column { Text("SENT", color = palette.mutedText, style = MaterialTheme.typography.labelSmall); Text(sentHistory.size.toString(), color = palette.text, fontWeight = FontWeight.Bold) }
-                            Column { Text("RECEIVED", color = palette.mutedText, style = MaterialTheme.typography.labelSmall); Text(receivedFiles.size.toString(), color = palette.text, fontWeight = FontWeight.Bold) }
-                            Column { Text("DEVICE SPACE", color = palette.mutedText, style = MaterialTheme.typography.labelSmall); Text(formatBytes(freeStorage), color = palette.text, fontWeight = FontWeight.Bold) }
-                        }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        HomeActionButton(
+                            label = "Send",
+                            icon = Icons.Rounded.Send,
+                            accent = Accent,
+                            panel = Panel,
+                            modifier = Modifier.weight(1f),
+                            onClick = { page = "files" }
+                        )
+                        HomeActionButton(
+                            label = "Receive",
+                            icon = Icons.Rounded.MoveToInbox,
+                            accent = Accent,
+                            panel = Panel,
+                            modifier = Modifier.weight(1f),
+                            onClick = { page = "receive" }
+                        )
                     }
                 }
                 Card(
