@@ -1,5 +1,5 @@
 {
-  "version": "8.24",
+  "version": "8.30",
   "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/latest/download/app-release.apk",
-  "notes": "NEXORA 8.24 delivers the refreshed PHANTOM controls with dedicated action and dialog icons, numbered SIM selectors, rounded-square action tiles, improved navigation contrast, updated QR/connect controls, larger four-column app tiles, and removes the radar sweep animation."
+  "notes": "NEXORA 8.30 consolidates the latest Nexora and PHANTOM interface updates: Midnight Silver and Silver Frost themes, simplified icon-only PHANTOM navigation, dedicated DND and call-screening switches, redesigned call-forwarding action tiles, refined Ghost Mode and navigation icons, and the completed removal of Game Mode. Includes the existing WebRTC internet transfer and local Wi-Fi transfer features."
 }
