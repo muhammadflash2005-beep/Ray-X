@@ -53,7 +53,6 @@ class PhantomActivity : Activity() {
     private lateinit var ghostStatus: TextView
     private lateinit var ghostButton: Button
     private lateinit var destinationText: TextView
-    private lateinit var destinationButton: Button
     private lateinit var forwardingSetupButton: Button
     private lateinit var dndSetupButton: Button
     private lateinit var dndToggleButton: Button
@@ -304,49 +303,65 @@ class PhantomActivity : Activity() {
                     body.addView(empty, matchWrap())
                 } else {
                     // CALL FORWARDING
-                    heading("Call Forwarding", "Choose a contact, then manage forwarding separately for each detected SIM.")
-                    val destination = card()
-                    label(destination, "FORWARDING DESTINATION", 11f)
-                    val contactRow = LinearLayout(this).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                        setPadding(0, dp(8), 0, dp(8))
-                    }
-                    val contactIcon = ImageView(this).apply {
-                        setImageResource(android.R.drawable.ic_menu_myplaces)
-                        setColorFilter(accent)
-                        contentDescription = "Forwarding contact"
-                    }
-                    contactRow.addView(contactIcon, LinearLayout.LayoutParams(dp(42), dp(42)).apply {
-                        marginEnd = dp(12)
-                    })
-                    destinationText = TextView(this).apply {
-                        text = "No contact selected"
-                        textSize = 15f
-                        setTextColor(primaryText)
-                        setPadding(0, dp(4), 0, dp(4))
-                    }
-                    contactRow.addView(destinationText, LinearLayout.LayoutParams(0, -2, 1f))
-                    destination.addView(contactRow, matchWrap())
-                    destinationButton = action(destination, "Choose contact") { chooseForwardingContact() }
-                    body.addView(destination, matchWrap())
-
+                    heading("Call Forwarding", "")
                     val forwardingGrid = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
                     }
                     detectedSlots.forEach { sim ->
                         val simCard = card()
-                        label(simCard, "SIM $sim", 14f)
-                        simCard.addView(ImageView(this).apply {
-                            setImageDrawable(iconDrawable(PhantomIconCatalog.SIM, accent, dp(26)))
+                        val simTitle = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                        }
+                        simTitle.addView(ImageView(this).apply {
+                            setImageDrawable(iconDrawable(PhantomIconCatalog.SIM, accent, dp(22)))
                             contentDescription = "SIM $sim"
-                        }, LinearLayout.LayoutParams(dp(34), dp(34)))
-                        simCard.addView(createSimActionRow(sim), matchWrap())
+                        }, LinearLayout.LayoutParams(dp(26), dp(26)))
+                        label(simTitle, "SIM $sim", 13f)
+                        simCard.addView(simTitle, matchWrap())
+
+                        val actionGrid = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                        }
+                        val topRow = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER
+                        }
+                        val bottomRow = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER
+                        }
+                        topRow.addView(buildForwardingTile(
+                            "Choose contact", R.drawable.phantom_forward_contact
+                        ) { chooseForwardingContact() }, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
+                            marginEnd = dp(6)
+                            bottomMargin = dp(6)
+                        })
+                        topRow.addView(buildForwardingTile(
+                            "Set", R.drawable.phantom_forward_set
+                        ) { openForwardingMmi(sim, "activate") }, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
+                            bottomMargin = dp(6)
+                        })
+                        bottomRow.addView(buildForwardingTile(
+                            "Check", R.drawable.phantom_forward_check
+                        ) { launchGuidedForwarding(sim, "check") }, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
+                            marginEnd = dp(6)
+                        })
+                        bottomRow.addView(buildForwardingTile(
+                            "Cancel", R.drawable.phantom_forward_cancel
+                        ) { openForwardingMmi(sim, "cancel") }, LinearLayout.LayoutParams(0, dp(104), 1f))
+                        actionGrid.addView(topRow, matchWrap())
+                        actionGrid.addView(bottomRow, matchWrap())
+                        simCard.addView(actionGrid, LinearLayout.LayoutParams(-1, -2).apply {
+                            topMargin = dp(10)
+                        })
                         forwardingGrid.addView(simCard, LinearLayout.LayoutParams(-1, -2).apply {
                             bottomMargin = dp(8)
                         })
                     }
-                    body.addView(forwardingGrid, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+                    body.addView(forwardingGrid, LinearLayout.LayoutParams(-1, -2).apply {
+                        topMargin = dp(8)
+                    })
                     refreshDestinationUi()
 
                     // CALL BARRING
@@ -948,6 +963,41 @@ class PhantomActivity : Activity() {
             button.compoundDrawablePadding = dp(7)
             button.minHeight = dp(44)
         }
+    }
+
+    private fun buildForwardingTile(
+        title: String,
+        iconRes: Int,
+        onClick: () -> Unit
+    ): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        isClickable = true
+        isFocusable = true
+        contentDescription = title
+        setPadding(dp(5), dp(8), dp(5), dp(8))
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(18).toFloat()
+            setColor(surface)
+            setStroke(dp(1), blendThemeColor(accent, surface, 0.48f))
+        }
+        addView(ImageView(this@PhantomActivity).apply {
+            setImageDrawable(iconDrawable(iconRes, accent, dp(34)))
+            contentDescription = title
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        addView(TextView(this@PhantomActivity).apply {
+            text = title
+            textSize = 11.5f
+            gravity = Gravity.CENTER
+            maxLines = 2
+            includeFontPadding = false
+            setTextColor(primaryText)
+        }, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(7)
+        })
+        setOnClickListener { onClick() }
     }
 
     private fun createSimActionRow(sim: Int): LinearLayout {
