@@ -174,21 +174,37 @@ class PhantomActivity : Activity() {
         navigation = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(4))
+            setPadding(dp(4), dp(6), dp(4), dp(6))
             background = rounded(surface, dp(18))
         }
         listOf("Home", "Management", "DND", "Network", "Settings").forEach { page ->
-            val item = TextView(this).apply {
-                text = if (page == "Management") "Manage" else page
-                textSize = 11f
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                compoundDrawablePadding = dp(5)
-                setPadding(dp(3), dp(7), dp(3), dp(7))
-                setPhantomIcon(PhantomIconCatalog.navigation(page), accent, dp(25))
+                setPadding(dp(2), dp(5), dp(2), dp(5))
                 contentDescription = page
+                isClickable = true
+                isFocusable = true
                 setOnClickListener { showPage(page) }
+                val icon = ImageView(this@PhantomActivity).apply {
+                    setImageDrawable(iconDrawable(PhantomIconCatalog.navigation(page), accent, dp(26)))
+                    contentDescription = null
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                }
+                addView(icon, LinearLayout.LayoutParams(dp(28), dp(28)))
+                val caption = TextView(this@PhantomActivity).apply {
+                    text = if (page == "Management") "Manage" else page
+                    textSize = 10f
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    includeFontPadding = false
+                    setTextColor(secondaryText)
+                }
+                addView(caption, LinearLayout.LayoutParams(-1, dp(16)).apply {
+                    topMargin = dp(3)
+                })
             }
-            navigation.addView(item, LinearLayout.LayoutParams(0, dp(48), 1f))
+            navigation.addView(item, LinearLayout.LayoutParams(0, dp(58), 1f))
         }
         layout.addView(navigation, matchWrap())
         shell.addView(layout, FrameLayout.LayoutParams(
@@ -534,12 +550,17 @@ class PhantomActivity : Activity() {
         scroll.addView(body)
         pageHost.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         for (i in 0 until navigation.childCount) {
-            val item = navigation.getChildAt(i) as TextView
-            val selected = item.contentDescription == page
-            item.setTextColor(if (selected) accent else secondaryText)
-            item.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
-            item.setPhantomIcon(PhantomIconCatalog.navigation(page), if (selected) accent else secondaryText, dp(25))
-            item.background = if (selected) rounded(surface, dp(14)) else null
+            val item = navigation.getChildAt(i) as LinearLayout
+            val isCurrent = item.contentDescription == page
+            val icon = item.getChildAt(0) as ImageView
+            val caption = item.getChildAt(1) as TextView
+            val tint = if (isCurrent) accent else secondaryText
+            icon.setImageDrawable(iconDrawable(
+                PhantomIconCatalog.navigation(item.contentDescription.toString()), tint, dp(26)
+            ))
+            caption.setTextColor(tint)
+            caption.setTypeface(null, if (isCurrent) Typeface.BOLD else Typeface.NORMAL)
+            item.background = if (isCurrent) rounded(blendThemeColor(accent, surface, 0.82f), dp(12)) else null
         }
         if (page == "Home") {
             refreshRoleStatus()
