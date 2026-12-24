@@ -1072,6 +1072,39 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         }
                     }
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        modifier = Modifier.weight(1f).aspectRatio(1.15f).clickable {
+                            connectionMode = ConnectionMode.LOCAL
+                            page = "local"
+                        },
+                        color = Panel,
+                        shape = RoundedCornerShape(22.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Icon(Icons.Rounded.Wifi, contentDescription = "Local Wi-Fi transfer", tint = Accent, modifier = Modifier.size(30.dp))
+                            Spacer(Modifier.height(7.dp))
+                            Text("LOCAL WI-FI", color = palette.text, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.weight(1f).aspectRatio(1.15f).clickable { page = "internet" },
+                        color = Panel,
+                        shape = RoundedCornerShape(22.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Icon(Icons.Rounded.Public, contentDescription = "Internet transfer", tint = Accent, modifier = Modifier.size(30.dp))
+                            Spacer(Modifier.height(7.dp))
+                            Text("INTERNET", color = palette.text, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                        }
+                    }
+                }
             }
             if (page == "local") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1085,33 +1118,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 val reduceMotion = remember {
                     android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Surface(
-                        modifier = Modifier.weight(1f).aspectRatio(1.15f).clickable { connectionMode = ConnectionMode.LOCAL; page = "local" },
-                        color = Panel, shape = RoundedCornerShape(22.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
-                    ) {
-                        Column(Modifier.fillMaxSize().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Icon(Icons.Rounded.Wifi, "Local Wi-Fi transfer", tint = Accent, modifier = Modifier.size(30.dp))
-                            Spacer(Modifier.height(8.dp))
-                            Text("LOCAL WI-FI", color = palette.text, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                            Text("Nearby devices", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    Surface(
-                        modifier = Modifier.weight(1f).aspectRatio(1.15f).clickable { page = "internet" },
-                        color = Panel, shape = RoundedCornerShape(22.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
-                    ) {
-                        Column(Modifier.fillMaxSize().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Icon(Icons.Rounded.Public, "Internet transfer", tint = Accent, modifier = Modifier.size(30.dp))
-                            Spacer(Modifier.height(8.dp))
-                            Text("INTERNET", color = palette.text, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                            Text("Peer-to-peer", color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-
                 Card(shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
