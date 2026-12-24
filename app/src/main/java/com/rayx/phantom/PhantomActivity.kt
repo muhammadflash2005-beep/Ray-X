@@ -331,9 +331,11 @@ class PhantomActivity : Activity() {
                             orientation = LinearLayout.HORIZONTAL
                             gravity = Gravity.CENTER
                         }
-                        topRow.addView(buildForwardingTile(
+                        val contactTile = buildForwardingTile(
                             "Choose contact", R.drawable.phantom_forward_contact
-                        ) { chooseForwardingContact() }, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
+                        ) { chooseForwardingContact() }
+                        destinationText = contactTile.getChildAt(1) as TextView
+                        topRow.addView(contactTile, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
                             marginEnd = dp(6)
                             bottomMargin = dp(6)
                         })
@@ -1087,9 +1089,9 @@ class PhantomActivity : Activity() {
         val name = getSharedPreferences("phantom_settings", MODE_PRIVATE)
             .getString("forward_destination_name", null)
         destinationText.text = if (number.isNullOrBlank()) {
-            "No contact selected"
+            "Choose contact"
         } else {
-            (name ?: "Selected contact") + "\\n" + number
+            name?.takeIf { it.isNotBlank() } ?: "Contact selected"
         }
     }
 
