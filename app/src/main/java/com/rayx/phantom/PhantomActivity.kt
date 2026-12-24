@@ -37,7 +37,6 @@ import android.widget.ImageView
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
-import android.text.InputType
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -283,11 +282,11 @@ class PhantomActivity : Activity() {
                 control.addView(ghostButton, LinearLayout.LayoutParams(dp(248), dp(248)).apply {
                     gravity = Gravity.CENTER
                 })
-                label(control, "GHOST MODE REQUIRES VERIFIED CALL FORWARDING, CALL BARRING AND ANDROID CALL-SCREENING ACCESS.", 12f)
+                label(control, "GHOST MODE REQUIRES VERIFIED CALL FORWARDING AND ANDROID CALL-SCREENING ACCESS.", 12f)
                 body.addView(control, matchWrap())
             }
             "Management" -> {
-                heading("Management", "Manage call forwarding and network call restrictions for each detected SIM.")
+                heading("Management", "Manage call forwarding for each detected SIM.")
 
                 val detectedSlots = getDetectedSimSlots()
                 if (detectedSlots == null) {
@@ -300,7 +299,7 @@ class PhantomActivity : Activity() {
                 } else if (detectedSlots.isEmpty()) {
                     val empty = card()
                     label(empty, "NO SIM DETECTED", 13f)
-                    label(empty, "Insert a SIM card to manage call forwarding or call barring.", 12f)
+                    label(empty, "Insert a SIM card to manage call forwarding.", 12f)
                     body.addView(empty, matchWrap())
                 } else {
                     // CALL FORWARDING
@@ -367,136 +366,6 @@ class PhantomActivity : Activity() {
                     })
                     refreshDestinationUi()
 
-                    // CALL BARRING
-                    heading("Call Barring", "Check which SIMs are available and manage carrier restrictions.")
-                    val detected = card()
-                    label(detected, "DETECTED SIM CARDS · ${detectedSlots.size} detected", 11f)
-                    detectedSlots.forEach { sim ->
-                        val simLine = LinearLayout(this).apply {
-                            orientation = LinearLayout.HORIZONTAL
-                            gravity = Gravity.CENTER_VERTICAL
-                            setPadding(0, dp(5), 0, dp(5))
-                        }
-                        simLine.addView(ImageView(this).apply {
-                            setImageDrawable(iconDrawable(PhantomIconCatalog.SIM, accent, dp(22)))
-                            contentDescription = "SIM $sim"
-                        }, LinearLayout.LayoutParams(dp(26), dp(26)))
-                        label(simLine, "SIM $sim", 13f)
-                        val active = TextView(this).apply {
-                            text = "DETECTED"
-                            textSize = 11f
-                            setTextColor(accent)
-                            setTypeface(null, Typeface.BOLD)
-                            gravity = Gravity.END
-                        }
-                        simLine.addView(active, LinearLayout.LayoutParams(0, -2, 1f))
-                        detected.addView(simLine, matchWrap())
-                    }
-                    body.addView(detected, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-
-                    heading("Call Restrictions", "Select a restriction to enable, disable or check on a detected SIM.")
-                    var selectedBarringSim = detectedSlots.first()
-                    val selectedSimLabel = TextView(this).apply {
-                        text = "Selected SIM: SIM $selectedBarringSim"
-                        textSize = 13f
-                        setTextColor(primaryText)
-                        setTypeface(null, Typeface.BOLD)
-                    }
-                    val simPicker = LinearLayout(this).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                    }
-                    detectedSlots.forEach { sim ->
-                        val choose = Button(this).apply {
-                            text = "SIM $sim"
-                            isAllCaps = false
-                            textSize = 12f
-                            gravity = Gravity.CENTER
-                            setTextColor(primaryText)
-                            setPhantomIcon(PhantomIconCatalog.SIM, accent, dp(28))
-                            background = rounded(surface, dp(18))
-                            setOnClickListener {
-                                selectedBarringSim = sim
-                                selectedSimLabel.text = "Selected SIM: SIM $sim"
-                            }
-                        }
-                        simPicker.addView(choose, LinearLayout.LayoutParams(0, dp(96), 1f).apply {
-                            marginEnd = dp(8)
-                        })
-                    }
-                    body.addView(selectedSimLabel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-                    body.addView(simPicker, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
-
-                    val restrictionGrid = LinearLayout(this).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        weightSum = 4f
-                    }
-                    val restrictions = listOf(
-                        Triple("Incoming", "35", PhantomIconCatalog.restriction("Incoming")),
-                        Triple("Outgoing", "33", PhantomIconCatalog.restriction("Outgoing")),
-                        Triple("International", "331", PhantomIconCatalog.restriction("International")),
-                        Triple("Roaming", "351", PhantomIconCatalog.restriction("Roaming"))
-                    )
-                    restrictions.forEach { (title, code, iconRes) ->
-                        val item = LinearLayout(this).apply {
-                            orientation = LinearLayout.VERTICAL
-                            gravity = Gravity.CENTER
-                            setPadding(dp(3), dp(8), dp(3), dp(8))
-                            background = android.graphics.drawable.GradientDrawable().apply {
-                                setColor(0xFF1C1C22.toInt())
-                                cornerRadius = dp(12).toFloat()
-                                setStroke(dp(1), accent)
-                            }
-                            setOnClickListener {
-                                AlertDialog.Builder(this@PhantomActivity)
-                                    .setTitle(title + " calls · SIM $selectedBarringSim")
-                                    .setItems(arrayOf("Enable", "Check status", "Disable")) { _, which ->
-                                        val action = when (which) { 0 -> "enable"; 1 -> "check"; else -> "disable" }
-                                        requestCallBarring(code, action, selectedBarringSim)
-                                    }
-                                    .setNegativeButton("Cancel", null)
-                                    .show().also { decorateDialogActions(it) }
-                            }
-                        }
-                        item.addView(ImageView(this).apply {
-                            setImageDrawable(iconDrawable(iconRes, accent, dp(30)))
-                            contentDescription = "$title calls"
-                        }, LinearLayout.LayoutParams(-1, dp(44)))
-                        item.addView(TextView(this).apply {
-                            text = title
-                            textSize = 10f
-                            setTextColor(primaryText)
-                            gravity = Gravity.CENTER
-                        }, matchWrap())
-                        restrictionGrid.addView(item, LinearLayout.LayoutParams(0, dp(82), 1f).apply {
-                            marginEnd = dp(6)
-                        })
-                    }
-                    body.addView(restrictionGrid, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-                    val passwordHelpCard = card()
-                    label(passwordHelpCard, "CALL-BARRING PASSWORD", 11f)
-                    label(passwordHelpCard, "Need the password for this SIM? PHANTOM can guide you through getting it reset by your network or changing it if you already know the current password.", 12f)
-                    action(passwordHelpCard, "Get / reset password") {
-                        showCallBarringPasswordHelp(selectedBarringSim)
-                    }
-                    body.addView(passwordHelpCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-
-                    val checkAllCard = card()
-                    action(checkAllCard, "Check all restrictions") {
-                        AlertDialog.Builder(this@PhantomActivity)
-                            .setTitle("Check restrictions · SIM $selectedBarringSim")
-                            .setMessage("PHANTOM must submit each carrier status code separately. The dialler will open for incoming-call barring first. Repeat for outgoing, international and roaming restrictions, and read each carrier response.")
-                            .setPositiveButton("Check incoming") { _, _ ->
-                                launchCallBarringDialler("35", "check", selectedBarringSim, null)
-                            }
-                            .setNegativeButton("Cancel", null)
-                            .show().also { decorateDialogActions(it) }
-                    }
-                    body.addView(checkAllCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-                    val note = card()
-                    label(note, "CARRIER CONFIRMATION REQUIRED", 11f)
-                    label(note, "These are network-level services. PHANTOM opens the dialler with the carrier code; select the correct SIM and submit it. The carrier's response determines whether a restriction is active.", 12f)
-                    body.addView(note, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
                 }
             }
             "DND" -> {
@@ -616,166 +485,6 @@ class PhantomActivity : Activity() {
             null
         } catch (_: Exception) {
             emptyList()
-        }
-    }
-
-    private fun chooseBarringSim(serviceCode: String, action: String) {
-        val detectedSlots = getDetectedSimSlots()
-        if (detectedSlots == null || detectedSlots.isEmpty()) {
-            AlertDialog.Builder(this)
-                .setMessage(if (detectedSlots == null) "Allow phone-state permission to detect installed SIMs first." else "No active SIM detected.")
-                .setPositiveButton("OK", null)
-                .show().also { decorateDialogActions(it) }
-            return
-        }
-        val options = detectedSlots.map { "SIM $it" }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Choose detected SIM")
-            .setItems(options) { _, which ->
-                requestCallBarring(serviceCode, action, detectedSlots[which])
-            }
-            .setNegativeButton("Cancel", null)
-            .show().also { decorateDialogActions(it) }
-    }
-
-    private fun requestCallBarring(serviceCode: String, action: String, sim: Int) {
-        if (action == "check") {
-            launchCallBarringDialler(serviceCode, action, sim, null)
-            return
-        }
-        val passwordInput = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            hint = "Carrier call-barring password"
-            setSingleLine(true)
-        }
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(8), dp(22), 0)
-            addView(passwordInput, matchWrap())
-            addView(TextView(this@PhantomActivity).apply {
-                text = "This password is supplied by your mobile operator. Nexora will use it only to prepare this request and will not save it."
-                textSize = 12f
-                setTextColor(secondaryText)
-                setPadding(0, dp(8), 0, 0)
-            }, matchWrap())
-        }
-        AlertDialog.Builder(this)
-            .setTitle(if (action == "enable") "Enable call barring" else "Disable call barring")
-            .setMessage("Enter the call-barring password for SIM $sim. Leave it blank only if your carrier says no password is required.")
-            .setView(content)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Continue") { _, _ ->
-                val password = passwordInput.text?.toString()?.trim().orEmpty()
-                launchCallBarringDialler(serviceCode, action, sim, password)
-            }
-            .show().also { decorateDialogActions(it) }
-    }
-
-    private fun showCallBarringPasswordHelp(sim: Int) {
-        AlertDialog.Builder(this)
-            .setTitle("Call-barring password · SIM $sim")
-            .setMessage(
-                "The password is controlled by your mobile network and cannot be read from Android or the SIM.\\n\\n" +
-                "Forgot it? Contact your network operator and ask them to provide or reset the call-barring password for SIM $sim. They may verify your account first.\\n\\n" +
-                "Already know the current password? You can change it using the carrier's call-barring password-change request. Network support and the exact procedure may vary."
-            )
-            .setPositiveButton("Change known password") { _, _ ->
-                showChangeBarringPasswordDialog(sim)
-            }
-            .setNegativeButton("Close", null)
-            .show().also { decorateDialogActions(it) }
-    }
-
-    private fun showChangeBarringPasswordDialog(sim: Int) {
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(8), dp(22), 0)
-        }
-        val oldPassword = EditText(this).apply {
-            hint = "Current password"
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            setSingleLine(true)
-        }
-        val newPassword = EditText(this).apply {
-            hint = "New password"
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            setSingleLine(true)
-        }
-        val confirmPassword = EditText(this).apply {
-            hint = "Confirm new password"
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            setSingleLine(true)
-        }
-        content.addView(oldPassword, matchWrap())
-        content.addView(newPassword, matchWrap())
-        content.addView(confirmPassword, matchWrap())
-        AlertDialog.Builder(this)
-            .setTitle("Change barring password · SIM $sim")
-            .setMessage("This sends the standard GSM call-barring password-change request. Your carrier must support it.")
-            .setView(content)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Open dialler", null)
-            .create().apply {
-                setOnShowListener {
-                    getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                        val oldValue = oldPassword.text?.toString()?.trim().orEmpty()
-                        val newValue = newPassword.text?.toString()?.trim().orEmpty()
-                        val confirmValue = confirmPassword.text?.toString()?.trim().orEmpty()
-                        if (oldValue.isBlank() || newValue.isBlank() || newValue != confirmValue) {
-                            AlertDialog.Builder(this@PhantomActivity)
-                                .setMessage("Enter the current password and matching new-password fields.")
-                                .setPositiveButton("OK", null)
-                                .show().also { decorateDialogActions(it) }
-                            return@setOnClickListener
-                        }
-                        val code = "**03*330*$oldValue*$newValue*$newValue#"
-                        try {
-                            startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", code, null)))
-                            dismiss()
-                            AlertDialog.Builder(this@PhantomActivity)
-                                .setMessage("Dialler opened. Select SIM $sim and submit the request. The carrier confirms whether the password was changed.")
-                                .setPositiveButton("OK", null)
-                                .show().also { decorateDialogActions(it) }
-                        } catch (error: Exception) {
-                            AlertDialog.Builder(this@PhantomActivity)
-                                .setMessage("Could not open the dialler: " + (error.message ?: "unknown error"))
-                                .setPositiveButton("OK", null)
-                                .show().also { decorateDialogActions(it) }
-                        }
-                    }
-                }
-            }.also {
-                it.show()
-                decorateDialogActions(it)
-            }
-    }
-
-    private fun launchCallBarringDialler(serviceCode: String, action: String, sim: Int, password: String?) {
-        if (action != "check" && password.isNullOrBlank()) {
-            AlertDialog.Builder(this)
-                .setMessage("Enter the call-barring password supplied by your mobile operator. Nexora cannot guess or reset this password.")
-                .setPositiveButton("OK", null)
-                .show().also { decorateDialogActions(it) }
-            return
-        }
-        val dialString = when (action) {
-            "enable" -> "*$serviceCode*$password#"
-            "disable" -> "#$serviceCode*$password#"
-            else -> "*#$serviceCode#"
-        }
-        val intent = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", dialString, null))
-        try {
-            startActivity(intent)
-            AlertDialog.Builder(this)
-                .setTitle("SIM $sim request ready")
-                .setMessage("The dialler is open with the carrier code. Confirm SIM $sim, then press Call to submit it. Nexora cannot read the carrier's response automatically, so check the network message before assuming the restriction changed.")
-                .setPositiveButton("Got it", null)
-                .show().also { decorateDialogActions(it) }
-        } catch (error: Exception) {
-            AlertDialog.Builder(this)
-                .setMessage("Could not open the carrier dialler: " + (error.message ?: "unknown error"))
-                .setPositiveButton("OK", null)
-                .show().also { decorateDialogActions(it) }
         }
     }
 
