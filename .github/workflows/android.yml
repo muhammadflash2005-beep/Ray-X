@@ -1,8 +1,6 @@
 name: NEXORA signed release
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 permissions:
   contents: write
 # Serialize publishing so simultaneous pushes cannot race on the same version tag/release asset.
@@ -11,7 +9,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publish-release]')
     runs-on: ubuntu-latest
     env:
       FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
