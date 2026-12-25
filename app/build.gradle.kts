@@ -13,8 +13,8 @@ android {
         applicationId = "com.rayx"
         minSdk = 26
         targetSdk = 35
-        versionCode = 58
-        versionName = "8.31"
+        versionCode = 59
+        versionName = "8.32"
     }
 
     signingConfigs {
