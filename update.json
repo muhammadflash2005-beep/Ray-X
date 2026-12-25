@@ -1,5 +1,5 @@
 {
-  "version": "8.31",
+  "version": "8.32",
   "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/latest/download/app-release.apk",
-  "notes": "NEXORA 8.31 restores the home-screen navigation for both transfer methods: Local Wi-Fi transfer and Internet peer-to-peer transfer now have separate entry points and dedicated pages. Existing local Wi-Fi and WebRTC transfer implementations are retained. Includes the latest PHANTOM and interface updates."
+  "notes": "NEXORA 8.32 carries forward the restored Local Wi-Fi and Internet peer-to-peer transfer entry points and dedicated pages, alongside the latest PHANTOM and interface updates. The official Nexora icon artwork is now included in the repository branding assets."
 }
