@@ -50,6 +50,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Apps
@@ -1740,7 +1741,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             Text("MEDIA LIBRARY", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                             Text("${selectedTransferItems.keys.count { it.startsWith("media:") }} selected", color = Accent, style = MaterialTheme.typography.labelSmall)
                         }
-                        Text("Select multiple images, videos or audio tracks. Tap a selected item again to remove it.", style = MaterialTheme.typography.bodySmall)
+                        Text("Select multiple images, videos or audio tracks using the check buttons on each item.", style = MaterialTheme.typography.bodySmall)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                             listOf("Images", "Videos", "Audio").forEach { category ->
                                 val chosen = mediaCategory == category
@@ -2195,7 +2196,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     Button(onClick = { if (page == "apps") showUninstallConfirm = true else showMediaDeleteConfirm = true }, enabled = !busy,
                         modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(18.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB3261E), contentColor = Color.White)) {
-                        Icon(Icons.Rounded.FolderOpen, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("DELETE")
+                        Icon(Icons.Rounded.Delete, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("DELETE")
                     }
                 }
             } else if (selectedTransferItems.isNotEmpty()) {
