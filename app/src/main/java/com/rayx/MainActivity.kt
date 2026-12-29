@@ -1802,10 +1802,12 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }
                         } else if (browserGrid) {
                             androidx.compose.foundation.lazy.grid.LazyVerticalGrid(columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(5), modifier = Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(visibleMedia, key = { it.uri.toString() }) { item ->
-                                    val key = "media:" + item.uri
-                                    val chosen = selectedTransferItems.containsKey(key)
-                                    MediaGridTile(item = item, isVideo = mediaCategory == "Videos", onClick = { if (selectionMode) toggleSelection(SelectedTransferItem(key, item.name, item.uri)) else if (mediaCategory == "Images") selectedImagePreview = item else activePlayerItem = item }, isSelected = chosen, onToggleSelection = { toggleSelection(SelectedTransferItem(key, item.name, item.uri)) })
+                                itemsIndexed(visibleMedia, key = { _, item -> item.uri.toString() }) { index, item ->
+                                    NexoraStaggeredItem(index) {
+                                        val key = "media:" + item.uri
+                                        val chosen = selectedTransferItems.containsKey(key)
+                                        MediaGridTile(item = item, isVideo = mediaCategory == "Videos", onClick = { if (selectionMode) toggleSelection(SelectedTransferItem(key, item.name, item.uri)) else if (mediaCategory == "Images") selectedImagePreview = item else activePlayerItem = item }, isSelected = chosen, onToggleSelection = { toggleSelection(SelectedTransferItem(key, item.name, item.uri)) })
+                                    }
                                 }
                             }
                         } else {
@@ -2332,9 +2334,23 @@ private fun MediaGridTile(modifier: Modifier = Modifier, item: MediaItemInfo, is
             if (loaded != null) { RayXMediaThumbnailCache.put(item.uri, loaded); thumbnail = loaded }
         }
     }
+    val palette = LocalRayXPalette.current
+    val selectionTint by androidx.compose.animation.animateColorAsState(
+        targetValue = if (isSelected) palette.accent.copy(alpha = 0.16f) else palette.panel,
+        animationSpec = tween(180),
+        label = "media-selection-surface"
+    )
+    val edgeProgress by animateFloatAsState(if (isSelected) 1f else 0f, animationSpec = tween(200), label = "media-selection-edge")
     Column(
         modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)
-            .background(if (isSelected) Color(0x3355D6C8) else LocalRayXPalette.current.panel).padding(3.dp),
+            .background(selectionTint)
+            .drawBehind {
+                if (edgeProgress > 0f) drawRoundRect(
+                    color = palette.accent.copy(alpha = edgeProgress * 0.9f),
+                    style = Stroke(width = 1.4.dp.toPx()),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx())
+                )
+            }.padding(3.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small).background(Color.Black.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
