@@ -1587,7 +1587,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             selectedTransferItems = next
                             selectionMode = true
                         }, enabled = installedApps.isNotEmpty() && !busy, modifier = Modifier.fillMaxWidth()) { Text("SELECT ALL APPS") }
-                        if (appsLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Accent)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("INSTALLED APPS", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                         Text("Tap to select • Long press for info", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
