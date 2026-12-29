@@ -1045,8 +1045,14 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         shape = RoundedCornerShape(22.dp),
                         border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            HomeGhostIcon(accent = Accent, cutout = Panel, modifier = Modifier.size(28.dp))
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            HomeGhostIcon(accent = Accent, cutout = Panel, modifier = Modifier.size(24.dp))
+                            Spacer(Modifier.height(7.dp))
+                            Text("PHANTOM", color = palette.text, fontWeight = FontWeight.Bold, fontSize = 10.sp, textAlign = TextAlign.Center, maxLines = 1)
                         }
                     }
                     Surface(
@@ -1055,11 +1061,17 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         shape = RoundedCornerShape(22.dp),
                         border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(42.dp)) {
-                                Icon(Icons.Rounded.Laptop, contentDescription = null, tint = Accent, modifier = Modifier.size(27.dp).align(Alignment.TopStart))
-                                Icon(Icons.Rounded.Smartphone, contentDescription = "Connect PC to phone", tint = Accent, modifier = Modifier.size(16.dp).align(Alignment.BottomEnd))
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.Rounded.Laptop, contentDescription = "Computer", tint = Accent, modifier = Modifier.size(23.dp).align(Alignment.TopStart))
+                                Icon(Icons.Rounded.Smartphone, contentDescription = "Phone", tint = Accent, modifier = Modifier.size(14.dp).align(Alignment.BottomEnd))
                             }
+                            Spacer(Modifier.height(7.dp))
+                            Text("CONNECT TO PC", color = palette.text, fontWeight = FontWeight.Bold, fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 1)
                         }
                     }
                     Surface(
@@ -1068,8 +1080,14 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         shape = RoundedCornerShape(22.dp),
                         border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Image(painter = painterResource(id = R.drawable.phone_replicate_icon), contentDescription = "Phone Replicate", modifier = Modifier.size(36.dp))
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Image(painter = painterResource(id = R.drawable.phone_replicate_icon), contentDescription = "Phone Replicate", modifier = Modifier.size(30.dp))
+                            Spacer(Modifier.height(7.dp))
+                            Text("PHONE REPLICATE", color = palette.text, fontWeight = FontWeight.Bold, fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 1)
                         }
                     }
                 }
