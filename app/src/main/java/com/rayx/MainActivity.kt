@@ -322,6 +322,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var scanStatus by remember { mutableStateOf("Looking for NEXORA devices…") }
     var isScanning by remember { mutableStateOf(false) }
     var showConnectionHelp by remember { mutableStateOf(false) }
+    var showSendConnectionChoice by remember { mutableStateOf(false) }
+    var pendingSettingsAction by remember { mutableStateOf("") }
     var showMyQrSheet by remember { mutableStateOf(false) }
     var showQrScanner by remember { mutableStateOf(false) }
     var cameraPermissionDenied by remember { mutableStateOf(false) }
@@ -381,6 +383,13 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var updateStatus by remember { mutableStateOf("Checking for updates keeps NEXORA current.") }
     var latestUpdate by remember { mutableStateOf<RayXUpdate?>(null) }
     val scope = rememberCoroutineScope()
+    val connectionSettingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        when (pendingSettingsAction) {
+            "send_wifi", "send_hotspot" -> { page = "local"; showMyQrSheet = true; status = "Connection QR is ready. Ask the other device to scan it." }
+            "receive_wifi" -> { page = "receive"; status = "Wi-Fi settings closed. Scanning for nearby NEXORA devices…" }
+        }
+        pendingSettingsAction = ""
+    }
     val qrCameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) { cameraPermissionDenied = false; showQrScanner = true }
         else { cameraPermissionDenied = true; showQrScanner = false }
@@ -732,7 +741,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
         } else onDispose { }
     }
     LaunchedEffect(connectionMode, page) {
-        if (page == "home" || page == "share") {
+        if (page == "home" || page == "share" || page == "receive") {
             while (true) {
                 isScanning = true
                 try {
@@ -1025,7 +1034,13 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             accent = Accent,
                             panel = Panel,
                             modifier = Modifier.weight(1f),
-                            onClick = { page = "receive" }
+                            onClick = {
+                val wifiEnabled = runCatching { (context.applicationContext.getSystemService(android.content.Context.WIFI_SERVICE) as android.net.wifi.WifiManager).isWifiEnabled }.getOrDefault(false)
+                if (ip.isBlank() && !wifiEnabled) {
+                    pendingSettingsAction = "receive_wifi"
+                    connectionSettingsLauncher.launch(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))
+                } else page = "receive"
+            }
                         )
                     }
                 }
@@ -1384,6 +1399,32 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         dismissButton = { TextButton(onClick = { scannedHotspot = null }) { Text("CLOSE") } }
                     )
                 }
+                if (showSendConnectionChoice) {
+                    AlertDialog(
+                        onDismissRequest = { showSendConnectionChoice = false },
+                        title = { Text("Choose a local connection") },
+                        text = { Text("Choose how this phone will connect before creating its pairing QR code.") },
+                        confirmButton = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    showSendConnectionChoice = false
+                                    pendingSettingsAction = "send_wifi"
+                                    connectionSettingsLauncher.launch(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Icon(Icons.Rounded.Wifi, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("WI-FI TRANSFER")
+                                }
+                                OutlinedButton(onClick = {
+                                    showSendConnectionChoice = false
+                                    pendingSettingsAction = "send_hotspot"
+                                    connectionSettingsLauncher.launch(Intent("android.settings.TETHER_SETTINGS"))
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Icon(Icons.Rounded.Router, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("HOTSPOT TO WI-FI TRANSFER")
+                                }
+                            }
+                        },
+                        dismissButton = { TextButton(onClick = { showSendConnectionChoice = false }) { Text("CANCEL") } }
+                    )
+                }
                 if (cameraPermissionDenied) {
                     AlertDialog(onDismissRequest = { cameraPermissionDenied = false }, title = { Text("Camera permission needed") },
                         text = { Text("NEXORA uses the camera only to scan another device's pairing QR. You can still connect by entering the receiver IP manually below.") },
@@ -1465,6 +1506,30 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text("Receive files", color = palette.text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text("Keep NEXORA open while another device connects and sends files.", color = palette.mutedText, style = MaterialTheme.typography.bodyMedium)
+                    Text(if (isScanning) "SCANNING FOR NEARBY DEVICES…" else scanStatus, color = Accent, style = MaterialTheme.typography.labelMedium)
+                    discoveredDevices.forEach { device ->
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).clickable {
+                            connectionMode = device.mode
+                            ip = device.ip
+                            connectingIp = device.ip
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) { DeviceDiscovery.connect(device.ip, device.mode) }
+                                if (result.accepted) {
+                                    ip = result.peerIp
+                                    connectedName = result.name.ifBlank { device.name }
+                                    localPeerPrefs.edit().putString("ip", result.peerIp).putString("name", connectedName).putBoolean("session_active", true).apply()
+                                    savedPeers = savePeer(localPeerPrefs, device.mode, result.peerIp, connectedName)
+                                    status = "Connected to " + connectedName + ". Ready to receive."
+                                } else status = result.message
+                                connectingIp = ""
+                            }
+                        }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Smartphone, contentDescription = null, tint = Accent)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) { Text(device.name, color = palette.text, fontWeight = FontWeight.SemiBold); Text(device.ip, color = palette.mutedText, style = MaterialTheme.typography.labelSmall) }
+                            Text(if (connectingIp == device.ip) "CONNECTING…" else "CONNECT", color = Accent, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                     Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
                         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Rounded.CallReceived, contentDescription = null, tint = Accent, modifier = Modifier.size(42.dp))
@@ -2164,7 +2229,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 116.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Button(onClick = {
                         val queue = selectedTransferItems.values.toList()
-                        if (ip.isBlank()) { page = "home"; status = "Connect to a recipient before sending the selected items." }
+                        if (ip.isBlank()) { showSendConnectionChoice = true }
                         else if (!busy && queue.isNotEmpty()) {
                             try {
                                 context.getSharedPreferences(OutgoingTransferService.PREFS, android.content.Context.MODE_PRIVATE).edit().putBoolean("active", true).putFloat("progress", 0f).putString("message", "Preparing selected files…").apply()
@@ -2208,7 +2273,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         TextButton(onClick = { selectedTransferItems = emptyMap(); selectionMode = false }, enabled = !busy) { Text("CLEAR") }
                         Button(onClick = {
                             val queue = selectedTransferItems.values.toList()
-                            if (ip.isBlank()) { page = "home"; status = "Connect to a recipient before sending the selected items." }
+                            if (ip.isBlank()) { showSendConnectionChoice = true }
                             else if (!busy && queue.isNotEmpty()) {
                                 try {
                                     context.getSharedPreferences(OutgoingTransferService.PREFS, android.content.Context.MODE_PRIVATE)
