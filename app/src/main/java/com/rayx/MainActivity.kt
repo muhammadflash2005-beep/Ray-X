@@ -896,6 +896,32 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     dismissButton = { TextButton(onClick = { filePendingDelete = null }) { Text("CANCEL") } }
                 )
             }
+                if (showSendConnectionChoice) {
+                    AlertDialog(
+                        onDismissRequest = { showSendConnectionChoice = false },
+                        title = { Text("Choose a local connection") },
+                        text = { Text("Choose how this phone will connect before creating its pairing QR code.") },
+                        confirmButton = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    showSendConnectionChoice = false
+                                    pendingSettingsAction = "send_wifi"
+                                    connectionSettingsLauncher.launch(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Icon(Icons.Rounded.Wifi, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("WI-FI TRANSFER")
+                                }
+                                OutlinedButton(onClick = {
+                                    showSendConnectionChoice = false
+                                    pendingSettingsAction = "send_hotspot"
+                                    connectionSettingsLauncher.launch(Intent("android.settings.TETHER_SETTINGS"))
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Icon(Icons.Rounded.Router, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("HOTSPOT TO WI-FI TRANSFER")
+                                }
+                            }
+                        },
+                        dismissButton = { TextButton(onClick = { showSendConnectionChoice = false }) { Text("CANCEL") } }
+                    )
+                }
             if (page == "settings") {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1398,32 +1424,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }) { Text(if (hotspotWifiJoined) "CONTINUE" else "OPEN WI-FI SETTINGS") }
                         },
                         dismissButton = { TextButton(onClick = { scannedHotspot = null }) { Text("CLOSE") } }
-                    )
-                }
-                if (showSendConnectionChoice) {
-                    AlertDialog(
-                        onDismissRequest = { showSendConnectionChoice = false },
-                        title = { Text("Choose a local connection") },
-                        text = { Text("Choose how this phone will connect before creating its pairing QR code.") },
-                        confirmButton = {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = {
-                                    showSendConnectionChoice = false
-                                    pendingSettingsAction = "send_wifi"
-                                    connectionSettingsLauncher.launch(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))
-                                }, modifier = Modifier.fillMaxWidth()) {
-                                    Icon(Icons.Rounded.Wifi, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("WI-FI TRANSFER")
-                                }
-                                OutlinedButton(onClick = {
-                                    showSendConnectionChoice = false
-                                    pendingSettingsAction = "send_hotspot"
-                                    connectionSettingsLauncher.launch(Intent("android.settings.TETHER_SETTINGS"))
-                                }, modifier = Modifier.fillMaxWidth()) {
-                                    Icon(Icons.Rounded.Router, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("HOTSPOT TO WI-FI TRANSFER")
-                                }
-                            }
-                        },
-                        dismissButton = { TextButton(onClick = { showSendConnectionChoice = false }) { Text("CANCEL") } }
                     )
                 }
                 if (cameraPermissionDenied) {
