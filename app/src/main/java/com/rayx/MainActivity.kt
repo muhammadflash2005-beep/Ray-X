@@ -253,9 +253,8 @@ private fun HomeActionButton(
 }
 
 @Composable
-private fun BrowserTools(query: String, onQuery: (String) -> Unit, sort: String, onSort: (String) -> Unit, ascending: Boolean, onAscending: (Boolean) -> Unit, grid: Boolean, onGrid: (Boolean) -> Unit, accent: Color, showView: Boolean = true) {
+private fun BrowserTools(sort: String, onSort: (String) -> Unit, ascending: Boolean, onAscending: (Boolean) -> Unit, grid: Boolean, onGrid: (Boolean) -> Unit, accent: Color, showView: Boolean = true) {
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        OutlinedTextField(value = query, onValueChange = onQuery, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search…") })
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             listOf("Name", "Size", "Date").forEach { option ->
                 FilterChip(selected = sort == option, onClick = { onSort(option) }, label = { Text(option) })
@@ -359,7 +358,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     val mediaPlayer = remember(context) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build() }
     DisposableEffect(mediaPlayer) { onDispose { mediaPlayer.release() } }
     var mediaCategory by remember { mutableStateOf("Images") }
-    var browserQuery by remember { mutableStateOf("") }
     var browserSort by remember { mutableStateOf("Name") }
     var browserAscending by remember { mutableStateOf(true) }
     var browserGrid by remember { mutableStateOf(true) }
@@ -587,10 +585,15 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     }
     LaunchedEffect(page) {
         if (page == "contacts" && contactsGranted) { contacts = withContext(Dispatchers.IO) { queryRayXContacts(context) }; contactsStatus = contacts.size.toString() + " contacts found." }
-        if (page == "apps" && installedApps.isEmpty() && !appsLoading) {
-            appsLoading = true
-            installedApps = withContext(Dispatchers.IO) { loadInstalledAppsCached(context, false) }
-            appsLoading = false
+        if (page == "apps") {
+            while (page == "apps") {
+                if (!appsLoading) {
+                    appsLoading = true
+                    installedApps = withContext(Dispatchers.IO) { loadInstalledAppsCached(context, true) }
+                    appsLoading = false
+                }
+                delay(60_000)
+            }
         }
     }
 
@@ -1569,7 +1572,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("APPS", color = Accent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         }
-                        Text("Apps refresh automatically every 2 hours.", style = MaterialTheme.typography.bodySmall, color = palette.mutedText)
+                        Text("Apps refresh automatically every minute.", style = MaterialTheme.typography.bodySmall, color = palette.mutedText)
                         val lastAppScan = context.getSharedPreferences("rayx_app_library", android.content.Context.MODE_PRIVATE).getLong("last_scan_at", 0L)
                         Text(if (lastAppScan > 0L) "${installedApps.size} apps • Last scan: " + java.text.SimpleDateFormat("dd MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(lastAppScan)) else "${installedApps.size} apps • First scan pending", color = Accent, style = MaterialTheme.typography.labelSmall)
                         if (selectedTransferItems.keys.any { it.startsWith("app:") }) OutlinedButton(onClick = {
@@ -1589,8 +1592,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         Text("INSTALLED APPS", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                         Text("Tap to select • Long press for info", color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
                     }
-                        BrowserTools(query = browserQuery, onQuery = { browserQuery = it }, sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = browserGrid, onGrid = { browserGrid = it }, accent = Accent)
-                        val userApps = installedApps.filter { !it.isSystem }.filter { it.label.contains(browserQuery, true) || it.packageName.contains(browserQuery, true) }.let { list -> if (browserSort == "Size") list.sortedBy { it.apkSize }.let { if (browserAscending) it else it.reversed() } else list.sortedBy { it.label.lowercase() }.let { if (browserAscending) it else it.reversed() } }
+                        BrowserTools(sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = browserGrid, onGrid = { browserGrid = it }, accent = Accent)
+                        val userApps = installedApps.filter { !it.isSystem }.let { list -> if (browserSort == "Size") list.sortedBy { it.apkSize }.let { if (browserAscending) it else it.reversed() } else list.sortedBy { it.label.lowercase() }.let { if (browserAscending) it else it.reversed() } }
                         if (!browserGrid) {
                             userApps.forEach { app ->
                                 val key = "app:" + app.packageName
@@ -1718,8 +1721,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             Button(onClick = { contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS) }) { Text("ALLOW CONTACTS ACCESS") }
                         } else {
                             Text(contactsStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                            BrowserTools(query = browserQuery, onQuery = { browserQuery = it }, sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = false, onGrid = { }, accent = Accent, showView = false)
-                            val shown = contacts.filter { it.name.contains(browserQuery, true) || it.phone.contains(browserQuery, true) }.let { list -> if (browserSort == "Date") list else list.sortedBy { it.name.lowercase() }.let { if (browserAscending) it else it.reversed() } }
+                            BrowserTools(sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = false, onGrid = { }, accent = Accent, showView = false)
+                            val shown = contacts.let { list -> if (browserSort == "Date") list else list.sortedBy { it.name.lowercase() }.let { if (browserAscending) it else it.reversed() } }
                             shown.forEach { contact ->
                                 val key = "contact:" + contact.id
                                 val chosen = selectedTransferItems.containsKey(key)
@@ -1759,8 +1762,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }, modifier = Modifier.fillMaxWidth()) { Text("GRANT MEDIA ACCESS") }
                         }
                         Text(mediaStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                        BrowserTools(query = browserQuery, onQuery = { browserQuery = it }, sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = browserGrid, onGrid = { browserGrid = it }, accent = Accent)
-                        val visibleMedia = mediaItems.filter { it.name.contains(browserQuery, true) || it.mime.contains(browserQuery, true) }.let { list -> when (browserSort) { "Size" -> list.sortedBy { it.size }; "Date" -> list.sortedBy { it.modified }; else -> list.sortedBy { it.name.lowercase() } }.let { if (browserAscending) it else it.reversed() } }
+                        BrowserTools(sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = browserGrid, onGrid = { browserGrid = it }, accent = Accent)
+                        val visibleMedia = mediaItems.let { list -> when (browserSort) { "Size" -> list.sortedBy { it.size }; "Date" -> list.sortedBy { it.modified }; else -> list.sortedBy { it.name.lowercase() } }.let { if (browserAscending) it else it.reversed() } }
                         OutlinedButton(onClick = {
                             val next = selectedTransferItems.toMutableMap()
                             visibleMedia.forEach { item ->
@@ -1842,8 +1845,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("INTERNAL STORAGE", color = Accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(folderStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                        BrowserTools(query = browserQuery, onQuery = { browserQuery = it }, sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = false, onGrid = { }, accent = Accent, showView = false)
-                        val shownFiles = folderItems.filter { it.name.contains(browserQuery, true) }.let { list -> when (browserSort) { "Size" -> list.sortedBy { it.size }; "Date" -> list.sortedBy { it.modified }; else -> list.sortedBy { it.name.lowercase() } }.let { if (browserAscending) it else it.reversed() } }
+                        BrowserTools(sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = false, onGrid = { }, accent = Accent, showView = false)
+                        val shownFiles = folderItems.let { list -> when (browserSort) { "Size" -> list.sortedBy { it.size }; "Date" -> list.sortedBy { it.modified }; else -> list.sortedBy { it.name.lowercase() } }.let { if (browserAscending) it else it.reversed() } }
                         OutlinedButton(onClick = {
                             val next = selectedTransferItems.toMutableMap()
                             shownFiles.forEach { item ->
