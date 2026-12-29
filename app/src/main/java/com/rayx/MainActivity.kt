@@ -866,24 +866,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 )
             }
             if (page == "settings") {
-            Surface(
-                color = Panel,
-                shape = RoundedCornerShape(20.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.65f)),
-                modifier = Modifier
-                    .size(88.dp)
-                    .clickable {
-                        context.startActivity(Intent(context, com.rayx.phantom.PhantomActivity::class.java))
-                    }
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    HomeGhostIcon(
-                        accent = Accent,
-                        cutout = Panel,
-                        modifier = Modifier.size(44.dp)
-                    )
-                }
-            }
             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("APPEARANCE", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
