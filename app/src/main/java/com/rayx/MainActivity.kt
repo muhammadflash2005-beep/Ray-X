@@ -2247,17 +2247,26 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
 }
 }
 
+private object RayXMediaThumbnailCache {
+    private val thumbnails = android.util.LruCache<String, android.graphics.Bitmap>(12 * 1024)
+    @Synchronized fun get(uri: Uri): android.graphics.Bitmap? = thumbnails.get(uri.toString())
+    @Synchronized fun put(uri: Uri, bitmap: android.graphics.Bitmap) {
+        val sizeKb = (bitmap.byteCount / 1024).coerceAtLeast(1)
+        if (sizeKb <= 12 * 1024) thumbnails.put(uri.toString(), bitmap)
+    }
+}
 @Composable
 private fun MediaGridTile(modifier: Modifier = Modifier, item: MediaItemInfo, isVideo: Boolean, onClick: () -> Unit, isSelected: Boolean = false, onToggleSelection: (() -> Unit)? = null) {
     val context = LocalContext.current
     var thumbnail by remember(item.uri) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(item.uri) {
-        thumbnail = withContext(Dispatchers.IO) {
-            try {
-                if (android.os.Build.VERSION.SDK_INT >= 29) {
-                    context.contentResolver.loadThumbnail(item.uri, android.util.Size(160, 160), null)
-                } else null
-            } catch (_: Exception) { null }
+        thumbnail = RayXMediaThumbnailCache.get(item.uri)
+        if (thumbnail == null) {
+            val loaded = withContext(Dispatchers.IO) {
+                try { if (android.os.Build.VERSION.SDK_INT >= 29) context.contentResolver.loadThumbnail(item.uri, android.util.Size(160, 160), null) else null }
+                catch (_: Exception) { null }
+            }
+            if (loaded != null) { RayXMediaThumbnailCache.put(item.uri, loaded); thumbnail = loaded }
         }
     }
     Column(
