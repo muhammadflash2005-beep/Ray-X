@@ -252,21 +252,36 @@ class PhantomActivity : Activity() {
         }
         when (page) {
             "Home" -> {
-                val backToNexora = TextView(this).apply {
-                    text = "‹   BACK TO NEXORA"
-                    textSize = 12f
-                    letterSpacing = 0.08f
-                    setTextColor(primaryText)
-                    setTypeface(null, Typeface.BOLD)
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(16), dp(13), dp(16), dp(13))
-                    background = rounded(surface, dp(14))
+                val backToNexora = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(20).toFloat()
+                        setColor(surface)
+                        setStroke(dp(1), blendThemeColor(accent, surface, 0.48f))
+                    }
                     isClickable = true
                     isFocusable = true
                     contentDescription = "Back to NEXORA"
                     setOnClickListener { finish() }
+                    addView(ImageView(this@PhantomActivity).apply {
+                        setImageResource(R.drawable.rayx_icon)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        contentDescription = "NEXORA app icon"
+                    }, LinearLayout.LayoutParams(dp(54), dp(54)))
+                    addView(TextView(this@PhantomActivity).apply {
+                        text = "NEXORA"
+                        textSize = 10f
+                        letterSpacing = 0.08f
+                        setTextColor(primaryText)
+                        setTypeface(null, Typeface.BOLD)
+                        gravity = Gravity.CENTER
+                    }, matchWrap())
                 }
-                body.addView(backToNexora, LinearLayout.LayoutParams(-1, dp(48)).apply {
+                body.addView(backToNexora, LinearLayout.LayoutParams(dp(112), dp(112)).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
                     bottomMargin = dp(4)
                 })
                 heading("GHOST MODE", " ")
