@@ -514,7 +514,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 } catch (e: Exception) { "APK send failed: ${e.message ?: "unknown error"}" }
             }
             status = if (app.hasSplits) "${result} Split APK detected: the base APK may not install by itself." else result
-            sentHistory = recordSentHistory(context, "Sent app: ${app.label}.apk • ${result}")
+            sentHistory = recordSentHistory(context, "Sent app: ${app.label}.apk • ${result} • package:${app.packageName}")
             sendProgressText = result
             busy = false
         }
@@ -2017,11 +2017,13 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     }) { Text("CLEAR SENT HISTORY", color = Accent) }
                     sentHistory.forEach { entry ->
                         val sentAppName = entry.substringAfter("Sent app: ", "").substringBefore(" •").removeSuffix(".apk").trim()
+                        val sentAppPackage = entry.substringAfter(" • package:", "").substringBefore(" •").trim()
                         val sentApp = installedApps.firstOrNull { it.label.equals(sentAppName, ignoreCase = true) }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (sentApp != null) TransferItemIcon(context, sentAppName + ".apk", file = File(sentApp.apkPath), modifier = Modifier.size(34.dp), accent = Accent)
+                            if (sentAppPackage.isNotBlank()) TransferAppIcon(context, sentAppPackage, modifier = Modifier.size(34.dp), fallbackName = sentAppName)
+                            else if (sentApp != null) TransferItemIcon(context, sentAppName + ".apk", file = File(sentApp.apkPath), modifier = Modifier.size(34.dp), accent = Accent)
                             else TransferItemIcon(context, entry.substringAfter(": ").substringBefore(" •").trim(), modifier = Modifier.size(34.dp), accent = Accent)
-                            Text(entry, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            Text(entry.substringBefore(" • package:"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         }
                     }
                     HorizontalDivider(color = Accent.copy(alpha = 0.2f))

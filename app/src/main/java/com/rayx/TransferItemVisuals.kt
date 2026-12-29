@@ -139,3 +139,26 @@ private fun rememberAndroidPlaceholder(context: Context): Bitmap? {
     }
     return result.value
 }
+
+@Composable
+fun TransferAppIcon(
+    context: Context,
+    packageName: String,
+    modifier: Modifier = Modifier.size(46.dp),
+    fallbackName: String = packageName
+) {
+    val iconState = produceState<Bitmap?>(initialValue = null, key1 = packageName) {
+        value = withContext(Dispatchers.IO) {
+            try { context.packageManager.getApplicationIcon(packageName).toBitmap(112, 112) }
+            catch (_: Exception) { null }
+        }
+    }
+    val bitmap = iconState.value
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (bitmap != null) {
+            Image(bitmap.asImageBitmap(), contentDescription = "$fallbackName app icon", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        } else {
+            Icon(Icons.Rounded.Apps, contentDescription = "$fallbackName app icon unavailable", tint = Color.Gray, modifier = Modifier.fillMaxSize(0.72f))
+        }
+    }
+}
