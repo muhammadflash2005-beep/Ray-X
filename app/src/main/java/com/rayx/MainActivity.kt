@@ -88,6 +88,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -1068,7 +1069,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.SwapVert, contentDescription = "Phone Replicate", tint = Accent, modifier = Modifier.size(34.dp))
+                            Image(painter = painterResource(id = R.drawable.phone_replicate_icon), contentDescription = "Phone Replicate", modifier = Modifier.size(48.dp))
                         }
                     }
                 }
