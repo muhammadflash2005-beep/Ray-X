@@ -2248,7 +2248,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
 }
 
 private object RayXMediaThumbnailCache {
-    private val thumbnails = android.util.LruCache<String, android.graphics.Bitmap>(12 * 1024)
+    private val thumbnails = object : android.util.LruCache<String, android.graphics.Bitmap>(12 * 1024) { override fun sizeOf(key: String, value: android.graphics.Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1) }
     @Synchronized fun get(uri: Uri): android.graphics.Bitmap? = thumbnails.get(uri.toString())
     @Synchronized fun put(uri: Uri, bitmap: android.graphics.Bitmap) {
         val sizeKb = (bitmap.byteCount / 1024).coerceAtLeast(1)
