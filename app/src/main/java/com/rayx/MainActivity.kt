@@ -343,6 +343,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var appsLoading by remember { mutableStateOf(false) }
     var selectedAppInfo by remember { mutableStateOf<InstalledAppItem?>(null) }
     var showUninstallConfirm by remember { mutableStateOf(false) }
+    var showMediaDeleteConfirm by remember { mutableStateOf(false) }
     var pendingUninstallPackages by remember { mutableStateOf(emptyList<String>()) }
     var uninstallIndex by remember { mutableIntStateOf(0) }
     var selectedImagePreview by remember { mutableStateOf<MediaItemInfo?>(null) }
@@ -1566,7 +1567,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     Column(Modifier.padding(horizontal = 8.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("APPS", color = Accent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { selectionMode = !selectionMode }) { Text(if (selectionMode) "DONE" else "SELECT") }
                         }
                         Text("Apps refresh automatically every 2 hours.", style = MaterialTheme.typography.bodySmall, color = palette.mutedText)
                         val lastAppScan = context.getSharedPreferences("rayx_app_library", android.content.Context.MODE_PRIVATE).getLong("last_scan_at", 0L)
@@ -1598,7 +1598,9 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                     Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(42.dp))
                                     Spacer(Modifier.width(10.dp))
                                     Column(Modifier.weight(1f)) { Text(app.label, maxLines = 1); Text(formatBytes(app.apkSize) + " • " + java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(app.lastUpdated)), color = palette.mutedText, style = MaterialTheme.typography.labelSmall) }
-                                    if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
+                                    Surface(color = if (chosen) Accent else Panel, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(30.dp).clickable(enabled = !busy) { val apk = File(app.apkPath); if (apk.exists()) toggleSelection(SelectedTransferItem(key, "${app.label}.apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits)) }) {
+                                        Box(contentAlignment = Alignment.Center) { Text(if (chosen) "✓" else "+", color = if (chosen) Color.Black else Accent, fontWeight = FontWeight.Bold) }
+                                    }
                                 }
                             }
                         } else userApps.chunked(4).forEach { appRow ->
@@ -1621,8 +1623,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                             Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
                                             Text(formatBytes(app.apkSize), color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
                                         }
-                                        if (chosen) Surface(color = Accent, shape = androidx.compose.foundation.shape.CircleShape, shadowElevation = 6.dp, modifier = Modifier.padding(3.dp).size(18.dp)) {
-                                            Box(contentAlignment = Alignment.Center) { Text("✓", color = Color.Black, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium) }
+                                        Surface(color = if (chosen) Accent else Panel, shape = androidx.compose.foundation.shape.CircleShape, shadowElevation = 3.dp, modifier = Modifier.padding(3.dp).size(24.dp).clickable(enabled = !busy) { val apk = File(app.apkPath); if (apk.exists()) toggleSelection(SelectedTransferItem(key, "${app.label}.apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits)) }) {
+                                            Box(contentAlignment = Alignment.Center) { Text(if (chosen) "✓" else "+", color = if (chosen) Color.Black else Accent, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium) }
                                         }
                                     }
                                 }
@@ -1651,8 +1653,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                             Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
                                             Text(formatBytes(app.apkSize), color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
                                         }
-                                        if (chosen) Surface(color = Accent, shape = androidx.compose.foundation.shape.CircleShape, shadowElevation = 6.dp, modifier = Modifier.padding(3.dp).size(18.dp)) {
-                                            Box(contentAlignment = Alignment.Center) { Text("✓", color = Color.Black, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium) }
+                                        Surface(color = if (chosen) Accent else Panel, shape = androidx.compose.foundation.shape.CircleShape, shadowElevation = 3.dp, modifier = Modifier.padding(3.dp).size(24.dp).clickable(enabled = !busy) { val apk = File(app.apkPath); if (apk.exists()) toggleSelection(SelectedTransferItem(key, "${app.label}.apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits)) }) {
+                                            Box(contentAlignment = Alignment.Center) { Text(if (chosen) "✓" else "+", color = if (chosen) Color.Black else Accent, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium) }
                                         }
                                     }
                                 }
@@ -1672,6 +1674,26 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     uninstallIndex = 0
                 }) { Text("CONTINUE") } },
                 dismissButton = { TextButton(onClick = { showUninstallConfirm = false }) { Text("CANCEL") } })
+        }
+        if (showMediaDeleteConfirm) {
+            val mediaSelection = selectedTransferItems.values.filter { it.key.startsWith("media:") }
+            AlertDialog(onDismissRequest = { showMediaDeleteConfirm = false }, title = { Text("Delete selected media?") },
+                text = { Text("Permanently delete ${mediaSelection.size} selected item(s) from this device? This cannot be undone.") },
+                confirmButton = { TextButton(onClick = {
+                    showMediaDeleteConfirm = false
+                    val targets = mediaSelection.map { it.uri }
+                    scope.launch {
+                        var deleted = 0
+                        targets.forEach { uri ->
+                            val result = withContext(Dispatchers.IO) { runCatching { context.contentResolver.delete(uri, null, null) > 0 }.getOrDefault(false) }
+                            if (result) deleted++
+                        }
+                        mediaItems = mediaItems.filterNot { item -> targets.contains(item.uri) }
+                        selectedTransferItems = emptyMap(); selectionMode = false
+                        status = "Deleted $deleted of ${targets.size} selected media item(s)."
+                    }
+                }) { Text("DELETE") } },
+                dismissButton = { TextButton(onClick = { showMediaDeleteConfirm = false }) { Text("CANCEL") } })
         }
         selectedAppInfo?.let { app ->
                     AlertDialog(onDismissRequest = { selectedAppInfo = null }, title = { Text(app.label) },
@@ -1716,7 +1738,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("MEDIA LIBRARY", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { selectionMode = !selectionMode }) { Text(if (selectionMode) "DONE" else "SELECT") }
+                            Text("${selectedTransferItems.keys.count { it.startsWith("media:") }} selected", color = Accent, style = MaterialTheme.typography.labelSmall)
                         }
                         Text("Select multiple images, videos or audio tracks. Tap a selected item again to remove it.", style = MaterialTheme.typography.bodySmall)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1762,7 +1784,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                         Text(formatBytes(item.size) + " • " + item.mime, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
                                         Text(java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(item.modified * 1000L)), color = Color.Gray, style = MaterialTheme.typography.labelSmall)
                                     }
-                                    Text(if (chosen) "✓" else if (selectionMode) "SELECT" else "PLAY", color = Accent, style = MaterialTheme.typography.labelSmall)
+                                    Surface(color = if (chosen) Accent else Panel, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(30.dp).clickable(enabled = !busy) { toggleSelection(SelectedTransferItem(key, item.name, item.uri)) }) { Box(contentAlignment = Alignment.Center) { Text(if (chosen) "✓" else "+", color = if (chosen) Color.Black else Accent, fontWeight = FontWeight.Bold) } }
                                 }
                                 HorizontalDivider(color = Accent.copy(alpha = 0.12f))
                             }
@@ -1791,7 +1813,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                             TransferItemIcon(context, item.name, uri = item.uri, mime = item.mime, modifier = Modifier.size(42.dp), accent = Accent)
                                             Spacer(Modifier.width(10.dp))
                                             Column(Modifier.weight(1f)) { Text(if (mediaCategory == "Videos") "VIDEO" else "IMAGE", maxLines = 1); Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
-                                            if (chosen) Text("✓", color = Accent, fontWeight = FontWeight.Bold)
+                                            Surface(color = if (chosen) Accent else Panel, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(28.dp).clickable(enabled = !busy) { toggleSelection(SelectedTransferItem(key, item.name, item.uri)) }) { Box(contentAlignment = Alignment.Center) { Text(if (chosen) "✓" else "+", color = if (chosen) Color.Black else Accent, fontWeight = FontWeight.Bold) } }
                                         }
                                     }
                                 } else groupItems.chunked(if (mediaCategory == "Images" || mediaCategory == "Videos") 5 else 3).forEach { mediaRow ->
@@ -1804,7 +1826,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                                     if (selectionMode) toggleSelection(SelectedTransferItem(key, item.name, item.uri))
                                                     else if (mediaCategory == "Images") selectedImagePreview = item
                                                     else activePlayerItem = item
-                                                }, isSelected = chosen)
+                                                }, isSelected = chosen, onToggleSelection = { toggleSelection(SelectedTransferItem(key, item.name, item.uri)) })
                                         }
                                         repeat((if (mediaCategory == "Images" || mediaCategory == "Videos") 5 else 3) - mediaRow.size) { Spacer(Modifier.weight(1f)) }
                                     }
@@ -2146,7 +2168,37 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             }
         }
         Box(Modifier.fillMaxSize()) {
-            if (selectedTransferItems.isNotEmpty()) {
+            if (selectedTransferItems.isNotEmpty() && (page == "apps" || page == "media")) {
+                Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 116.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Button(onClick = {
+                        val queue = selectedTransferItems.values.toList()
+                        if (ip.isBlank()) { page = "home"; status = "Connect to a recipient before sending the selected items." }
+                        else if (!busy && queue.isNotEmpty()) {
+                            try {
+                                context.getSharedPreferences(OutgoingTransferService.PREFS, android.content.Context.MODE_PRIVATE).edit().putBoolean("active", true).putFloat("progress", 0f).putString("message", "Preparing selected files…").apply()
+                                val intent = Intent(context, OutgoingTransferService::class.java).setAction(OutgoingTransferService.ACTION_START)
+                                    .putExtra(OutgoingTransferService.EXTRA_HOST, ip.trim()).putExtra(OutgoingTransferService.EXTRA_MODE, connectionMode.id)
+                                    .putStringArrayListExtra(OutgoingTransferService.EXTRA_URIS, ArrayList(queue.map { it.uri.toString() }))
+                                    .putStringArrayListExtra(OutgoingTransferService.EXTRA_NAMES, ArrayList(queue.map { it.name }))
+                                androidx.core.content.ContextCompat.startForegroundService(context, intent)
+                                busy = true; status = "Background transfer started."; sendProgress = 0f
+                                sendProgressText = "Preparing " + queue.size + " selected items…"
+                                selectedTransferItems = emptyMap(); selectionMode = false
+                            } catch (error: Exception) {
+                                context.getSharedPreferences(OutgoingTransferService.PREFS, android.content.Context.MODE_PRIVATE).edit().putBoolean("active", false).apply()
+                                status = "Could not start background transfer: " + (error.message ?: "unknown error")
+                            }
+                        }
+                    }, enabled = !busy && ip.isNotBlank(), modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(18.dp)) {
+                        Icon(Icons.Rounded.Send, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("SEND")
+                    }
+                    Button(onClick = { if (page == "apps") showUninstallConfirm = true else showMediaDeleteConfirm = true }, enabled = !busy,
+                        modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(18.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB3261E), contentColor = Color.White)) {
+                        Icon(Icons.Rounded.FolderOpen, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("DELETE")
+                    }
+                }
+            } else if (selectedTransferItems.isNotEmpty()) {
                 val selectedAppCount = selectedTransferItems.keys.count { it.startsWith("app:") }
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 116.dp).fillMaxWidth(0.94f)) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2221,7 +2273,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
 }
 
 @Composable
-private fun MediaGridTile(modifier: Modifier = Modifier, item: MediaItemInfo, isVideo: Boolean, onClick: () -> Unit, isSelected: Boolean = false) {
+private fun MediaGridTile(modifier: Modifier = Modifier, item: MediaItemInfo, isVideo: Boolean, onClick: () -> Unit, isSelected: Boolean = false, onToggleSelection: (() -> Unit)? = null) {
     val context = LocalContext.current
     var thumbnail by remember(item.uri) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(item.uri) {
@@ -2247,6 +2299,11 @@ private fun MediaGridTile(modifier: Modifier = Modifier, item: MediaItemInfo, is
             if (isVideo) {
                 Surface(Modifier.align(Alignment.BottomEnd).padding(4.dp), color = Color.Black.copy(alpha = 0.78f), shape = MaterialTheme.shapes.extraSmall) {
                     Text(formatDuration(item.durationMs), modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            if (onToggleSelection != null) {
+                Surface(Modifier.align(Alignment.TopEnd).padding(4.dp).size(26.dp).clickable { onToggleSelection() }, color = if (isSelected) LocalRayXPalette.current.accent else Color.Black.copy(alpha = 0.72f), shape = androidx.compose.foundation.shape.CircleShape) {
+                    Box(contentAlignment = Alignment.Center) { Text(if (isSelected) "✓" else "+", color = if (isSelected) Color.Black else Color.White, fontWeight = FontWeight.Black) }
                 }
             }
         }
