@@ -365,6 +365,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var contactsGranted by remember { mutableStateOf(false) }
     var contactsStatus by remember { mutableStateOf("Allow contacts access to browse and share contacts.") }
     var mediaItems by remember { mutableStateOf(emptyList<MediaItemInfo>()) }
+    var visibleMedia by remember { mutableStateOf(emptyList<MediaItemInfo>()) }
     var mediaAccessGranted by remember { mutableStateOf(false) }
     var mediaStatus by remember { mutableStateOf("Grant media access to scan your library.") }
     val folderPrefs = remember { context.getSharedPreferences("rayx_shared_folders", android.content.Context.MODE_PRIVATE) }
@@ -659,6 +660,16 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     }
     LaunchedEffect(page, mediaCategory) {
         if (page == "media") mediaAccessGranted = hasMediaPermission(context, mediaCategory)
+    }
+    LaunchedEffect(mediaItems, browserSort, browserAscending) {
+        visibleMedia = withContext(Dispatchers.Default) {
+            val sorted = when (browserSort) {
+                "Size" -> mediaItems.sortedBy { it.size }
+                "Date" -> mediaItems.sortedBy { it.modified }
+                else -> mediaItems.sortedBy { it.name.lowercase() }
+            }
+            if (browserAscending) sorted else sorted.reversed()
+        }
     }
     LaunchedEffect(page, mediaCategory, mediaAccessGranted) {
         if (page == "media" && mediaAccessGranted) {
@@ -1762,7 +1773,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         }
                         Text(mediaStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                         BrowserTools(sort = browserSort, onSort = { browserSort = it }, ascending = browserAscending, onAscending = { browserAscending = it }, grid = browserGrid, onGrid = { browserGrid = it }, accent = Accent)
-                        val visibleMedia = mediaItems.let { list -> when (browserSort) { "Size" -> list.sortedBy { it.size }; "Date" -> list.sortedBy { it.modified }; else -> list.sortedBy { it.name.lowercase() } }.let { if (browserAscending) it else it.reversed() } }
                         OutlinedButton(onClick = {
                             val next = selectedTransferItems.toMutableMap()
                             visibleMedia.forEach { item ->
