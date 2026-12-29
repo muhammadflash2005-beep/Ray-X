@@ -21,6 +21,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -47,6 +50,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudUpload
@@ -1613,7 +1617,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                     Spacer(Modifier.width(10.dp))
                                     Column(Modifier.weight(1f)) { Text(app.label, maxLines = 1); Text(formatBytes(app.apkSize) + " • " + java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(app.lastUpdated)), color = palette.mutedText, style = MaterialTheme.typography.labelSmall) }
                                     Surface(color = if (chosen) Accent else Panel, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(30.dp).clickable(enabled = !busy) { val apk = File(app.apkPath); if (apk.exists()) toggleSelection(SelectedTransferItem(key, "${app.label}.apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits)) }) {
-                                        Box(contentAlignment = Alignment.Center) { Text(if (chosen) "✓" else "+", color = if (chosen) Color.Black else Accent, fontWeight = FontWeight.Bold) }
+                                        Box(contentAlignment = Alignment.Center) { NexoraSelectionCheck(selected = chosen, accent = Accent) }
                                     }
                                 }
                             }
@@ -1638,7 +1642,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                             Text(formatBytes(app.apkSize), color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
                                         }
                                         Surface(color = if (chosen) Accent else Panel, shape = androidx.compose.foundation.shape.CircleShape, shadowElevation = 3.dp, modifier = Modifier.padding(3.dp).size(24.dp).clickable(enabled = !busy) { val apk = File(app.apkPath); if (apk.exists()) toggleSelection(SelectedTransferItem(key, "${app.label}.apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits)) }) {
-                                            Box(contentAlignment = Alignment.Center) { Text(if (chosen) "✓" else "+", color = if (chosen) Color.Black else Accent, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium) }
+                                            Box(contentAlignment = Alignment.Center) { NexoraSelectionCheck(selected = chosen, accent = Accent) }
                                         }
                                     }
                                 }
@@ -1668,7 +1672,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                             Text(formatBytes(app.apkSize), color = palette.mutedText, style = MaterialTheme.typography.labelSmall)
                                         }
                                         Surface(color = if (chosen) Accent else Panel, shape = androidx.compose.foundation.shape.CircleShape, shadowElevation = 3.dp, modifier = Modifier.padding(3.dp).size(24.dp).clickable(enabled = !busy) { val apk = File(app.apkPath); if (apk.exists()) toggleSelection(SelectedTransferItem(key, "${app.label}.apk", FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk), app.hasSplits)) }) {
-                                            Box(contentAlignment = Alignment.Center) { Text(if (chosen) "✓" else "+", color = if (chosen) Color.Black else Accent, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium) }
+                                            Box(contentAlignment = Alignment.Center) { NexoraSelectionCheck(selected = chosen, accent = Accent) }
                                         }
                                     }
                                 }
@@ -1791,7 +1795,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                         TransferItemIcon(context, item.name, uri = item.uri, mime = item.mime, modifier = Modifier.size(42.dp), accent = Accent)
                                         Spacer(Modifier.width(12.dp))
                                         Column(Modifier.weight(1f)) { Text(item.name, maxLines = 2); Text(formatBytes(item.size) + " • " + item.mime, color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
-                                        Surface(color = if (chosen) Accent else Panel, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(30.dp).clickable(enabled = !busy) { toggleSelection(SelectedTransferItem(key, item.name, item.uri)) }) { Box(contentAlignment = Alignment.Center) { Text(if (chosen) "✓" else "+", color = if (chosen) Color.Black else Accent, fontWeight = FontWeight.Bold) } }
+                                        Surface(color = if (chosen) Accent else Panel, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(30.dp).clickable(enabled = !busy) { toggleSelection(SelectedTransferItem(key, item.name, item.uri)) }) { Box(contentAlignment = Alignment.Center) { NexoraSelectionCheck(selected = chosen, accent = Accent) } }
                                     }
                                     HorizontalDivider(color = Accent.copy(alpha = 0.12f))
                                 }
@@ -1813,7 +1817,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                                         TransferItemIcon(context, item.name, uri = item.uri, mime = item.mime, modifier = Modifier.size(42.dp), accent = Accent)
                                         Spacer(Modifier.width(10.dp))
                                         Column(Modifier.weight(1f)) { Text(if (mediaCategory == "Videos") "VIDEO" else "IMAGE", maxLines = 1); Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
-                                        Surface(color = if (chosen) Accent else Panel, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(28.dp).clickable(enabled = !busy) { toggleSelection(SelectedTransferItem(key, item.name, item.uri)) }) { Box(contentAlignment = Alignment.Center) { Text(if (chosen) "✓" else "+", color = if (chosen) Color.Black else Accent, fontWeight = FontWeight.Bold) } }
+                                        Surface(color = if (chosen) Accent else Panel, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(28.dp).clickable(enabled = !busy) { toggleSelection(SelectedTransferItem(key, item.name, item.uri)) }) { Box(contentAlignment = Alignment.Center) { NexoraSelectionCheck(selected = chosen, accent = Accent) } }
                                     }
                                 }
                             }
@@ -2175,12 +2179,12 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             }
                         }
                     }, enabled = !busy && ip.isNotBlank(), modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(18.dp)) {
-                        Icon(Icons.Rounded.Send, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("SEND")
+                        AnimatedContent(targetState = busy, label = "send-action-icon") { sending -> Icon(if (sending) Icons.Rounded.CloudUpload else Icons.Rounded.Send, contentDescription = null) }; Spacer(Modifier.width(8.dp)); Text("SEND")
                     }
                     Button(onClick = { if (page == "apps") showUninstallConfirm = true else showMediaDeleteConfirm = true }, enabled = !busy,
                         modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(18.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB3261E), contentColor = Color.White)) {
-                        Icon(Icons.Rounded.Delete, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("DELETE")
+                        AnimatedContent(targetState = showUninstallConfirm || showMediaDeleteConfirm, label = "delete-action-icon") { confirming -> Icon(if (confirming) Icons.Rounded.HelpOutline else Icons.Rounded.Delete, contentDescription = null) }; Spacer(Modifier.width(8.dp)); Text("DELETE")
                     }
                 }
             } else if (selectedTransferItems.isNotEmpty()) {
@@ -2188,8 +2192,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 116.dp).fillMaxWidth(0.94f)) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
-                            Text("${selectedTransferItems.size} ITEMS SELECTED", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            Text("Total size: ${formatBytes(selectedTotalBytes)} • Tap selected items again to remove them", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+                            NexoraRollingValue("${selectedTransferItems.size} ITEMS SELECTED", color = Accent, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                            Row(verticalAlignment = Alignment.CenterVertically) { Text("Total size: ", color = Color.LightGray, style = MaterialTheme.typography.labelSmall); NexoraRollingValue(formatBytes(selectedTotalBytes), color = Color.LightGray); Text(" • Tap selected items again to remove them", color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 selectedTransferItems.values.take(5).forEach { item ->
                                     TransferItemIcon(context, item.name, uri = item.uri, modifier = Modifier.size(28.dp), accent = Accent)
@@ -2265,6 +2269,55 @@ private object RayXMediaThumbnailCache {
         if (sizeKb <= 12 * 1024) thumbnails.put(uri.toString(), bitmap)
     }
 }
+
+@Composable
+private fun NexoraSelectionCheck(selected: Boolean, accent: Color, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val motionEnabled = remember(context) {
+        runCatching { android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }.getOrDefault(true)
+    }
+    val progress by animateFloatAsState(if (selected) 1f else 0f, animationSpec = if (motionEnabled) tween(190) else snap(), label = "selection-check")
+    Canvas(modifier = modifier.size(26.dp)) {
+        val stroke = 2.dp.toPx()
+        drawCircle(accent.copy(alpha = 0.85f), radius = size.minDimension / 2f - stroke, style = Stroke(stroke))
+        if (progress > 0f) {
+            drawCircle(accent.copy(alpha = 0.18f + 0.82f * progress))
+            val start = Offset(size.width * 0.27f, size.height * 0.52f)
+            val mid = Offset(size.width * 0.44f, size.height * 0.68f)
+            val end = Offset(size.width * 0.75f, size.height * 0.34f)
+            drawLine(Color.Black, start, Offset(start.x + (mid.x - start.x) * progress, start.y + (mid.y - start.y) * progress), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            if (progress > 0.48f) {
+                val p = ((progress - 0.48f) / 0.52f).coerceIn(0f, 1f)
+                drawLine(Color.Black, mid, Offset(mid.x + (end.x - mid.x) * p, mid.y + (end.y - mid.y) * p), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NexoraRollingValue(value: String, modifier: Modifier = Modifier, color: Color, style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.labelSmall) {
+    AnimatedContent(targetState = value, transitionSpec = {
+        (fadeIn(tween(120)) + scaleIn(initialScale = 0.96f, animationSpec = tween(150))) togetherWith
+            (fadeOut(tween(90)) + scaleOut(targetScale = 0.98f, animationSpec = tween(120)))
+    }, label = "rolling-value") { current ->
+        Text(current, modifier = modifier, color = color, style = style)
+    }
+}
+
+@Composable
+private fun NexoraStaggeredItem(index: Int, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val motionEnabled = remember(context) {
+        runCatching { android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }.getOrDefault(true)
+    }
+    if (!motionEnabled) content()
+    else AnimatedVisibility(
+        visible = true,
+        enter = fadeIn(tween(150, delayMillis = index.coerceAtMost(8) * 16)) +
+            slideInVertically(tween(150, delayMillis = index.coerceAtMost(8) * 16)) { it / 12 }
+    ) { content() }
+}
+
 @Composable
 private fun MediaGridTile(modifier: Modifier = Modifier, item: MediaItemInfo, isVideo: Boolean, onClick: () -> Unit, isSelected: Boolean = false, onToggleSelection: (() -> Unit)? = null) {
     val context = LocalContext.current
@@ -2297,7 +2350,7 @@ private fun MediaGridTile(modifier: Modifier = Modifier, item: MediaItemInfo, is
             }
             if (onToggleSelection != null) {
                 Surface(Modifier.align(Alignment.TopEnd).padding(4.dp).size(26.dp).clickable { onToggleSelection() }, color = if (isSelected) LocalRayXPalette.current.accent else Color.Black.copy(alpha = 0.72f), shape = androidx.compose.foundation.shape.CircleShape) {
-                    Box(contentAlignment = Alignment.Center) { Text(if (isSelected) "✓" else "+", color = if (isSelected) Color.Black else Color.White, fontWeight = FontWeight.Black) }
+                    Box(contentAlignment = Alignment.Center) { NexoraSelectionCheck(selected = isSelected, accent = LocalRayXPalette.current.accent) }
                 }
             }
         }
