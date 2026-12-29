@@ -158,7 +158,7 @@ fun TransferAppIcon(
         if (bitmap != null) {
             Image(bitmap.asImageBitmap(), contentDescription = "$fallbackName app icon", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         } else {
-            Icon(Icons.Rounded.Apps, contentDescription = "$fallbackName app icon unavailable", tint = Color.Gray, modifier = Modifier.fillMaxSize(0.72f))
+            Icon(Icons.Rounded.InsertDriveFile, contentDescription = "$fallbackName app icon unavailable", tint = Color.Gray, modifier = Modifier.fillMaxSize(0.72f))
         }
     }
 }
