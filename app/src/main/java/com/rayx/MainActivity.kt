@@ -229,17 +229,17 @@ private fun HomeActionButton(
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .background(panel)
-            .padding(vertical = 14.dp),
+            .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Surface(
-            modifier = Modifier.size(68.dp),
+            modifier = Modifier.size(56.dp),
             shape = RoundedCornerShape(20.dp),
             color = accent.copy(alpha = 0.10f)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(32.dp))
+                Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(26.dp))
             }
         }
         Text(
@@ -1046,7 +1046,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            HomeGhostIcon(accent = Accent, cutout = Panel, modifier = Modifier.size(36.dp))
+                            HomeGhostIcon(accent = Accent, cutout = Panel, modifier = Modifier.size(28.dp))
                         }
                     }
                     Surface(
@@ -1057,8 +1057,8 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.size(42.dp)) {
-                                Icon(Icons.Rounded.Laptop, contentDescription = null, tint = Accent, modifier = Modifier.size(34.dp).align(Alignment.TopStart))
-                                Icon(Icons.Rounded.Smartphone, contentDescription = "Connect PC to phone", tint = Accent, modifier = Modifier.size(19.dp).align(Alignment.BottomEnd))
+                                Icon(Icons.Rounded.Laptop, contentDescription = null, tint = Accent, modifier = Modifier.size(27.dp).align(Alignment.TopStart))
+                                Icon(Icons.Rounded.Smartphone, contentDescription = "Connect PC to phone", tint = Accent, modifier = Modifier.size(16.dp).align(Alignment.BottomEnd))
                             }
                         }
                     }
@@ -1069,7 +1069,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Image(painter = painterResource(id = R.drawable.phone_replicate_icon), contentDescription = "Phone Replicate", modifier = Modifier.size(48.dp))
+                            Image(painter = painterResource(id = R.drawable.phone_replicate_icon), contentDescription = "Phone Replicate", modifier = Modifier.size(36.dp))
                         }
                     }
                 }
@@ -1088,7 +1088,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
                     ) {
                         Column(Modifier.fillMaxSize().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Icon(Icons.Rounded.Wifi, contentDescription = "Local Wi-Fi transfer", tint = Accent, modifier = Modifier.size(30.dp))
+                            Icon(Icons.Rounded.Wifi, contentDescription = "Local Wi-Fi transfer", tint = Accent, modifier = Modifier.size(24.dp))
                             Spacer(Modifier.height(7.dp))
                             Text("LOCAL WI-FI", color = palette.text, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                         }
@@ -1100,7 +1100,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                         border = androidx.compose.foundation.BorderStroke(1.5.dp, Accent.copy(alpha = 0.65f))
                     ) {
                         Column(Modifier.fillMaxSize().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Icon(Icons.Rounded.Public, contentDescription = "Internet transfer", tint = Accent, modifier = Modifier.size(30.dp))
+                            Icon(Icons.Rounded.Public, contentDescription = "Internet transfer", tint = Accent, modifier = Modifier.size(24.dp))
                             Spacer(Modifier.height(7.dp))
                             Text("INTERNET", color = palette.text, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                         }
