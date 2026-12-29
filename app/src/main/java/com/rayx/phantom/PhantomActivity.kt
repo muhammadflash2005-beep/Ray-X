@@ -252,6 +252,23 @@ class PhantomActivity : Activity() {
         }
         when (page) {
             "Home" -> {
+                val backToNexora = TextView(this).apply {
+                    text = "‹   BACK TO NEXORA"
+                    textSize = 12f
+                    letterSpacing = 0.08f
+                    setTextColor(primaryText)
+                    setTypeface(null, Typeface.BOLD)
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(16), dp(13), dp(16), dp(13))
+                    background = rounded(surface, dp(14))
+                    isClickable = true
+                    isFocusable = true
+                    contentDescription = "Back to NEXORA"
+                    setOnClickListener { finish() }
+                }
+                body.addView(backToNexora, LinearLayout.LayoutParams(-1, dp(48)).apply {
+                    bottomMargin = dp(4)
+                })
                 heading("GHOST MODE", " ")
                 val control = card()
                 control.gravity = Gravity.CENTER_HORIZONTAL
