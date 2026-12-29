@@ -893,12 +893,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             }
             }
             if (page == "internet") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("INTERNET TRANSFER", color = palette.text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { page = "home" }) { Text("← HOME") }
-                    }
-                }
                 WebRtcInternetScreen(
                     accent = Accent,
                     panel = Panel,
