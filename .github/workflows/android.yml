@@ -1,6 +1,8 @@
 name: NEXORA signed release
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 permissions:
   contents: write
 # Serialize publishing so simultaneous pushes cannot race on the same version tag/release asset.
@@ -82,15 +84,9 @@ jobs:
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
-
-          # Create the release metadata first. Uploading in the same create command
-          # made concurrent workflows race against a release that was still being created.
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "NEXORA $TAG" --notes "$NOTES"
           fi
-
-          # Retry transient GitHub upload/API failures. --clobber keeps this step
-          # safe to rerun and replaces only the APK asset for this version.
           uploaded=false
           for attempt in 1 2 3 4; do
             echo "APK upload attempt $attempt of 4"
@@ -104,7 +100,6 @@ jobs:
             echo "Could not upload signed APK to release $TAG after 4 attempts."
             exit 1
           fi
-
           gh release edit "$TAG" --title "NEXORA $TAG" --notes "$NOTES"
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
