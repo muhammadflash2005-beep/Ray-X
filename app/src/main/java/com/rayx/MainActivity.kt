@@ -383,13 +383,6 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
     var updateStatus by remember { mutableStateOf("Checking for updates keeps NEXORA current.") }
     var latestUpdate by remember { mutableStateOf<RayXUpdate?>(null) }
     val scope = rememberCoroutineScope()
-    val connectionSettingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        when (pendingSettingsAction) {
-            "send_wifi", "send_hotspot" -> { page = "local"; showMyQrSheet = true; status = "Connection QR is ready. Ask the other device to scan it." }
-            "receive_wifi" -> { page = "receive"; status = "Wi-Fi settings closed. Scanning for nearby NEXORA devices…" }
-        }
-        pendingSettingsAction = ""
-    }
     val qrCameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) { cameraPermissionDenied = false; showQrScanner = true }
         else { cameraPermissionDenied = true; showQrScanner = false }
@@ -412,6 +405,14 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
         } else { qrPayload = null; qrSecondsRemaining = 60 }
     }
     var page by remember { mutableStateOf("apps") }
+    val connectionSettingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        when (pendingSettingsAction) {
+            "send_wifi", "send_hotspot" -> { page = "local"; showMyQrSheet = true; status = "Connection QR is ready. Ask the other device to scan it." }
+            "receive_wifi" -> { page = "receive"; status = "Wi-Fi settings closed. Scanning for nearby NEXORA devices…" }
+        }
+        pendingSettingsAction = ""
+    }
+
     val hotspotController = remember(context) { RayXHotspotController(context) }
     val wifiJoinController = remember(context) { RayXWifiJoinController(context) }
     var hotspotWifiJoined by remember { mutableStateOf(false) }
