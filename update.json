@@ -1,5 +1,5 @@
 {
-  "version": "8.32",
+  "version": "8.33",
   "apk_url": "https://github.com/muhammadflash2005-beep/Ray-X/releases/latest/download/app-release.apk",
-  "notes": "NEXORA 8.32 carries forward the restored Local Wi-Fi and Internet peer-to-peer transfer entry points and dedicated pages, alongside the latest PHANTOM and interface updates. The approved Nexora icon artwork is now integrated as the Android launcher icon."
+  "notes": "NEXORA 8.33 adds the guided Wi-Fi and hotspot connection setup flow, improved nearby-device receiving, faster media browsing with background sorting and bounded thumbnail caching, refreshed multi-select controls, and refined interaction animations. Includes the latest Nexora and PHANTOM updates."
 }
