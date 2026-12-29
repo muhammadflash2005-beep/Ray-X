@@ -665,7 +665,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             val prefs = context.getSharedPreferences("rayx_media_library", android.content.Context.MODE_PRIVATE)
             val cacheKey = "items_" + mediaCategory.lowercase()
             val generationKey = "generation_" + mediaCategory.lowercase()
-            mediaItems = loadCachedMediaItems(prefs, cacheKey)
+            mediaItems = withContext(Dispatchers.IO) { loadCachedMediaItems(prefs, cacheKey) }
             try {
                 val generation = if (android.os.Build.VERSION.SDK_INT >= 30) android.provider.MediaStore.getGeneration(context, android.provider.MediaStore.VOLUME_EXTERNAL) else -1L
                 val previous = prefs.getLong(generationKey, Long.MIN_VALUE)
@@ -852,7 +852,7 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
             },
             color = Color.Transparent
         ) {
-        Column(Modifier.fillMaxSize().verticalScroll(screenScrollState).padding(start = if (page == "apps") 8.dp else 16.dp, top = 16.dp, end = if (page == "apps") 8.dp else 16.dp, bottom = 92.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.fillMaxSize().then(if (page == "media") Modifier else Modifier.verticalScroll(screenScrollState)).padding(start = if (page == "apps") 8.dp else 16.dp, top = 16.dp, end = if (page == "apps") 8.dp else 16.dp, bottom = 92.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             filePendingDelete?.let { file ->
                 AlertDialog(
                     onDismissRequest = { filePendingDelete = null },
