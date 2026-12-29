@@ -1773,65 +1773,37 @@ private fun RayXScreen(backgroundRgb: Int, accentRgb: Int, incomingSharedUris: L
                             selectionMode = true
                         }, enabled = visibleMedia.isNotEmpty() && !busy, modifier = Modifier.fillMaxWidth()) { Text("SELECT ALL VISIBLE ${mediaCategory.uppercase()}") }
                         if (mediaCategory == "Audio") {
-                            visibleMedia.forEach { item ->
-                                val key = "media:${item.uri}"
-                                val chosen = selectedTransferItems.containsKey(key)
-                                Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
-                                    .background(if (chosen) Accent.copy(alpha = 0.16f) else Color.Transparent)
-                                    .clickable { if (selectionMode) toggleSelection(SelectedTransferItem(key, item.name, item.uri)) else activePlayerItem = item }
-                                    .padding(vertical = 10.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    TransferItemIcon(context, item.name, uri = item.uri, mime = item.mime, modifier = Modifier.size(42.dp), accent = Accent)
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(item.name, maxLines = 2)
-                                        Text(formatBytes(item.size) + " • " + item.mime, color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
-                                        Text(java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(item.modified * 1000L)), color = Color.Gray, style = MaterialTheme.typography.labelSmall)
+                            LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                items(visibleMedia, key = { it.uri.toString() }) { item ->
+                                    val key = "media:" + item.uri
+                                    val chosen = selectedTransferItems.containsKey(key)
+                                    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(if (chosen) Accent.copy(alpha = 0.16f) else Color.Transparent).clickable { if (selectionMode) toggleSelection(SelectedTransferItem(key, item.name, item.uri)) else activePlayerItem = item }.padding(vertical = 10.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        TransferItemIcon(context, item.name, uri = item.uri, mime = item.mime, modifier = Modifier.size(42.dp), accent = Accent)
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) { Text(item.name, maxLines = 2); Text(formatBytes(item.size) + " • " + item.mime, color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
+                                        Surface(color = if (chosen) Accent else Panel, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(30.dp).clickable(enabled = !busy) { toggleSelection(SelectedTransferItem(key, item.name, item.uri)) }) { Box(contentAlignment = Alignment.Center) { Text(if (chosen) "✓" else "+", color = if (chosen) Color.Black else Accent, fontWeight = FontWeight.Bold) } }
                                     }
-                                    Surface(color = if (chosen) Accent else Panel, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(30.dp).clickable(enabled = !busy) { toggleSelection(SelectedTransferItem(key, item.name, item.uri)) }) { Box(contentAlignment = Alignment.Center) { Text(if (chosen) "✓" else "+", color = if (chosen) Color.Black else Accent, fontWeight = FontWeight.Bold) } }
+                                    HorizontalDivider(color = Accent.copy(alpha = 0.12f))
                                 }
-                                HorizontalDivider(color = Accent.copy(alpha = 0.12f))
+                            }
+                        } else if (browserGrid) {
+                            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(5), modifier = Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(visibleMedia, key = { it.uri.toString() }) { item ->
+                                    val key = "media:" + item.uri
+                                    val chosen = selectedTransferItems.containsKey(key)
+                                    MediaGridTile(item = item, isVideo = mediaCategory == "Videos", onClick = { if (selectionMode) toggleSelection(SelectedTransferItem(key, item.name, item.uri)) else if (mediaCategory == "Images") selectedImagePreview = item else activePlayerItem = item }, isSelected = chosen, onToggleSelection = { toggleSelection(SelectedTransferItem(key, item.name, item.uri)) })
+                                }
                             }
                         } else {
-                            val todayKey = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault()).format(java.util.Date())
-                            val monthKey = java.text.SimpleDateFormat("yyyyMM", java.util.Locale.getDefault()).format(java.util.Date())
-                            val grouped = visibleMedia.groupBy { item ->
-                                val date = java.util.Date(item.modified * 1000L)
-                                val key = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault()).format(date)
-                                when {
-                                    key == todayKey -> "TODAY"
-                                    java.text.SimpleDateFormat("yyyyMM", java.util.Locale.getDefault()).format(date) == monthKey -> "THIS MONTH"
-                                    else -> java.text.SimpleDateFormat("MMMM yyyy", java.util.Locale.getDefault()).format(date).uppercase()
-                                }
-                            }
-                            grouped.forEach { (groupName, groupItems) ->
-                                Text(groupName, color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                if (!browserGrid) {
-                                    groupItems.forEach { item ->
-                                        val key = "media:${item.uri}"
-                                        val chosen = selectedTransferItems.containsKey(key)
-                                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (chosen) Accent.copy(alpha = 0.16f) else Panel).clickable {
-                                            if (selectionMode) toggleSelection(SelectedTransferItem(key, item.name, item.uri))
-                                            else if (mediaCategory == "Images") selectedImagePreview = item else activePlayerItem = item
-                                        }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            TransferItemIcon(context, item.name, uri = item.uri, mime = item.mime, modifier = Modifier.size(42.dp), accent = Accent)
-                                            Spacer(Modifier.width(10.dp))
-                                            Column(Modifier.weight(1f)) { Text(if (mediaCategory == "Videos") "VIDEO" else "IMAGE", maxLines = 1); Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
-                                            Surface(color = if (chosen) Accent else Panel, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(28.dp).clickable(enabled = !busy) { toggleSelection(SelectedTransferItem(key, item.name, item.uri)) }) { Box(contentAlignment = Alignment.Center) { Text(if (chosen) "✓" else "+", color = if (chosen) Color.Black else Accent, fontWeight = FontWeight.Bold) } }
-                                        }
-                                    }
-                                } else groupItems.chunked(if (mediaCategory == "Images" || mediaCategory == "Videos") 5 else 3).forEach { mediaRow ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                        mediaRow.forEach { item ->
-                                            val key = "media:${item.uri}"
-                                            val chosen = selectedTransferItems.containsKey(key)
-                                            MediaGridTile(modifier = Modifier.weight(1f), item = item, isVideo = mediaCategory == "Videos",
-                                                onClick = {
-                                                    if (selectionMode) toggleSelection(SelectedTransferItem(key, item.name, item.uri))
-                                                    else if (mediaCategory == "Images") selectedImagePreview = item
-                                                    else activePlayerItem = item
-                                                }, isSelected = chosen, onToggleSelection = { toggleSelection(SelectedTransferItem(key, item.name, item.uri)) })
-                                        }
-                                        repeat((if (mediaCategory == "Images" || mediaCategory == "Videos") 5 else 3) - mediaRow.size) { Spacer(Modifier.weight(1f)) }
+                            LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                items(visibleMedia, key = { it.uri.toString() }) { item ->
+                                    val key = "media:" + item.uri
+                                    val chosen = selectedTransferItems.containsKey(key)
+                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (chosen) Accent.copy(alpha = 0.16f) else Panel).clickable { if (selectionMode) toggleSelection(SelectedTransferItem(key, item.name, item.uri)) else if (mediaCategory == "Images") selectedImagePreview = item else activePlayerItem = item }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        TransferItemIcon(context, item.name, uri = item.uri, mime = item.mime, modifier = Modifier.size(42.dp), accent = Accent)
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(Modifier.weight(1f)) { Text(if (mediaCategory == "Videos") "VIDEO" else "IMAGE", maxLines = 1); Text(formatBytes(item.size), color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
+                                        Surface(color = if (chosen) Accent else Panel, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(28.dp).clickable(enabled = !busy) { toggleSelection(SelectedTransferItem(key, item.name, item.uri)) }) { Box(contentAlignment = Alignment.Center) { Text(if (chosen) "✓" else "+", color = if (chosen) Color.Black else Accent, fontWeight = FontWeight.Bold) } }
                                     }
                                 }
                             }
